@@ -1545,7 +1545,7 @@ async function agAutoCheck(){
     try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
     if(!net){try{await jsonp("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=true}catch(e){}}
     let gk=null;try{gk=localStorage.getItem("lt-gemini-key")}catch(e){}
-    if(gk&&!/^AIza/.test(gk))issues.push("La clé enregistrée ne ressemble pas à une clé Gemini (elle commence normalement par AIza). Menu ☰ → 🔑 pour la remplacer");
+    if(gk&&/^sk-/.test(gk))issues.push("La clé enregistrée (sk-…) n'est pas une clé Gemini mais une clé OpenAI ou Anthropic. Créez-en une sur aistudio.google.com/apikey puis menu ☰ → 🔑");
     if(gk){try{await window.__ltGeminiSample("Réponds juste OK.",{modelTier:"quick"})}catch(e){issues.push("Gemini ne répond pas : "+(e.message||e.code))}}
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvrez le fichier dans Chrome");
   }
