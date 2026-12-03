@@ -1003,8 +1003,8 @@ function startVadSlice(){
     const elapsed=Date.now()-started;
     if(rms<0.015)silMs+=50;else silMs=0;
     ainfo.textContent=slicePeakRms<0.008?"🔇 Silence":`🎙️ VAD ${(elapsed/1000).toFixed(1)}s${podVoiceSync?" · Sync":""}`;
-    // Fast VAD: cut on 160ms pause after 1.3s, or force at 2.2s
-    if((elapsed>=1300&&silMs>=160)||elapsed>=2200){
+    // Tranches de 6 à 9 s : reste sous la limite gratuite de Gemini (~10 requêtes/min)
+    if((elapsed>=6000&&silMs>=250)||elapsed>=9000){
       clearInterval(podVadTimer);
       try{rec.stop()}catch(e){}
       if(podRunning&&!aplayer.paused)startVadSlice();
@@ -1012,7 +1012,7 @@ function startVadSlice(){
   },50);
 }
 
-async function sendPodBlob(blob,seqId,chat){
+async function sendPodBlob(blob,seqId,chat,tries=0){
   try{
     const b64=await new Promise((res,rej)=>{
       const fr=new FileReader();
@@ -1032,7 +1032,8 @@ Return ONLY valid JSON: {"o":"transcript","t":"translation"}. If silence/music o
     commitPodResult(seqId,o,t,chat);
   }catch(err){
     if(err.code==="not_granted"||err.code==="bad_key")ainfo.textContent="🔑 Clé Gemini requise (menu ☰)";
-    else if(err.code==="rate_limited")ainfo.textContent="⏳ Quota API…";
+    else if(err.code==="rate_limited"&&tries<3){ainfo.textContent="⏳ Limite Gemini atteinte, nouvel essai dans 20 s…";setTimeout(()=>sendPodBlob(blob,seqId,chat,tries+1),20000);return}
+    else if(err.code==="rate_limited")ainfo.textContent="⛔ Limite Gemini du jour ou de la minute atteinte";
     commitPodResult(seqId,"","",chat);
   }
 }
