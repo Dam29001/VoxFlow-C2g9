@@ -48,6 +48,23 @@ button{font:inherit;cursor:pointer}
 .wf{display:inline;animation:wfin .45s ease-out both;transition:text-shadow .35s ease}
 .ah{color:var(--mut);opacity:.45}
 .flow{display:flex;flex-direction:column-reverse}
+.dir-bottom .flow{flex-direction:column}
+.vseg{display:flex;gap:4px;background:var(--g2);border-radius:10px;padding:3px;margin:0 0 7px}
+.vseg button{flex:1;min-height:32px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-weight:600;font-size:13px}
+.vseg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0001}
+.ytl{max-height:calc(100svh - 300px);min-height:220px;overflow-y:auto}
+.prefh{display:flex;align-items:center;justify-content:space-between}
+.prow2{padding:10px 0;border-top:1px solid var(--line)}
+.prow2>span{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.segc{display:flex;flex-wrap:wrap;gap:4px}
+.segc button{flex:1 1 auto;min-height:36px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:13px;padding:0 10px}
+.segc button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.fbadge{flex:none;font-size:11px;font-weight:600;border-radius:6px;padding:2px 6px;background:var(--g2);color:var(--mut)}
+.fbadge.ok{background:#e3efdd;color:#2f5e24}.fbadge.no{background:#f7e0d8;color:#a33b20}.fbadge.warn{background:#fbeccc;color:#7a5410}
+.xrow{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 6px 6px 11px;margin-bottom:6px}
+.xrow .xmain{flex:1;min-width:0;text-align:left;border:0;background:none;padding:3px 0;color:var(--ink);font:inherit}
+.xrow .xmain b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xrow .xmain small{display:block;color:var(--mut);font-size:12px}
 .sent{margin:0 0 5px;white-space:normal}
 .flow>.sent:not(:last-child){color:#4d4c48}
 .st-glisse .wf{display:inline-block;animation:wslide .4s cubic-bezier(.2,.7,.2,1) both}
@@ -274,8 +291,9 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
     <button class="dbtn" id="dnewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="new_chat">Nouveau chat</span></button>
     <button class="dbtn" id="dnewp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6" stroke-linecap="round"/></svg><span data-i18n="new_proj">Nouveau projet</span></button>
     <button class="dbtn" id="dles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21V5"/></svg><span data-i18n="lessons_btn">Leçons d'allemand</span></button>
-    <button class="dbtn" id="dstyle">✨ <span id="dstyleTxt">Animation : karaoké</span></button>
-    <button class="dbtn" id="dbold">𝐁 <span id="dboldTxt">Mot prononcé : normal</span></button>
+    <button class="dbtn" id="dpref">⚙️ Préférences</button>
+    <button class="dbtn" id="dstyle" hidden>✨ <span id="dstyleTxt">Animation : karaoké</span></button>
+    <button class="dbtn" id="dbold" hidden>𝐁 <span id="dboldTxt">Mot prononcé : normal</span></button>
     <button class="dbtn" id="dinst">📲 <span data-i18n="install_btn">Installer l'app</span></button>
     <button class="dbtn" id="dexp">⬇ <span data-i18n="export_btn">Télécharger (.html)</span></button>
   </div>
@@ -341,11 +359,16 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
       </div>
     </section>
 
-    <section class="card">
+    <div class="vseg" id="vseg" role="tablist" aria-label="Vue de la transcription"><button data-v="compact">Compacte</button><button data-v="youtube">YouTube</button></div>
+    <section class="card" id="ytCard" hidden>
+      <div class="head"><b>Transcription horodatée</b><span class="acts"><button class="mini" id="ytCopy">Copier</button></span></div>
+      <div id="ytLive" class="ytl"></div>
+    </section>
+    <section class="card lvcard">
       <div class="head"><select class="pill" id="src" aria-label="Audio language"></select><span class="acts"><button class="mini warn" id="clear1" data-i18n="clear">Effacer</button><button class="mini" id="cp1" data-i18n="copy">Copier</button></span></div>
       <div class="txt" id="out"></div>
     </section>
-    <section class="card tr">
+    <section class="card tr lvcard">
       <div class="head"><select class="pill" id="dst" aria-label="Translation language"></select><span class="acts"><button class="mini warn" id="clear" data-i18n="clear">Effacer</button><button class="mini" id="redo" data-i18n="retrans">Retraduire</button><button class="mini" id="cp2" data-i18n="copy">Copier</button></span></div>
       <div class="txt" id="tr"></div>
     </section>
@@ -437,12 +460,21 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
 <div class="bar" id="cbar" style="display:none"><div class="comp"><div class="spk" id="spk"></div></div></div>
 <div class="agban" id="agBan" hidden><span id="agBanTxt"></span><span class="agbb"><button id="agBanMore">Détails</button><button id="agBanCopy">Copier pour Gemini</button><button id="agBanX" aria-label="Fermer">✕</button></span></div>
 <div class="tview" id="tview" hidden role="dialog" aria-label="Transcription">
-  <div class="tvh"><button class="ic" id="tvBack" aria-label="Retour">←</button><div class="tvtitle" id="tvTitle"></div><button class="mini" id="tvMode">Compact</button><button class="mini" id="tvCopy">Copier</button></div>
+  <div class="tvh"><button class="ic" id="tvBack" aria-label="Retour">←</button><div class="tvtitle" id="tvTitle"></div><button class="mini" id="tvMode">Compact</button><button class="mini" id="tvCopy">Copier</button><button class="mini" id="tvDl" title="Télécharger">⬇</button></div>
   <div class="tvb" id="tvBody"></div>
 </div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Annuler</button></div>
 
 <div class="modal" id="conf"><div class="mbox"><p id="cmsg"></p><div class="macts"><button class="pri" id="yes">Supprimer</button><button id="no">Annuler</button></div></div></div>
+<div class="modal" id="prefModal"><div class="mbox">
+  <div class="prefh"><h3>⚙️ Préférences</h3><button class="ic" id="prefClose" aria-label="Fermer">✕</button></div>
+  <p>Affichage de la transcription et rangement des podcasts.</p>
+  <div class="prow2"><span>Vue de la transcription</span><div class="segc" data-k="view"><button data-v="compact">Compacte</button><button data-v="youtube">YouTube</button></div></div>
+  <div class="prow2"><span>Texte le plus récent</span><div class="segc" data-k="dir"><button data-v="top">En haut</button><button data-v="bottom">En bas</button></div></div>
+  <div class="prow2"><span>Animation des mots</span><div class="segc" data-k="anim"><button data-v="karaoke">Karaoké</button><button data-v="fondu">Fondu</button><button data-v="glisse">Glissé</button><button data-v="lent">Lent</button></div></div>
+  <div class="prow2"><span>Mot prononcé</span><div class="segc" data-k="bold"><button data-v="1">En gras</button><button data-v="0">Normal</button></div></div>
+  <div class="prow2"><span>Ranger les podcasts</span><div class="segc" data-k="autoPod"><button data-v="1">1 projet par podcast</button><button data-v="0">Non</button></div></div>
+</div></div>
 <div class="modal" id="diagModal"><div class="mbox"><h3>🤖 Agent de vérification</h3><p id="diagSub">Vérification des moteurs de l'application…</p><div id="diagList"></div><div id="agRep" class="agrep" hidden></div><div class="macts agacts"><button class="pri" id="diagRun">▶ Moteurs</button><button class="pri" id="agBtns">🧪 Tous les boutons</button><button id="agAi">🧠 Analyse IA</button><button id="agCopy">📋 Copier rapport</button><button id="diagFix">🔧 Réparer</button><button id="diagClose">Fermer</button></div></div></div>
 <div class="modal" id="instModal"><div class="mbox"><h3>📲 Installer VoxFlow</h3><p id="instText">Sur Android (Chrome) : menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone (Safari) : bouton Partager ⎋ → « Sur l'écran d'accueil ». Dans Claude : importez ce fichier HTML directement comme artefact ou projet.</p><div class="macts"><button class="pri" id="instNow" hidden>Installer maintenant</button><button id="instClose">Fermer</button></div></div></div>
 
@@ -650,6 +682,11 @@ if(!Array.isArray(histList))histList=[];
 let liveTr="",liveCtl=null,liveTimer=null,lastLive="",partial="",pending="",dict=null,sample=null,want=false,t0=0,timer=null,chain=Promise.resolve(),debounce=null,dictLang=null,acc=0;
 let showFullOut=false,showFullTr=false;
 const MAX_WIN=4000;
+// Préférences d'affichage (fenêtre ⚙️ Préférences)
+const PREF={view:"compact",dir:"top",autoPod:true};
+try{Object.assign(PREF,JSON.parse(localStorage.getItem("lt-prefs")||"{}"))}catch(e){}
+function savePref(){try{localStorage.setItem("lt-prefs",JSON.stringify(PREF))}catch(e){}}
+const epNumOf=t=>{const x=String(t||"");const m=x.match(/^\s*#?(\d{1,4})\b/)||x.match(/(?:folge|episode|ep\.?)\s*#?(\d{1,4})/i);return m?+m[1]:-1};
 
 let saveTimer=null;
 function save(touch=true){
@@ -713,7 +750,7 @@ function flowBuild(el,target,len,wantOff,isFull,finalTxt,onMore){
     const b=document.createElement("button");b.className="morebtn";b.textContent="↓ Voir tout ("+words(finalTxt)+" mots)";
     b.onclick=onMore;el.append(b);
   }
-  el._st=st;el.scrollTop=0;
+  el._st=st;el.scrollTop=PREF.dir==="bottom"?el.scrollHeight:0;
   return st;
 }
 function flowTick(now){
@@ -742,7 +779,8 @@ function flowTick(now){
     st.fin.append(sp);
     if(SENT_END.test(chunk.trim()))flowNewSent(st);
     flowAhead(st);
-    if(el.scrollTop<140)el.scrollTo({top:0,behavior:"smooth"});
+    if(PREF.dir==="bottom"){if(el.scrollHeight-el.scrollTop-el.clientHeight<140)el.scrollTo({top:el.scrollHeight,behavior:"smooth"})}
+    else if(el.scrollTop<140)el.scrollTo({top:0,behavior:"smooth"});
   }
   if(more)flowRaf=requestAnimationFrame(flowTick);
 }
@@ -770,6 +808,7 @@ function renderFlow(el,finalTxt,partTxt,ph,isFull,onMore){
 }
 
 function draw(){
+  if(typeof renderYtLive==="function")renderYtLive();
   const d=I18N[uiLang];
   const activeListen=(dict&&dict.active()&&dmode==="main")||podRunning;
   renderFlow(out,S.text,partial,d.ph_out,showFullOut,()=>{showFullOut=true;draw()});
@@ -965,13 +1004,56 @@ async function openPodcast(pod){
   if(!eps.length){$("sres").innerHTML='<div class="tip">Impossible de charger les épisodes.</div>';return}
   renderEps();
 }
+// Vérifie à l'avance si l'épisode pourra être transcrit en entier (téléchargeable + MP3)
+const probeCache={};
+function probeUrl(url){
+  let host="";try{host=new URL(url).host}catch(e){return Promise.resolve({ok:false})}
+  if(probeCache[host])return probeCache[host];
+  probeCache[host]=(async()=>{
+    if(window.__ltHasClaude)return {ok:false};
+    const tries=[url,"https://corsproxy.io/?"+encodeURIComponent(url),"https://api.allorigins.win/raw?url="+encodeURIComponent(url)];
+    for(const u of tries){
+      const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),9000);
+      try{
+        const r=await fetch(u,{headers:{Range:"bytes=0-4095"},signal:ctl.signal});
+        if(r.ok||r.status===206){
+          const rd=r.body&&r.body.getReader();const first=rd?(await rd.read()).value:new Uint8Array(await r.arrayBuffer());
+          clearTimeout(tm);ctl.abort();
+          if(first&&first.length>=3){const mp3=(first[0]===0x49&&first[1]===0x44&&first[2]===0x33)||(first[0]===0xFF&&(first[1]&0xE0)===0xE0);return {ok:true,mp3}}
+        }
+      }catch(e){}
+      clearTimeout(tm);
+    }
+    return {ok:false};
+  })();
+  return probeCache[host];
+}
+function fullBadge(url,res){
+  if(!res)return ["…","",""];
+  const ext=(String(url).split("?")[0].match(/\.([a-z0-9]{2,4})$/i)||[])[1]||"";
+  if(!res.ok)return ["🎧 écoute","no","Le site bloque le téléchargement : seule l'écoute en direct marche"];
+  if(res.mp3&&!/^(m4a|mp4|aac)$/i.test(ext))return ["📝 complète","ok","Transcription complète possible sans écouter"];
+  return ["⚠️ m4a","warn","Transcription complète seulement si le fichier fait moins de 14 Mo"];
+}
+let curProbe=null;
+function updateEpBadges(){
+  document.querySelectorAll("#sres .sitem[data-url]").forEach(b=>{
+    const [t,c,title]=fullBadge(b.dataset.url,curProbe);let f=b.querySelector(".fbadge");
+    if(!f){f=document.createElement("span");b.append(f)}
+    f.className="fbadge "+c;f.textContent=t;f.title=title;
+  });
+  const tip=$("probeTip");
+  if(tip&&curProbe){const [t,c,title]=fullBadge(curEps[0]&&curEps[0].url,curProbe);tip.textContent=(c==="ok"?"📝 ":c==="no"?"🎧 ":"⚠️ ")+title+" (pour ce podcast).";tip.className="tip fb-"+c}
+}
 function renderEps(){
   const mode=$("epsort").value;
   const list=[...curEps];
   if(mode==="new")list.sort((a,b)=>b.date-a.date);
   else if(mode==="old")list.sort((a,b)=>a.date-b.date);
   else list.sort((a,b)=>a.rank-b.rank);
-  $("sres").innerHTML=list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("");
+  $("sres").innerHTML=`<div class="tip" id="probeTip">Vérification : transcription complète possible ?…</div>`+list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("");
+  curProbe=null;updateEpBadges();
+  if(list[0])probeUrl(list[0].url).then(r=>{curProbe=r;updateEpBadges()});
 }
 $("psearchGo").addEventListener("click",()=>searchPodcasts($("pquery").value));
 $("pquery").addEventListener("keydown",e=>{if(e.key==="Enter")searchPodcasts($("pquery").value)});
@@ -982,7 +1064,7 @@ $("qchips").addEventListener("click",e=>{const b=e.target.closest(".qchip");if(!
 $("sres").addEventListener("click",e=>{
   const b=e.target.closest(".sitem");if(!b)return;
   if(b.dataset.pid){const pod=curPods.find(x=>String(x.id)===b.dataset.pid);if(pod)openPodcast(pod)}
-  else if(b.dataset.url){loadPodcastSrc(b.dataset.url,b.dataset.t,false);$("podsearch").hidden=true}
+  else if(b.dataset.url){loadPodcastSrc(b.dataset.url,b.dataset.t,false,curPodMeta&&curPodMeta.name);$("podsearch").hidden=true}
 });
 
 // ---- Podcast Player + Streaming VAD (1.3s-2.2s) + DelayNode Voice Sync (3h+ safe)
@@ -993,11 +1075,26 @@ let podRunning=false,podVoiceSync=true,podProxyStep=0,podOrigUrl="",podIsLocal=f
 let podVadTimer=null,podRec=null,podSeq=0,podNextCommit=1,podResults=new Map(),podCtxWords=[];
 const speeds=[0.75,1,1.25,1.5];let spIdx=1;
 
-function loadPodcastSrc(url,title,isLocal){
+function podProject(name){
+  let p=P.find(x=>x.pod===name);
+  if(!p){p=mkP(name);p.pod=name;p.chats=[];P.push(p)}
+  return p;
+}
+function loadPodcastSrc(url,title,isLocal,podName){
   stopPodCapture();
-  if(S.text.trim()){saveToHistory(S,true);const c=mk(S.src,S.dst,"podcast");CP.chats.push(c);S=c;showFullOut=false;showFullTr=false}
+  if(PREF.autoPod){
+    const p=podProject(podName||(isLocal?"Fichiers audio":"Liens audio"));
+    const key=isLocal?"file:"+(title||""):url;
+    let c=p.chats.find(x=>x.epUrl===key);
+    if(!c){c=mk(S.src,S.dst,"podcast");c.title=(title||"Épisode").slice(0,65);c.epUrl=key;p.chats.push(c)}
+    if(S!==c){
+      if(S.text.trim())saveToHistory(S,true);
+      else if(!S.trans.trim()&&!(S.msgs&&S.msgs.length)&&!S.full&&!S.epUrl)CP.chats=CP.chats.filter(x=>x!==S);
+    }
+    S=c;CP=p;p.open=true;p.at=Date.now();showFullOut=false;showFullTr=false;
+  }else if(S.text.trim()){saveToHistory(S,true);const c=mk(S.src,S.dst,"podcast");CP.chats.push(c);S=c;showFullOut=false;showFullTr=false}
   S.kind="podcast";
-  if(title){S.title=title.slice(0,65)}
+  if(title&&!PREF.autoPod){S.title=title.slice(0,65)}
   save();draw();renderDrawer();
   podOrigUrl=url;podIsLocal=isLocal;podProxyStep=0;
   aplayer.crossOrigin="anonymous";
@@ -1397,6 +1494,54 @@ var wordStyle="karaoke";try{wordStyle=localStorage.getItem("lt-wstyle")||"karaok
 function applyStyle(){for(const [k] of WSTYLES)document.body.classList.toggle("st-"+k,k===wordStyle);const t=document.getElementById("dstyleTxt");const f=WSTYLES.find(x=>x[0]===wordStyle);if(t)t.textContent="Animation : "+(f?f[1]:"karaoké");for(const id of ["out","tr"]){const e=document.getElementById(id);if(e&&e._st)flowAhead(e._st)}}
 document.getElementById("dstyle").addEventListener("click",()=>{const i=WSTYLES.findIndex(x=>x[0]===wordStyle);wordStyle=WSTYLES[(i+1)%WSTYLES.length][0];try{localStorage.setItem("lt-wstyle",wordStyle)}catch(e){}applyStyle();toast("Animation : "+WSTYLES.find(x=>x[0]===wordStyle)[1]+" ✓",false)});
 applyStyle();
+// ---- ⚙️ Préférences : vue, sens, animation, gras, rangement
+var ytT=null;
+function renderYtLive(force){
+  if(PREF.view!=="youtube")return;
+  if(ytT&&!force)return;
+  clearTimeout(ytT);
+  ytT=setTimeout(()=>{
+    ytT=null;const box=document.getElementById("ytLive");if(!box)return;
+    if(!(S.text||"").trim()){box.innerHTML='<p class="ph">La transcription horodatée apparaît ici pendant l\'écoute…</p>';return}
+    const near=PREF.dir==="bottom"?box.scrollHeight-box.scrollTop-box.clientHeight<160:box.scrollTop<160;
+    const html=chatSegs(S).map(x=>`<div class="tvs">${x.t!=null?`<button class="tvchip" data-t="${x.t}">${fmtT(x.t)}</button>`:""}<p class="tvo">${esc(x.o.trim())}</p>${x.tr.trim()?`<p class="tvr">${esc(x.tr.trim())}</p>`:""}</div>`);
+    if(PREF.dir!=="bottom")html.reverse();
+    box.innerHTML=html.join("");
+    if(near)box.scrollTop=PREF.dir==="bottom"?box.scrollHeight:0;
+  },force?0:500);
+}
+function applyPrefs(){
+  document.body.classList.toggle("dir-bottom",PREF.dir==="bottom");
+  const yt=PREF.view==="youtube";
+  document.getElementById("ytCard").hidden=!yt;
+  document.querySelectorAll(".lvcard").forEach(c=>c.hidden=yt);
+  document.querySelectorAll("#vseg button").forEach(b=>b.classList.toggle("on",b.dataset.v===PREF.view));
+  document.querySelectorAll("#prefModal .segc").forEach(g=>{
+    const k=g.dataset.k;const v=k==="anim"?wordStyle:k==="bold"?(boldNow?"1":"0"):k==="autoPod"?(PREF.autoPod?"1":"0"):PREF[k];
+    g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  });
+  for(const id of ["out","tr"]){const e=document.getElementById(id);if(e&&e._st)e._st.force=true}
+  draw();renderYtLive(true);
+}
+document.getElementById("vseg").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;PREF.view=b.dataset.v;savePref();applyPrefs()});
+document.getElementById("dpref").addEventListener("click",()=>{closeDrawer();applyPrefs();document.getElementById("prefModal").classList.add("on")});
+document.getElementById("prefClose").addEventListener("click",()=>document.getElementById("prefModal").classList.remove("on"));
+document.getElementById("prefModal").addEventListener("click",e=>{
+  if(e.target.id==="prefModal"){e.target.classList.remove("on");return}
+  const b=e.target.closest(".segc button");if(!b)return;
+  const k=b.closest(".segc").dataset.k,v=b.dataset.v;
+  if(k==="anim"){wordStyle=v;try{localStorage.setItem("lt-wstyle",v)}catch(err){}applyStyle()}
+  else if(k==="bold"){boldNow=v==="1";try{localStorage.setItem("lt-bold",v)}catch(err){}applyBold()}
+  else if(k==="autoPod"){PREF.autoPod=v==="1"}
+  else PREF[k]=v;
+  savePref();applyPrefs();
+});
+document.getElementById("ytCopy").addEventListener("click",e=>copy(chatExport(S),e.currentTarget));
+document.getElementById("ytLive").addEventListener("click",e=>{
+  const chip=e.target.closest(".tvchip");if(!chip)return;
+  if(aplayer&&aplayer.src){aplayer.currentTime=+chip.dataset.t;aplayer.play().catch(()=>{});toast("▶ "+fmtT(+chip.dataset.t),false)}
+});
+setTimeout(applyPrefs,0);
 function toast(msg,canUndo){$("tmsg").textContent=msg;$("undo").hidden=!canUndo;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>{$("toast").classList.remove("on");undoData=null},5000)}
 $("clear").addEventListener("click",()=>{
   if(!S.text&&!S.trans&&!S.sum)return;
@@ -1434,7 +1579,7 @@ const chev='<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentCol
 function renderDrawer(){
   const list=[...P].sort((a,b)=>b.at-a.at);
   $("plist").innerHTML=list.map(p=>{
-    const chats=[...p.chats].sort((a,b)=>b.at-a.at);
+    const chats=[...p.chats].sort(p.pod?((a,b)=>(epNumOf(b.title)-epNumOf(a.title))||(b.at-a.at)):((a,b)=>b.at-a.at));
     const pr=renaming===p.id?`<div class="prow"><input class="ren" data-ren="${esc(p.id)}" value="${esc(p.name)}" maxlength="60"></div>`
       :`<div class="prow"><button class="pt" data-a="toggle">${chev}<span>${esc(p.name)}</span></button><button class="dots" data-a="pmenu">⋯</button></div>`;
     const pm=menuOpen===p.id?`<div class="menu"><button data-a="pnew">+ Chat</button><button data-a="pren">Renommer</button><button class="warn" data-a="pdel">Supprimer</button></div>`:"";
@@ -1887,7 +2032,7 @@ function renderViewer(){
   const body=$("tvBody");
   if(!(c.text||"").trim()&&!(c.trans||"").trim()){body.innerHTML='<p class="hempty">Ce chat ne contient pas de transcription.</p>';return}
   const sl=esc((L[c.src]&&L[c.src].n)||"Original"),dl=esc((L[c.dst]&&L[c.dst].n)||"Traduction");
-  const foot=`<div class="tvfoot"><button class="pbtn" id="tvListen">🎧 Ouvrir dans Écouter</button></div>`;
+  const foot=`<div class="tvfoot"><button class="pbtn" id="tvListen">🎧 Ouvrir dans Écouter</button><button class="pbtn" id="tvDl2">⬇ Télécharger (.txt)</button><button class="pbtn" id="tvDel" style="color:#a33b20">🗑 Supprimer</button></div>`;
   if(tvCompact){
     body.innerHTML=`<h3 class="tvh3">${sl}</h3><div class="tvc">${paras(c.text)}</div>${(c.trans||"").trim()?`<h3 class="tvh3">${dl}</h3><div class="tvc tr">${paras(c.trans)}</div>`:""}${foot}`;
   }else{
@@ -1895,6 +2040,7 @@ function renderViewer(){
   }
 }
 $("tvBack").addEventListener("click",closeViewer);
+$("tvDl").addEventListener("click",()=>{if(tvItem)downloadChat(tvItem)});
 $("tvMode").addEventListener("click",()=>{tvCompact=!tvCompact;renderViewer();$("tvBody").scrollTop=0});
 $("tvCopy").addEventListener("click",e=>{
   const c=tvItem;if(!c)return;
@@ -1903,6 +2049,8 @@ $("tvCopy").addEventListener("click",e=>{
 });
 $("tvBody").addEventListener("click",e=>{
   const c=tvItem;if(!c)return;
+  if(e.target.closest("#tvDl2")){downloadChat(c);return}
+  if(e.target.closest("#tvDel")){const f=find(c.id);deleteChat(f?f.c:c);return}
   if(e.target.closest("#tvListen")){const f=find(c.id);closeViewer();if(f)openChat(f.c,f.p);else{const n=Object.assign(mk(c.src,c.dst,c.kind),c);CP.chats.push(n);openChat(n,CP)}return}
   const chip=e.target.closest(".tvchip");if(!chip)return;
   const t=+chip.dataset.t;
@@ -1936,9 +2084,12 @@ async function transcribeWhole(blob,title){
     let pos=0;while(pos<buf.length){let end=Math.min(buf.length,Math.round(pos+size));if(end<buf.length)end=mp3Sync(buf,end);chunks.push({a:pos,b:end,t0:pos/bps});pos=end}
   }else if(buf.length<=14e6){chunks=[{a:0,b:buf.length,t0:0}]}
   else{xInfo("Ce fichier ("+(type||"format inconnu")+", "+Math.round(buf.length/1e6)+" Mo) est trop gros pour être envoyé d'un coup et ne peut être découpé que s'il est en MP3. Utilisez un MP3, ou le mode écoute.");$("xstop").hidden=true;return}
-  const chat=mk(xsrc.value,xdst.value,"podcast");
-  chat.title=(title||"Épisode")+" · complet";chat.full=true;chat.segs=[];
-  CP.chats.push(chat);save(false);
+  let chat;
+  const t65=(title||"Épisode").slice(0,65);
+  if(S&&S.kind==="podcast"&&!S.text.trim()&&!S.trans.trim()&&S.title===t65){chat=S}
+  else{chat=mk(xsrc.value,xdst.value,"podcast");chat.title=t65+((S&&S.title===t65&&S.text.trim())?" · complet":"");CP.chats.push(chat)}
+  chat.src=xsrc.value;chat.dst=xdst.value;chat.full=true;chat.segs=[];chat.text="";chat.trans="";
+  save(false);
   xJob={ctl:new AbortController(),chat,chunks,i:0,buf,mime:mp3?"audio/mp3":(type||"audio/mp4"),dur:dur||0};
   $("xprevCard").hidden=false;$("xprev").innerHTML="";
   await xRun();
@@ -1987,9 +2138,40 @@ Return ONLY JSON: {"segments":[{"t":"MM:SS","o":"original text","tr":"translatio
 function xChats(){const out=[];P.forEach(p=>p.chats.forEach(c=>{if(c.full)out.push(c)}));return out.sort((a,b)=>b.at-a.at)}
 function renderXList(){
   const list=xChats();
-  $("xlist").innerHTML=list.length?list.map(c=>`<button class="xitem" data-id="${esc(c.id)}"><span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} passages · ${words(c.text)} mots</small></span><span>📖</span></button>`).join(""):'<p class="tip">Aucune transcription complète pour le moment.</p>';
+  $("xlist").innerHTML=list.length?list.map(c=>`<div class="xrow" data-id="${esc(c.id)}"><button class="xmain" data-a="open"><b>${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} passages · ${words(c.text)} mots</small></button><button class="mini" data-a="dl" title="Télécharger">⬇</button><button class="mini warn" data-a="del" title="Supprimer">🗑</button></div>`).join(""):'<p class="tip">Aucune transcription complète pour le moment.</p>';
 }
-$("xlist").addEventListener("click",e=>{const b=e.target.closest(".xitem");if(!b)return;const f=find(b.dataset.id);if(f)openViewer(f.c)});
+function chatExport(c){
+  const segs=chatSegs(c);
+  return (c.title||"Transcription")+"\n"+((L[c.src]&&L[c.src].n)||"")+" → "+((L[c.dst]&&L[c.dst].n)||"")+"\n\n"+segs.map(x=>(x.t!=null?"["+fmtT(x.t)+"] ":"")+x.o.trim()+(x.tr.trim()?"\n→ "+x.tr.trim():"")).join("\n\n")+"\n";
+}
+async function downloadChat(c){
+  const name=(c.title||"transcription").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,80)+".txt";
+  const txt=chatExport(c);
+  if(window.__ltHasClaude){
+    let d=null;try{d=await window.claude.use("downloads")}catch(e){}
+    if(!d){copy(txt);toast("Texte copié (téléchargement indisponible ici)",false);return}
+    try{await d.save({filename:name,data:txt});toast("Fichier enregistré ✓",false)}catch(e){toast("Téléchargement annulé",false)}
+    return;
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain;charset=utf-8"}));a.download=name;
+  document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
+  toast("Téléchargé : "+name,false);
+}
+function deleteChat(c){
+  const f=find(c.id);
+  ask(`Supprimer « ${c.title} » ?`,()=>{
+    histList=histList.filter(x=>x.id!==c.id);try{localStorage.setItem("pt-trans-history",JSON.stringify(histList))}catch(e){}
+    if(f){f.p.chats=f.p.chats.filter(x=>x!==f.c);if(S===f.c){halt();if(!f.p.chats.length)f.p.chats.push(mk(c.src,c.dst));S=f.p.chats[0];CP=f.p}}
+    if(xJob&&xJob.chat===c){xJob.ctl.abort();xJob=null}
+    save(false);draw();renderXList();if(view==="history")renderHist();if(tvItem&&tvItem.id===c.id)closeViewer();
+    toast("Supprimé ✓",false);
+  });
+}
+$("xlist").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]");if(!b)return;
+  const f=find(b.closest(".xrow").dataset.id);if(!f)return;
+  if(b.dataset.a==="open")openViewer(f.c);else if(b.dataset.a==="dl")downloadChat(f.c);else if(b.dataset.a==="del")deleteChat(f.c);
+});
 $("xpick").addEventListener("click",()=>$("xfile").click());
 $("xfile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)transcribeWhole(f,f.name.replace(/\.[^.]+$/,""))});
 // Télécharge l'épisode dans l'app (direct, puis par relais) et lance la transcription complète
