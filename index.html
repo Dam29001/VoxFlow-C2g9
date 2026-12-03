@@ -1116,9 +1116,36 @@ function liveStart(){
   return true;
 }
 
+// ---- Écran éteint : commandes sur l'écran verrouillé + rattrapage du texte au rallumage
+function podMediaSession(){
+  if(!("mediaSession" in navigator))return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({title:S.title||"Podcast",artist:"VoxFlow · transcription en direct"});
+    const ms=navigator.mediaSession;
+    ms.setActionHandler("play",()=>aplayer.play());
+    ms.setActionHandler("pause",()=>aplayer.pause());
+    ms.setActionHandler("seekbackward",()=>{aplayer.currentTime=Math.max(0,aplayer.currentTime-15)});
+    ms.setActionHandler("seekforward",()=>{aplayer.currentTime=aplayer.currentTime+15});
+  }catch(e){}
+}
+function flowFlush(){
+  for(const id of ["out","tr"]){
+    const el=document.getElementById(id);const st=el&&el._st;
+    if(!st||st.len>=st.target.length)continue;
+    let txt="";for(const n of [...st.fin.childNodes])txt+=n.textContent;st.fin.textContent="";
+    st.base.appendData(txt+st.target.slice(st.len));st.len=st.target.length;st.marks=[];st.now=null;
+    if(typeof flowAhead==="function")flowAhead(st);
+    el.scrollTop=el.scrollHeight;
+  }
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)return;
+  flowFlush();
+  if(typeof podRunning!=="undefined"&&podRunning)keepAwake(true);
+});
 function startPodCapture(){
   if(podRunning)return;
-  podRunning=true;keepAwake(true);
+  podRunning=true;keepAwake(true);podMediaSession();
   podSeq=0;podNextCommit=1;podResults.clear();
   if(!liveStart())startVadSlice();
 }
