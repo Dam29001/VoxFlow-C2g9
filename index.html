@@ -547,7 +547,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const L={
-  fr:{n:"Français",dict:"fr",p:"French (as spoken in Switzerland, Fribourg)"},
+  fr:{n:"Français",dict:"fr",p:"standard French"},
   gsw:{n:"Suisse allemand",dict:"de-CH",p:"Swiss German dialect as spoken in canton Fribourg, written naturally"},
   de:{n:"Allemand",dict:"de",p:"Standard German (Hochdeutsch)"},
   en:{n:"English",dict:"en",p:"English"}
@@ -968,19 +968,115 @@ aplayer.addEventListener("ended",()=>{
   ainfo.textContent="Terminé ✓";
 });
 
+// ---- Mode Live : gemini-4-live-translate, flux continu par paquets de 0,1 s
+const LIVE_MODEL="gemini-4-live-translate";
+const LIVE_CODES={fr:"fr",de:"de",en:"en",gsw:"de"};
+let liveWs=null,liveProc=null,liveMute=null,liveOk=null,liveRetry=0,liveSaveT=null;
+function liveKey(){try{return localStorage.getItem("lt-gemini-key")}catch(e){return null}}
+function liveAppend(chat,field,frag){
+  if(!frag)return;
+  let cur=chat[field]||"";
+  if(cur&&!/\s$/.test(cur)&&!/^[\s.,;:!?…»)]/.test(frag))cur+=" ";
+  chat[field]=cur+frag.replace(/\s+/g," ");
+  if(chat===S)scheduleDraw();
+  if(!liveSaveT)liveSaveT=setTimeout(()=>{liveSaveT=null;save();saveToHistory(chat,true)},3000);
+}
+function liveSend(ws,i16){
+  const u8=new Uint8Array(i16.buffer);let bin="";
+  for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  ws.send(JSON.stringify({realtimeInput:{audio:{data:btoa(bin),mimeType:"audio/pcm;rate=16000"}}}));
+}
+function livePump(){
+  if(liveProc||!podCtx||!podSrcNode)return;
+  const proc=podCtx.createScriptProcessor(4096,1,1);
+  const mute=podCtx.createGain();mute.gain.value=0;
+  const ratio=podCtx.sampleRate/16000;let pos=0;let acc=new Float32Array(0);
+  proc.onaudioprocess=e=>{
+    const ws=liveWs;if(!ws||ws.readyState!==1)return;
+    const inp=e.inputBuffer.getChannelData(0);
+    const n=Math.max(0,Math.ceil((inp.length-pos)/ratio));
+    const out=new Float32Array(acc.length+n);out.set(acc);
+    let i=pos,k=acc.length;while(i<inp.length&&k<out.length){out[k++]=inp[i|0];i+=ratio}
+    pos=i-inp.length;acc=out.subarray(0,k);
+    while(acc.length>=1600){
+      const c=acc.subarray(0,1600),i16=new Int16Array(1600);
+      for(let j=0;j<1600;j++){const v=Math.max(-1,Math.min(1,c[j]));i16[j]=v<0?v*0x8000:v*0x7fff}
+      try{liveSend(ws,i16)}catch(err){}
+      acc=acc.slice(1600);
+    }
+  };
+  podSrcNode.connect(proc);proc.connect(mute);mute.connect(podCtx.destination);
+  liveProc=proc;liveMute=mute;
+}
+function liveStopPump(){
+  if(liveProc){try{podSrcNode.disconnect(liveProc)}catch(e){}try{liveProc.disconnect()}catch(e){}try{liveMute.disconnect()}catch(e){}}
+  liveProc=null;liveMute=null;
+}
+function liveStop(){
+  const ws=liveWs;liveWs=null;liveStopPump();
+  if(ws){try{ws.close()}catch(e){}}
+  if(liveSaveT){clearTimeout(liveSaveT);liveSaveT=null;save();saveToHistory(S,true)}
+}
+function liveStart(){
+  if(window.__ltHasClaude||liveOk===false||typeof WebSocket==="undefined"||!podCtx||!podSrcNode)return false;
+  const key=liveKey();if(!key)return false;
+  const chat=S;let setupDone=false;
+  let ws;
+  try{ws=new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(key))}catch(e){return false}
+  liveWs=ws;
+  const tgt=LIVE_CODES[chat.dst]||"fr";
+  ws.onopen=()=>{
+    ws.send(JSON.stringify({setup:{
+      model:"models/"+LIVE_MODEL,
+      systemInstruction:{parts:[{text:"You are translating a podcast for a learner. Translate faithfully into correct, natural "+(L[chat.dst]?L[chat.dst].p:"standard French")+". Keep people's names and place names unchanged."}]},
+      inputAudioTranscription:{},outputAudioTranscription:{},
+      generationConfig:{responseModalities:["AUDIO"],translationConfig:{targetLanguageCode:tgt,echoTargetLanguage:false}}
+    }}));
+  };
+  ws.onmessage=async ev=>{
+    let txt=ev.data;
+    if(typeof txt!=="string"){try{txt=await new Response(txt).text()}catch(e){return}}
+    let m;try{m=JSON.parse(txt)}catch(e){return}
+    if(liveWs!==ws)return;
+    if(m.setupComplete){setupDone=true;liveOk=true;liveRetry=0;livePump();ainfo.textContent="⚡ Live · transcription et traduction en continu";return}
+    const sc=m.serverContent;if(!sc)return;
+    if(sc.inputTranscription&&sc.inputTranscription.text)liveAppend(chat,"text",sc.inputTranscription.text);
+    if(sc.outputTranscription&&sc.outputTranscription.text)liveAppend(chat,"trans",sc.outputTranscription.text);
+  };
+  ws.onerror=()=>{};
+  ws.onclose=ev=>{
+    if(liveWs!==ws)return;
+    liveWs=null;liveStopPump();
+    const why=(ev.reason||("code "+ev.code)).slice(0,140);
+    if(!setupDone){
+      liveOk=false;
+      if(window.__ltLog)window.__ltLog("gemini","Live indisponible : "+why);
+      if(podRunning&&!aplayer.paused){ainfo.textContent="Mode Live indisponible ("+why+") · mode par morceaux";startVadSlice()}
+      return;
+    }
+    if(podRunning&&!aplayer.paused&&liveRetry<30){
+      liveRetry++;ainfo.textContent="⚡ Live · reconnexion…";
+      setTimeout(()=>{if(podRunning&&!aplayer.paused&&!liveWs&&!liveStart())startVadSlice()},400);
+    }
+  };
+  return true;
+}
+
 function startPodCapture(){
   if(podRunning)return;
   podRunning=true;keepAwake(true);
   podSeq=0;podNextCommit=1;podResults.clear();
-  startVadSlice();
+  if(!liveStart())startVadSlice();
 }
 function stopPodCapture(){
+  liveStop();
   podRunning=false;keepAwake(false);
   clearInterval(podVadTimer);podVadTimer=null;
   if(podRec&&podRec.state==="recording"){try{podRec.stop()}catch(e){}}
   podRec=null;
 }
 function restartVadSlice(){
+  if(liveWs)return; // en mode Live le flux continue tout seul
   clearInterval(podVadTimer);podVadTimer=null;
   if(podRec&&podRec.state==="recording"){try{podRec.stop()}catch(e){}}
   podRec=null;
@@ -1040,7 +1136,7 @@ async function sendPodBlob(blob,seqId,chat,tries=0){
     const ctx=podCtxWords.slice(-14).join(" ");
     const p=`Listen to this short audio in ${L[chat.src].p}.${ctx?` Context: "${ctx}".`:""}
 1. Transcribe accurately what is spoken.
-2. Translate naturally into ${L[chat.dst].p}.
+2. Translate it into ${L[chat.dst].p} (correct, natural, never a dialect, never mixed languages; keep names unchanged).
 Return ONLY valid JSON: {"o":"transcript","t":"translation"}. If silence/music only, return {"o":"","t":""}.`;
     const r=await window.__ltGeminiSample(p,{modelTier:"quick",audioBase64:b64,audioMime:(blob.type||"audio/webm").split(";")[0]});
     const raw=r.text||"";
@@ -1138,7 +1234,7 @@ function halt(){if(dict&&dict.active()){want=false;dict.stop()}stopPodCapture();
 // ---- Buttons
 $("tgo").addEventListener("click",()=>{if(dict&&dict.active()&&dmode==="input")dict.stop();const v=tin.value.trim();if(!v)return;tin.value="";iBase="";grow();addFinal((S.text?" ":"")+v);if(view!=="chat")setView("chat")});
 src.addEventListener("change",()=>{S.src=src.value;save();draw()});
-dst.addEventListener("change",()=>{S.dst=dst.value;save();draw();autoRetranslate(S)});
+dst.addEventListener("change",()=>{S.dst=dst.value;save();draw();autoRetranslate(S);if(liveWs){liveStop();if(podRunning&&!aplayer.paused&&!liveStart())startVadSlice()}});
 $("redo").addEventListener("click",()=>autoRetranslate(S));
 function copy(text,btn){navigator.clipboard.writeText(text).then(()=>{const o=btn.textContent;btn.textContent="✓";setTimeout(()=>btn.textContent=o,1200)}).catch(()=>{})}
 $("cp1").addEventListener("click",e=>copy(S.text,e.currentTarget));
@@ -1277,7 +1373,7 @@ $("ccopy").addEventListener("click",e=>{conv();const t=S.msgs.map(m=>`${(S.peopl
 $("mPod").addEventListener("click",()=>{S.tmode="pod";save(false);renderConv()});
 $("mMan").addEventListener("click",()=>{S.tmode="manual";save(false);renderConv()});
 psrc.addEventListener("change",()=>{S.src=psrc.value;save(false);draw()});
-pdst.addEventListener("change",()=>{S.dst=pdst.value;save(false);draw()});
+pdst.addEventListener("change",()=>{S.dst=pdst.value;save(false);draw();if(liveWs){liveStop();if(podRunning&&!aplayer.paused&&!liveStart())startVadSlice()}});
 function podStatus(){$("cstatus").innerHTML=dict&&dict.active()&&dmode==="pod"?'<span class="live">Écoute podcast…</span>':"Détection automatique des voix avec traduction en direct."}
 function podLiveSoon(){if(podLiveTimer||S.src===S.dst)return;podLiveTimer=setTimeout(async()=>{podLiveTimer=null;const txt=(podBuf.join(" ")+" "+podPart).trim();if(!txt||txt.split(/\s+/).length<2)return;if(podLiveCtl)podLiveCtl.abort();const ctl=new AbortController();podLiveCtl=ctl;await translate(txt,ctl.signal,S,({text})=>{if(podLiveCtl===ctl){podLiveTr=text.trim();if(view==="talk")renderMsgs()}})},300)}
 function podFinal(text){const t=text.trim();if(!t)return;podBuf.push(t);podPart="";renderMsgs();podLiveSoon();clearTimeout(podT);if(podBuf.length>=2)podFlush();else podT=setTimeout(podFlush,3500)}
