@@ -47,6 +47,9 @@ button{font:inherit;cursor:pointer}
 .ft{color:var(--ink)}.pt{color:var(--mut);transition:opacity .3s}
 .wf{display:inline;animation:wfin .45s ease-out both;transition:text-shadow .35s ease}
 .ah{color:var(--mut);opacity:.45}
+.flow{display:flex;flex-direction:column-reverse}
+.sent{margin:0 0 5px;white-space:normal}
+.flow>.sent:not(:last-child){color:#4d4c48}
 .st-glisse .wf{display:inline-block;animation:wslide .4s cubic-bezier(.2,.7,.2,1) both}
 .st-karaoke .wf{animation:wglow .35s ease-out both}
 .st-lent .wf{animation:wfin .8s ease-out both}
@@ -204,6 +207,26 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
 .crow.cur{background:#0000000d}
 .dots{width:34px;height:34px;flex:none;border:0;background:transparent;border-radius:8px;color:var(--mut);font-size:16px}
 .menu{display:flex;gap:5px;flex-wrap:wrap;padding:2px 8px 6px 26px}
+.mlab{width:100%;font-size:11.5px;color:var(--mut);margin-top:2px}.msep{width:100%;height:0}
+.crow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tview{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+.tvh{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 4px;border-bottom:1px solid var(--line);background:var(--bg)}
+.tvh .tvtitle{flex:1;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvb{flex:1;overflow-y:auto;padding:10px 14px 40px;max-width:760px;width:100%;margin:0 auto}
+.tvs{padding:10px 0;border-bottom:1px solid var(--line)}
+.tvchip{display:inline-block;border:0;background:var(--g2);color:var(--ink);font:600 12.5px Inter,system-ui,sans-serif;border-radius:6px;padding:3px 7px;margin-bottom:5px}
+.tvs.on .tvchip{background:#f5d5c8;color:#a33b20}
+.tvo{margin:0 0 4px;font:500 16px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.tvr{margin:0;font:400 15px/1.45 Inter,system-ui,sans-serif;color:#5c5b56}
+.tvh3{font:600 13px Inter,system-ui,sans-serif;color:var(--mut);margin:14px 0 6px;text-transform:none}
+.tvc p{margin:0 0 10px;font:400 15.5px/1.5 "Source Serif 4",Georgia,serif;color:var(--ink)}
+.tvc.tr p{color:#4d4c48}
+.tvfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.xcard p.tip{margin:2px 0 8px}
+.xbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.xbtns .big{flex:1 1 200px}
+.xitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 11px;margin-bottom:6px;color:var(--ink);font:inherit}
+.xitem small{display:block;color:var(--mut);font-size:12px}
 .menu button{min-height:30px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 8px;font-size:12.5px;color:var(--ink)}
 .menu .warn{color:#a33b20}
 .ren{flex:1;height:34px;font:inherit;font-size:14px;border:1px solid var(--g);border-radius:8px;padding:0 8px;margin:2px 0;background:var(--card);color:var(--ink)}
@@ -240,7 +263,7 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
 
 <div class="tabs" role="tablist">
   <button class="tab on" id="t1" role="tab" data-i18n="tab_listen">Écouter</button>
-  <button class="tab" id="t4" role="tab" data-i18n="tab_talk">Parler</button>
+  <button class="tab" id="t4" role="tab" data-i18n="tab_talk">Transcription</button>
   <button class="tab" id="t3" role="tab" data-i18n="tab_hist">Historique</button>
   <button class="tab" id="t2" role="tab" data-i18n="tab_less">Leçons</button>
 </div>
@@ -345,6 +368,21 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
     <div class="ped" id="pastebox" hidden><textarea id="ptext" rows="4" placeholder="Coller une transcription…" style="grid-column:1/-1;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:90px"></textarea><div class="row"><button id="pgo">Découper par voix</button><button class="warn" id="pcancel">Annuler</button></div></div>
   </div>
 
+  <div id="pane5" hidden>
+    <section class="card xcard">
+      <div class="head"><b>📝 Transcrire un épisode entier</b></div>
+      <p class="tip">Transcrit et traduit tout l'épisode sans l'écouter, avec l'heure de chaque passage. Le résultat s'enregistre dans l'Historique. Idéal avec un fichier MP3.</p>
+      <div class="podl"><select class="pill" id="xsrc" aria-label="Langue de l'épisode"></select><span>→</span><select class="pill" id="xdst" aria-label="Traduire en"></select></div>
+      <input type="file" id="xfile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.opus,.webm" hidden>
+      <div class="xbtns"><button class="big" id="xpick">📂 Choisir un fichier audio</button><button class="pbtn" id="xcur">🎧 Épisode chargé dans Écouter</button></div>
+      <div id="xprog" hidden style="margin-top:10px"><div class="agbar"><i id="xbar"></i></div><div class="tip" id="xinfo"></div>
+        <div class="xbtns"><button class="mini warn" id="xstop">Arrêter</button><button class="mini" id="xresume" hidden>Reprendre</button><button class="mini" id="xopen" hidden>Voir la transcription</button></div></div>
+    </section>
+    <section class="card" id="xprevCard" hidden><div class="head"><b>Aperçu</b></div><div id="xprev"></div></section>
+    <div class="head" style="margin:12px 2px 6px"><b>Transcriptions complètes</b></div>
+    <div id="xlist"></div>
+  </div>
+
   <div id="pane3" hidden>
     <div class="hctrl">
       <input id="hsearch" type="search" placeholder="Rechercher dans l'historique…">
@@ -357,7 +395,7 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
       <button class="hchip on" data-f="all">Tout</button>
       <button class="hchip" data-f="mic">🎙️ Micro</button>
       <button class="hchip" data-f="podcast">🎧 Podcast</button>
-      <button class="hchip" data-f="talk">💬 Talk</button>
+      <button class="hchip" data-f="full">📝 Complètes</button>
     </div>
     <div id="hist"></div>
   </div>
@@ -398,6 +436,10 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
 
 <div class="bar" id="cbar" style="display:none"><div class="comp"><div class="spk" id="spk"></div></div></div>
 <div class="agban" id="agBan" hidden><span id="agBanTxt"></span><span class="agbb"><button id="agBanMore">Détails</button><button id="agBanCopy">Copier pour Gemini</button><button id="agBanX" aria-label="Fermer">✕</button></span></div>
+<div class="tview" id="tview" hidden role="dialog" aria-label="Transcription">
+  <div class="tvh"><button class="ic" id="tvBack" aria-label="Retour">←</button><div class="tvtitle" id="tvTitle"></div><button class="mini" id="tvMode">Compact</button><button class="mini" id="tvCopy">Copier</button></div>
+  <div class="tvb" id="tvBody"></div>
+</div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Annuler</button></div>
 
 <div class="modal" id="conf"><div class="mbox"><p id="cmsg"></p><div class="macts"><button class="pri" id="yes">Supprimer</button><button id="no">Annuler</button></div></div></div>
@@ -454,7 +496,7 @@ async function geminiSample(text,opts={}){
     let r;
     try{
       r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-        body:JSON.stringify({contents:[{role:"user",parts}]}),signal:opts.signal});
+        body:JSON.stringify(Object.assign({contents:[{role:"user",parts}]},opts.json?{generationConfig:{responseMimeType:"application/json"}}:{})),signal:opts.signal});
     }catch(e){const x=err(opts.signal&&opts.signal.aborted?"aborted":"upstream_error");x.message="Pas de connexion à Gemini";throw x}
     if(r.status===429){const x=err("rate_limited");x.message="Limite Gemini atteinte";throw x}
     if(!r.ok){
@@ -568,9 +610,9 @@ const L={
 
 // ---- UI i18n (FR / EN / DE)
 const I18N={
-  fr:{tab_listen:"Écouter",tab_talk:"Parler",tab_hist:"Historique",tab_less:"Leçons",new_chat:"Nouveau chat",new_proj:"Nouveau projet",lessons_btn:"Leçons d'allemand",agent_btn:"Agent de vérification",install_btn:"Installer l'app",export_btn:"Télécharger (.html)",projects:"Projets",pod_title:"Podcast / Audio",pod_search:"Chercher",pod_file:"Fichier",clear:"Effacer",copy:"Copier",retrans:"Retraduire",sum_s:"Résumé court",sum_l:"Détaillé",sum_w:"Mots à apprendre",ph_out:"L'audio s'écrit ici en direct…",ph_tr:"La traduction fluide apparaît ici…",ph_sum:"Appuyez sur un bouton pour résumer."},
-  en:{tab_listen:"Listen",tab_talk:"Talk",tab_hist:"History",tab_less:"Lessons",new_chat:"New chat",new_proj:"New project",lessons_btn:"German lessons",agent_btn:"Check Agent",install_btn:"Install app",export_btn:"Download (.html)",projects:"Projects",pod_title:"Podcast / Audio",pod_search:"Search",pod_file:"File",clear:"Clear",copy:"Copy",retrans:"Re-translate",sum_s:"Short summary",sum_l:"Detailed",sum_w:"Words to learn",ph_out:"Live transcript appears here…",ph_tr:"Live translation appears here…",ph_sum:"Tap a button to summarize."},
-  de:{tab_listen:"Hören",tab_talk:"Sprechen",tab_hist:"Verlauf",tab_less:"Lektionen",new_chat:"Neuer Chat",new_proj:"Neues Projekt",lessons_btn:"Deutschlektionen",agent_btn:"Prüf-Agent",install_btn:"App installieren",export_btn:"Herunterladen (.html)",projects:"Projekte",pod_title:"Podcast / Audio",pod_search:"Suchen",pod_file:"Datei",clear:"Leeren",copy:"Kopieren",retrans:"Neu übersetzen",sum_s:"Kurz",sum_l:"Ausführlich",sum_w:"Vokabeln",ph_out:"Transkription erscheint hier…",ph_tr:"Live-Übersetzung erscheint hier…",ph_sum:"Tippe für eine Zusammenfassung."}
+  fr:{tab_listen:"Écouter",tab_talk:"Transcription",tab_hist:"Historique",tab_less:"Leçons",new_chat:"Nouveau chat",new_proj:"Nouveau projet",lessons_btn:"Leçons d'allemand",agent_btn:"Agent de vérification",install_btn:"Installer l'app",export_btn:"Télécharger (.html)",projects:"Projets",pod_title:"Podcast / Audio",pod_search:"Chercher",pod_file:"Fichier",clear:"Effacer",copy:"Copier",retrans:"Retraduire",sum_s:"Résumé court",sum_l:"Détaillé",sum_w:"Mots à apprendre",ph_out:"L'audio s'écrit ici en direct…",ph_tr:"La traduction fluide apparaît ici…",ph_sum:"Appuyez sur un bouton pour résumer."},
+  en:{tab_listen:"Listen",tab_talk:"Transcript",tab_hist:"History",tab_less:"Lessons",new_chat:"New chat",new_proj:"New project",lessons_btn:"German lessons",agent_btn:"Check Agent",install_btn:"Install app",export_btn:"Download (.html)",projects:"Projects",pod_title:"Podcast / Audio",pod_search:"Search",pod_file:"File",clear:"Clear",copy:"Copy",retrans:"Re-translate",sum_s:"Short summary",sum_l:"Detailed",sum_w:"Words to learn",ph_out:"Live transcript appears here…",ph_tr:"Live translation appears here…",ph_sum:"Tap a button to summarize."},
+  de:{tab_listen:"Hören",tab_talk:"Transkription",tab_hist:"Verlauf",tab_less:"Lektionen",new_chat:"Neuer Chat",new_proj:"Neues Projekt",lessons_btn:"Deutschlektionen",agent_btn:"Prüf-Agent",install_btn:"App installieren",export_btn:"Herunterladen (.html)",projects:"Projekte",pod_title:"Podcast / Audio",pod_search:"Suchen",pod_file:"Datei",clear:"Leeren",copy:"Kopieren",retrans:"Neu übersetzen",sum_s:"Kurz",sum_l:"Ausführlich",sum_w:"Vokabeln",ph_out:"Transkription erscheint hier…",ph_tr:"Live-Übersetzung erscheint hier…",ph_sum:"Tippe für eine Zusammenfassung."}
 };
 let uiLang="fr";try{uiLang=localStorage.getItem("lt-ui-lang")||"fr"}catch(e){}
 if(!I18N[uiLang])uiLang="fr";
@@ -623,7 +665,7 @@ function save(touch=true){
 function saveToHistory(chat=S,silent=true){
   if(!chat||(!chat.text.trim()&&!(chat.msgs&&chat.msgs.length)))return;
   const idx=histList.findIndex(h=>h.id===chat.id);
-  const rec={id:chat.id,title:chat.title,src:chat.src,dst:chat.dst,kind:chat.kind||((chat.msgs&&chat.msgs.length)?"talk":"mic"),text:chat.text,trans:chat.trans,sum:chat.sum,msgs:chat.msgs||[],at:Date.now(),pid:CP.id};
+  const rec={id:chat.id,title:chat.title,src:chat.src,dst:chat.dst,kind:chat.kind||((chat.msgs&&chat.msgs.length)?"talk":"mic"),text:chat.text,trans:chat.trans,sum:chat.sum,msgs:chat.msgs||[],at:Date.now(),pid:CP.id,tm:chat.tm,segs:chat.segs,full:chat.full};
   if(idx>=0)histList[idx]=rec;else histList.unshift(rec);
   if(histList.length>150)histList.length=150;
   try{localStorage.setItem("pt-trans-history",JSON.stringify(histList))}catch(e){}
@@ -644,15 +686,44 @@ function flowAhead(st){
   const t=(typeof wordStyle!=="undefined"&&wordStyle==="karaoke")?st.target.slice(st.len):"";
   if(st.ahead&&st.ahead.textContent!==t)st.ahead.textContent=t;
 }
+// Texte le plus récent en haut : une phrase par bloc, les blocs s'empilent de bas en haut
+const SENT_END=/[.!?…]["»”)]*$/;
+function flowSplit(t){return t.match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g)||[]}
+function flowNewSent(st){
+  const d=document.createElement("div");d.className="sent";
+  const fin=document.createElement("span");fin.className="ft";
+  d.append(fin,st.ahead,st.part);
+  st.flow.append(d);st.cur=d;st.fin=fin;
+  const k=st.flow.children.length-3;
+  if(k>=0){const old=st.flow.children[k];if(old.querySelector(".wf")&&!old.contains(st.now))old.textContent=old.textContent}
+}
+function flowBuild(el,target,len,wantOff,isFull,finalTxt,onMore){
+  el.textContent="";
+  const flow=document.createElement("div");flow.className="flow";
+  const ahead=document.createElement("span");ahead.className="ah";
+  const part=document.createElement("span");part.className="pt";
+  const st={flow,ahead,part,target,len,off:wantOff,full:isFull,marks:[],last:0,prevW:0,now:null,cur:null,fin:null};
+  const sents=flowSplit(target.slice(0,len));
+  const lastOpen=sents.length>0&&!SENT_END.test(sents[sents.length-1].trim());
+  sents.forEach((t,i)=>{if(i===sents.length-1&&lastOpen)return;const d=document.createElement("div");d.className="sent";d.textContent=t.trim();flow.append(d)});
+  flowNewSent(st);
+  if(lastOpen)st.fin.textContent=sents[sents.length-1].trim();
+  el.append(flow);
+  if(wantOff>0){
+    const b=document.createElement("button");b.className="morebtn";b.textContent="↓ Voir tout ("+words(finalTxt)+" mots)";
+    b.onclick=onMore;el.append(b);
+  }
+  el._st=st;el.scrollTop=0;
+  return st;
+}
 function flowTick(now){
   flowRaf=null;let more=false;const hold=flowHold();
   for(const el of flowEls){
-    const st=el._st;if(!st||!st.fin.isConnected){flowEls.delete(el);continue}
+    const st=el._st;if(!st||!st.flow.isConnected){flowEls.delete(el);continue}
     if(st.len>=st.target.length){flowEls.delete(el);continue}
     more=true;
-    // prochain mot (avec ses espaces)
     const rest=st.target.slice(st.len);
-    const m=rest.match(/^\s*\S+/);const chunk=m?m[0]:rest;
+    const m=rest.match(/^\s*\S+/);let chunk=m?m[0]:rest;
     const endPos=st.len+chunk.length;
     let arrived=0;for(const mk of st.marks){if(mk.end>=endPos){arrived=mk.t;break}}
     if(now<arrived+hold)continue;
@@ -661,21 +732,17 @@ function flowTick(now){
     const pend=st.target.slice(st.len).match(/\S+/g)||[];
     const totW=pend.reduce((a,w)=>a+wgt(w),0)||1;
     const unit=Math.max(40,Math.min(240,1700/totW));
-    const gap=st.prevW*unit;
-    if(now-st.last<gap)continue;
+    if(now-st.last<st.prevW*unit)continue;
     st.prevW=wgt(chunk.trim());
     st.last=now;st.len=endPos;
     st.marks=st.marks.filter(mk=>mk.end>st.len);
+    if(!st.fin.textContent)chunk=chunk.trimStart();
     const sp=document.createElement("span");sp.className="wf now";sp.textContent=chunk;
     if(st.now)st.now.classList.remove("now");st.now=sp;
     st.fin.append(sp);
-    if(st.fin.childNodes.length>60){ // fusionne les anciens mots pour garder la page légère
-      let txt="";while(st.fin.childNodes.length>20&&st.fin.firstChild!==st.now){txt+=st.fin.firstChild.textContent;st.fin.firstChild.remove()}
-      st.base.appendData(txt);
-    }
+    if(SENT_END.test(chunk.trim()))flowNewSent(st);
     flowAhead(st);
-    const near=el.scrollHeight-el.scrollTop-el.clientHeight<140;
-    if(near)el.scrollTo({top:el.scrollHeight,behavior:"smooth"});
+    if(el.scrollTop<140)el.scrollTo({top:0,behavior:"smooth"});
   }
   if(more)flowRaf=requestAnimationFrame(flowTick);
 }
@@ -688,27 +755,17 @@ function renderFlow(el,finalTxt,partTxt,ph,isFull,onMore){
   let st=el._st;
   const wantOff=isFull?0:(st&&!st.full&&finalTxt.length-st.off<=MAX_WIN*1.5&&st.off<=finalTxt.length?st.off:Math.max(0,finalTxt.length-MAX_WIN));
   const target=finalTxt.slice(wantOff);
-  if(!st||!st.fin.isConnected||st.off!==wantOff||st.full!==isFull||!target.startsWith(st.target.slice(0,st.len))){
-    el.textContent="";
-    if(wantOff>0){
-      const b=document.createElement("button");b.className="morebtn";b.textContent="↑ Voir tout ("+words(finalTxt)+" mots)";
-      b.onclick=onMore;el.append(b);el.append("… ");
-    }
-    const fresh=!st&&target.length<200; // premiers mots d'une écoute : on les anime aussi
-    const base=document.createTextNode(fresh?"":target);
-    const fin=document.createElement("span");fin.className="ft";
-    const part=document.createElement("span");part.className="pt";
-    el.append(base,fin,part);
-    const ahead=document.createElement("span");ahead.className="ah";part.before(ahead);
-    st=el._st={base,fin,part,ahead,target,len:fresh?0:target.length,off:wantOff,full:isFull,marks:fresh?[{end:target.length,t:performance.now()}]:[],last:0,prevW:0};
-    if(fresh){flowEls.add(el);if(!flowRaf)flowRaf=requestAnimationFrame(flowTick)}
-    el.scrollTop=el.scrollHeight;
+  if(!st||!st.flow.isConnected||st.force||st.off!==wantOff||st.full!==isFull||!target.startsWith(st.target.slice(0,st.len))){
+    const fresh=!st&&target.length<200;
+    st=flowBuild(el,target,fresh?0:target.length,wantOff,isFull,finalTxt,onMore);
+    if(fresh){st.marks=[{end:target.length,t:performance.now()}];flowEls.add(el);if(!flowRaf)flowRaf=requestAnimationFrame(flowTick)}
+    flowAhead(st);
   }else if(target!==st.target){
     st.target=target;st.marks.push({end:target.length,t:performance.now()});flowAhead(st);
     flowEls.add(el);
     if(!flowRaf)flowRaf=requestAnimationFrame(flowTick);
   }
-  const p=partTxt?(target?" ":"")+partTxt:"";
+  const p=partTxt?(st.fin.textContent?" ":"")+partTxt:"";
   if(st.part.textContent!==p)st.part.textContent=p;
 }
 
@@ -950,7 +1007,7 @@ function loadPodcastSrc(url,title,isLocal){
   ainfo.textContent="Prêt · Appuyez sur ▶ Play";
 }
 
-$("afile").addEventListener("change",e=>{const f=e.target.files[0];if(f)loadPodcastSrc(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,""),true)});
+$("afile").addEventListener("change",e=>{const f=e.target.files[0];if(f)podFile=f;if(f)loadPodcastSrc(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,""),true)});
 $("loadUrl").addEventListener("click",()=>{
   const u=$("aurl").value.trim();if(!u)return;
   if(/spotify\.com|open\.spotify/i.test(u)){
@@ -1027,8 +1084,16 @@ const LIVE_MODEL="gemini-4-live-translate";
 const LIVE_CODES={fr:"fr",de:"de",en:"en",gsw:"de"};
 let liveWs=null,liveProc=null,liveMute=null,liveOk=null,liveRetry=0,liveSaveT=null;
 function liveKey(){try{return localStorage.getItem("lt-gemini-key")}catch(e){return null}}
+function podMark(chat,back){
+  if(!aplayer||!aplayer.src)return;
+  const t=Math.max(0,(aplayer.currentTime||0)-back);
+  if(!chat.tm)chat.tm=[];
+  const last=chat.tm[chat.tm.length-1];
+  if(!last||t-last.t>=12||t<last.t-3)chat.tm.push({t:Math.round(t),o:(chat.text||"").length,r:(chat.trans||"").length});
+}
 function liveAppend(chat,field,frag){
   if(!frag)return;
+  if(field==="text")podMark(chat,1.5);
   let cur=chat[field]||"";
   if(cur&&!/\s$/.test(cur)&&!/^[\s.,;:!?…»)]/.test(frag))cur+=" ";
   chat[field]=cur+frag.replace(/\s+/g," ");
@@ -1129,14 +1194,8 @@ function podMediaSession(){
   }catch(e){}
 }
 function flowFlush(){
-  for(const id of ["out","tr"]){
-    const el=document.getElementById(id);const st=el&&el._st;
-    if(!st||st.len>=st.target.length)continue;
-    let txt="";for(const n of [...st.fin.childNodes])txt+=n.textContent;st.fin.textContent="";
-    st.base.appendData(txt+st.target.slice(st.len));st.len=st.target.length;st.marks=[];st.now=null;
-    if(typeof flowAhead==="function")flowAhead(st);
-    el.scrollTop=el.scrollHeight;
-  }
+  for(const id of ["out","tr"]){const el=document.getElementById(id);if(el&&el._st&&el._st.len<el._st.target.length)el._st.force=true}
+  draw();
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)return;
@@ -1239,6 +1298,7 @@ function commitPodResult(seqId,o,t,chat){
   while(podResults.has(podNextCommit)){
     const it=podResults.get(podNextCommit);podResults.delete(podNextCommit);podNextCommit++;
     if(it.o){
+      podMark(chat,8);
       chat.text+=(chat.text?" ":"")+it.o;
       podCtxWords.push(...it.o.split(/\s+/));
       if(podCtxWords.length>40)podCtxWords=podCtxWords.slice(-20);
@@ -1354,8 +1414,9 @@ ct.addEventListener("keydown",e=>{if(e.key==="Enter")ct.blur()});
 // ---- Views & Drawer
 function setView(v){
   view=v;
-  $("pane1").hidden=v!=="chat";$("pane4").hidden=v!=="talk";$("pane3").hidden=v!=="history";$("pane2").hidden=v!=="lessons";
-  $("t1").classList.toggle("on",v==="chat");$("t4").classList.toggle("on",v==="talk");$("t3").classList.toggle("on",v==="history");$("t2").classList.toggle("on",v==="lessons");
+  $("pane1").hidden=v!=="chat";$("pane4").hidden=v!=="talk";$("pane3").hidden=v!=="history";$("pane2").hidden=v!=="lessons";$("pane5").hidden=v!=="transcribe";
+  if(v==="transcribe")renderXList();
+  $("t1").classList.toggle("on",v==="chat");$("t4").classList.toggle("on",v==="talk"||v==="transcribe");$("t3").classList.toggle("on",v==="history");$("t2").classList.toggle("on",v==="lessons");
   $("bar").style.display=v==="chat"?"block":"none";$("cbar").style.display=v==="talk"?"block":"none";
   if(v==="talk")renderConv();
   if(v==="history")renderHist();
@@ -1378,7 +1439,8 @@ function renderDrawer(){
     const cs=chats.map(c=>{
       const row=renaming===c.id?`<div class="crow"><input class="ren" data-ren="${esc(c.id)}" value="${esc(c.title)}" maxlength="80"></div>`
         :`<div class="crow${c===S&&view==="chat"?" cur":""}" data-c="${esc(c.id)}"><button class="ct" data-a="open"><span>${esc(c.title)}</span><small>${fmt(c.at)} · ${words(c.text)} mots</small></button><button class="dots" data-a="cmenu">⋯</button></div>`;
-      const m=menuOpen===c.id?`<div class="menu" data-c="${esc(c.id)}"><button data-a="cren">Renommer</button><button class="warn" data-a="cdel">Supprimer</button></div>`:"";
+      const mv=P.filter(o=>o!==p).map(o=>`<button data-a="cmove" data-to="${esc(o.id)}">➜ ${esc(o.name)}</button>`).join("")+`<button data-a="cmovenew">➜ Nouveau projet…</button>`;
+      const m=menuOpen===c.id?`<div class="menu" data-c="${esc(c.id)}"><div class="mlab">Déplacer vers</div>${mv}<div class="msep"></div><button data-a="cren">Renommer</button><button class="warn" data-a="cdel">Supprimer</button></div>`:"";
       return row+m;
     }).join("")||'<div class="empty">Aucun chat</div>';
     return `<div class="proj${p.open?" open":""}" data-p="${esc(p.id)}">${pr}${pm}<div class="chats"${p.open?"":" hidden"}>${cs}</div></div>`;
@@ -1393,6 +1455,26 @@ function renderDrawer(){
 }
 function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);setView(view==="talk"?"talk":"chat");closeDrawer()}
 function newChat(p=CP){if(p===CP&&!S.text&&!S.trans&&!S.sum&&view==="chat"){closeDrawer();return}const c=mk(S.src,S.dst);p.chats.push(c);p.open=true;openChat(c,p);save()}
+function moveChat(c,from,to){
+  from.chats=from.chats.filter(x=>x!==c);to.chats.push(c);to.open=true;to.at=Date.now();
+  if(c===S)CP=to;
+  const h=histList.find(x=>x.id===c.id);if(h){h.pid=to.id;try{localStorage.setItem("pt-trans-history",JSON.stringify(histList))}catch(e){}}
+  menuOpen=null;save(false);renderDrawer();toast("Déplacé dans « "+to.name+" » ✓",false);
+}
+// appui long sur un chat du menu : ouvre « Déplacer vers… »
+(function(){
+  const pl=$("plist");let lpT=null,lpX=0,lpY=0,lpFired=false;
+  const cancel=()=>{clearTimeout(lpT);lpT=null};
+  pl.addEventListener("pointerdown",e=>{
+    const row=e.target.closest(".crow[data-c]");if(!row)return;
+    lpFired=false;lpX=e.clientX;lpY=e.clientY;cancel();
+    lpT=setTimeout(()=>{lpT=null;lpFired=true;menuOpen=row.dataset.c;renderDrawer();try{navigator.vibrate&&navigator.vibrate(15)}catch(err){}},520);
+  });
+  pl.addEventListener("pointermove",e=>{if(lpT&&(Math.abs(e.clientX-lpX)>10||Math.abs(e.clientY-lpY)>10))cancel()});
+  pl.addEventListener("pointerup",()=>{cancel();if(lpFired)setTimeout(()=>{lpFired=false},350)});pl.addEventListener("pointercancel",cancel);
+  pl.addEventListener("click",e=>{if(lpFired&&e.target.closest(".crow")){lpFired=false;e.stopPropagation();e.preventDefault()}},true);
+  pl.addEventListener("contextmenu",e=>{if(e.target.closest(".crow"))e.preventDefault()});
+})();
 function newProject(){const p=mkP("Nouveau projet");const c=mk(S.src,S.dst);p.chats.push(c);P.push(p);halt();S=c;CP=p;save();setView("chat");renaming=p.id;menuOpen=null;renderDrawer()}
 $("newc").addEventListener("click",()=>newChat());$("dnewc").addEventListener("click",()=>newChat());
 $("dnewp").addEventListener("click",newProject);$("dles").addEventListener("click",()=>{setView("lessons");closeDrawer()});
@@ -1408,6 +1490,8 @@ $("plist").addEventListener("click",e=>{
   else if(a==="pnew"){menuOpen=null;newChat(p)}
   else if(a==="pren"){menuOpen=null;renaming=p.id;renderDrawer()}
   else if(a==="cren"&&c){menuOpen=null;renaming=c.id;renderDrawer()}
+  else if(a==="cmove"&&c){const to=P.find(x=>x.id===b.dataset.to);if(to)moveChat(c,p,to)}
+  else if(a==="cmovenew"&&c){const np=mkP("Nouveau projet");np.chats=[];P.push(np);moveChat(c,p,np);renaming=np.id;renderDrawer()}
   else if(a==="cdel"&&c)ask(`Supprimer "${c.title}" ?`,()=>{p.chats=p.chats.filter(x=>x!==c);menuOpen=null;if(c===S){halt();if(!p.chats.length)p.chats.push(mk(c.src,c.dst));S=p.chats[0];CP=p}save(false);draw();renderDrawer()});
   else if(a==="pdel")ask(`Supprimer le projet "${p.name}" ?`,()=>{P=P.filter(x=>x!==p);menuOpen=null;if(!P.length)P.push(Object.assign(mkP("Mes projets"),{chats:[mk()]}));if(CP===p){halt();CP=P[0];if(!CP.chats.length)CP.chats.push(mk());S=CP.chats[0]}save(false);draw();renderDrawer()});
 });
@@ -1497,24 +1581,27 @@ function renderHist(){
   // Merge current chats + persistent history
   const map=new Map();
   histList.forEach(h=>map.set(h.id,h));
-  P.forEach(p=>p.chats.forEach(c=>{if(c.text||(c.msgs&&c.msgs.length))map.set(c.id,{id:c.id,title:c.title,src:c.src,dst:c.dst,kind:c.kind||"mic",text:c.text,trans:c.trans,sum:c.sum,msgs:c.msgs||[],at:c.at})}));
-  let items=[...map.values()].filter(it=>(hFilter==="all"||it.kind===hFilter)&&(!q||(it.title+" "+it.text+" "+it.trans).toLowerCase().includes(q)));
+  P.forEach(p=>p.chats.forEach(c=>{if(c.text||(c.msgs&&c.msgs.length))map.set(c.id,{id:c.id,title:c.title,src:c.src,dst:c.dst,kind:c.kind||"mic",text:c.text,trans:c.trans,sum:c.sum,msgs:c.msgs||[],at:c.at,tm:c.tm,segs:c.segs,full:c.full})}));
+  let items=[...map.values()].filter(it=>(hFilter==="all"||(hFilter==="full"?it.full:it.kind===hFilter))&&(!q||(it.title+" "+it.text+" "+it.trans).toLowerCase().includes(q)));
   items.sort((a,b)=>sort==="old"?a.at-b.at:b.at-a.at);
   if(!items.length){box.innerHTML='<p class="hempty">Aucune transcription enregistrée.</p>';return}
-  const badge=k=>k==="podcast"?"🎧 Podcast":k==="talk"?"💬 Talk":"🎙️ Micro";
+  const badge=(k,c)=>c&&c.full?"📝 Complète":k==="podcast"?"🎧 Podcast":k==="talk"?"💬 Talk":"🎙️ Micro";
   box.innerHTML=items.map(c=>`<div class="hi${c.id===S.id?" cur":""}" data-id="${esc(c.id)}">
-    ${hRen===c.id?`<input value="${esc(c.title)}" maxlength="80">`:`<div class="ht"><span class="badge">${badge(c.kind)}</span>${esc(c.title)}</div>`}
+    ${hRen===c.id?`<input value="${esc(c.title)}" maxlength="80">`:`<div class="ht"><span class="badge">${badge(c.kind,c)}</span>${esc(c.title)}</div>`}
     <div class="hm">${fmt(c.at)} · ${words(c.text)} mots · ${esc(L[c.src]?.n||"")} → ${esc(L[c.dst]?.n||"")}</div>
     ${c.text?`<div class="hp">${esc(c.text.slice(0,200))}</div>`:""}
     ${c.trans?`<div class="hp t">${esc(c.trans.slice(0,200))}</div>`:""}
-    <div class="hb"><button data-a="open">Ouvrir</button><button data-a="${hRen===c.id?"save":"ren"}">${hRen===c.id?"OK":"Renommer"}</button><button data-a="copy">Copier</button><button class="warn" data-a="del">Supprimer</button></div>
+    <div class="hb"><button data-a="view">📖 Lire</button><button data-a="open">Écouter</button><button data-a="move">Déplacer</button><button data-a="${hRen===c.id?"save":"ren"}">${hRen===c.id?"OK":"Renommer"}</button><button data-a="copy">Copier</button><button class="warn" data-a="del">Supprimer</button></div>
   </div>`).join("");
 }
 $("hist").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-a]");if(!b)return;
+  let b=e.target.closest("button[data-a]");
+  if(!b){const card=e.target.closest(".hi");if(!card||e.target.closest("input"))return;b={dataset:{a:"view"},closest:()=>card}}
   const id=b.closest(".hi").dataset.id,a=b.dataset.a;
   const f=find(id),h=histList.find(x=>x.id===id);
   const item=(f&&f.c)||h;if(!item)return;
+  if(a==="view"){openViewer((f&&f.c)||item);return}
+  if(a==="move"){let ff=f;if(!ff){const c=Object.assign(mk(item.src,item.dst,item.kind),item);CP.chats.push(c);save(false);ff={c,p:CP}}ff.p.open=true;openDrawer();menuOpen=ff.c.id;renderDrawer();return}
   if(a==="open"){
     if(f)openChat(f.c,f.p);
     else{const c=Object.assign(mk(item.src,item.dst,item.kind),item);CP.chats.push(c);openChat(c,CP)}
@@ -1563,7 +1650,7 @@ async function makeLesson(mode){
   $("mkLesson").disabled=false;
 }
 $("mkLesson").addEventListener("click",()=>makeLesson("new"));
-$("t1").addEventListener("click",()=>setView("chat"));$("t2").addEventListener("click",()=>{setView("lessons");renderLesson()});$("t3").addEventListener("click",()=>setView("history"));$("t4").addEventListener("click",()=>setView("talk"));
+$("t1").addEventListener("click",()=>setView("chat"));$("t2").addEventListener("click",()=>{setView("lessons");renderLesson()});$("t3").addEventListener("click",()=>setView("history"));$("t4").addEventListener("click",()=>setView("transcribe"));
 
 // ---- Diagnostic & Auto-Repair Agent (Lazy)
 async function runDiag(){
@@ -1765,6 +1852,155 @@ $("agBtns").addEventListener("click",agTestButtons);
 $("agAi").addEventListener("click",agAnalyse);
 $("agCopy").addEventListener("click",e=>copy($("agRep").hidden?agAutoText():$("agRep").textContent,e.currentTarget));
 try{const s=sessionStorage.getItem("lt-agent-report");if(s){sessionStorage.removeItem("lt-agent-report");agReport=JSON.parse(s);setTimeout(()=>agShow(agReport),300)}}catch(e){}
+
+// ---- Lecteur de transcription façon YouTube (Historique)
+const fmtT=t=>{t=Math.max(0,Math.round(t||0));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")};
+function snapPos(str,pos){while(pos<str.length&&pos>0&&!/\s/.test(str[pos]))pos++;return pos}
+function chatSegs(c){
+  const T=c.text||"",R=c.trans||"";
+  if(c.segs&&c.segs.length)return c.segs;
+  const tm=(c.tm||[]).filter(m=>m.o<=T.length).sort((a,b)=>a.o-b.o);
+  if(!tm.length)return [{t:null,o:T,tr:R}];
+  const pts=tm.map(m=>({t:m.t,o:snapPos(T,m.o),r:snapPos(R,Math.min(m.r,R.length))}));
+  const out=[];
+  if(pts[0].o>0)out.push({t:null,o:T.slice(0,pts[0].o),tr:R.slice(0,pts[0].r)});
+  pts.forEach((m,i)=>{const n=pts[i+1];out.push({t:m.t,o:T.slice(m.o,n?n.o:T.length),tr:R.slice(m.r,n?Math.max(m.r,n.r):R.length)})});
+  return out.filter(x=>x.o.trim()||x.tr.trim());
+}
+function paras(t){
+  const ss=(t||"").match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g)||[];
+  const out=[];for(let i=0;i<ss.length;i+=5)out.push(ss.slice(i,i+5).join("").trim());
+  return out.map(x=>`<p>${esc(x)}</p>`).join("");
+}
+let tvItem=null,tvCompact=false;
+function openViewer(item){
+  if(!item)return;tvItem=item;tvCompact=false;renderViewer();
+  $("tview").hidden=false;document.body.style.overflow="hidden";$("tvBody").scrollTop=0;
+}
+function closeViewer(){$("tview").hidden=true;document.body.style.overflow="";tvItem=null}
+function renderViewer(){
+  const c=tvItem;if(!c)return;
+  $("tvTitle").textContent=c.title||"Transcription";
+  $("tvMode").textContent=tvCompact?"Horodaté":"Compact";
+  const body=$("tvBody");
+  if(!(c.text||"").trim()&&!(c.trans||"").trim()){body.innerHTML='<p class="hempty">Ce chat ne contient pas de transcription.</p>';return}
+  const sl=esc((L[c.src]&&L[c.src].n)||"Original"),dl=esc((L[c.dst]&&L[c.dst].n)||"Traduction");
+  const foot=`<div class="tvfoot"><button class="pbtn" id="tvListen">🎧 Ouvrir dans Écouter</button></div>`;
+  if(tvCompact){
+    body.innerHTML=`<h3 class="tvh3">${sl}</h3><div class="tvc">${paras(c.text)}</div>${(c.trans||"").trim()?`<h3 class="tvh3">${dl}</h3><div class="tvc tr">${paras(c.trans)}</div>`:""}${foot}`;
+  }else{
+    body.innerHTML=chatSegs(c).map(x=>`<div class="tvs">${x.t!=null?`<button class="tvchip" data-t="${x.t}">${fmtT(x.t)}</button>`:""}<p class="tvo">${esc(x.o.trim())}</p>${x.tr.trim()?`<p class="tvr">${esc(x.tr.trim())}</p>`:""}</div>`).join("")+foot;
+  }
+}
+$("tvBack").addEventListener("click",closeViewer);
+$("tvMode").addEventListener("click",()=>{tvCompact=!tvCompact;renderViewer();$("tvBody").scrollTop=0});
+$("tvCopy").addEventListener("click",e=>{
+  const c=tvItem;if(!c)return;
+  const txt=tvCompact?((c.text||"")+((c.trans||"").trim()?"\n\n— Traduction —\n"+c.trans:"")):chatSegs(c).map(x=>(x.t!=null?"["+fmtT(x.t)+"] ":"")+x.o.trim()+(x.tr.trim()?"\n→ "+x.tr.trim():"")).join("\n\n");
+  copy(txt,e.currentTarget);
+});
+$("tvBody").addEventListener("click",e=>{
+  const c=tvItem;if(!c)return;
+  if(e.target.closest("#tvListen")){const f=find(c.id);closeViewer();if(f)openChat(f.c,f.p);else{const n=Object.assign(mk(c.src,c.dst,c.kind),c);CP.chats.push(n);openChat(n,CP)}return}
+  const chip=e.target.closest(".tvchip");if(!chip)return;
+  const t=+chip.dataset.t;
+  document.querySelectorAll(".tvs.on").forEach(x=>x.classList.remove("on"));chip.closest(".tvs").classList.add("on");
+  if(S.id===c.id&&aplayer.src){aplayer.currentTime=t;aplayer.play().catch(()=>{});toast("▶ "+fmtT(t),false)}
+  else toast("Ouvrez ce podcast dans Écouter pour sauter à "+fmtT(t),false);
+});
+
+// ---- Onglet Transcription : tout l'épisode sans l'écouter (Gemini, morceaux de ~3 min)
+const xsrc=$("xsrc"),xdst=$("xdst");
+xsrc.innerHTML=src.innerHTML;xdst.innerHTML=dst.innerHTML;xsrc.value="de";xdst.value="fr";
+let podFile=null,xJob=null;
+const xInfo=t=>{$("xprog").hidden=false;$("xinfo").textContent=t};
+const xBar=f=>{$("xbar").style.width=Math.round(Math.max(0,Math.min(1,f))*100)+"%"};
+const parseT=v=>{const m=String(v||"").match(/(\d+):(\d{1,2})(?::(\d{1,2}))?/);if(!m)return 0;return m[3]!=null?(+m[1])*3600+(+m[2])*60+(+m[3]):(+m[1])*60+(+m[2])};
+function audioDuration(blob){return new Promise(res=>{const a=new Audio();const u=URL.createObjectURL(blob);a.preload="metadata";const done=d=>{URL.revokeObjectURL(u);res(isFinite(d)&&d>0?d:0)};a.onloadedmetadata=()=>done(a.duration);a.onerror=()=>done(0);setTimeout(()=>done(a.duration),15000);a.src=u})}
+function mp3Sync(u8,pos){for(let i=pos;i<Math.min(u8.length-1,pos+16384);i++){if(u8[i]===0xFF&&(u8[i+1]&0xE0)===0xE0)return i}return pos}
+function u8b64(u8){let bin="";for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(bin)}
+async function transcribeWhole(blob,title){
+  if(xJob){toast("Une transcription est déjà en cours",false);return}
+  if(window.__ltHasClaude){xInfo("Dans Claude, cette fonction n'est pas disponible : ouvrez VoxFlow dans le navigateur.");return}
+  if(!liveKey()){xInfo("Ajoutez d'abord votre clé Gemini (menu ☰ → 🔑).");return}
+  xBar(0);xInfo("Préparation du fichier…");$("xopen").hidden=true;$("xresume").hidden=true;$("xstop").hidden=false;
+  const buf=new Uint8Array(await blob.arrayBuffer());
+  const type=(blob.type||"").toLowerCase();
+  const mp3=/mpeg|mp3/.test(type)||/\.mp3$/i.test(blob.name||"")||(buf[0]===0x49&&buf[1]===0x44&&buf[2]===0x33)||(buf[0]===0xFF&&(buf[1]&0xE0)===0xE0);
+  const dur=await audioDuration(blob);
+  let chunks=[];
+  if(mp3&&dur>0){
+    const bps=buf.length/dur,size=Math.min(12e6,Math.max(5e5,bps*180));
+    let pos=0;while(pos<buf.length){let end=Math.min(buf.length,Math.round(pos+size));if(end<buf.length)end=mp3Sync(buf,end);chunks.push({a:pos,b:end,t0:pos/bps});pos=end}
+  }else if(buf.length<=14e6){chunks=[{a:0,b:buf.length,t0:0}]}
+  else{xInfo("Ce fichier ("+(type||"format inconnu")+", "+Math.round(buf.length/1e6)+" Mo) est trop gros pour être envoyé d'un coup et ne peut être découpé que s'il est en MP3. Utilisez un MP3, ou le mode écoute.");$("xstop").hidden=true;return}
+  const chat=mk(xsrc.value,xdst.value,"podcast");
+  chat.title=(title||"Épisode")+" · complet";chat.full=true;chat.segs=[];
+  CP.chats.push(chat);save(false);
+  xJob={ctl:new AbortController(),chat,chunks,i:0,buf,mime:mp3?"audio/mp3":(type||"audio/mp4"),dur:dur||0};
+  $("xprevCard").hidden=false;$("xprev").innerHTML="";
+  await xRun();
+}
+function xPreview(c){
+  const last=(c.segs||[]).slice(-6);
+  $("xprev").innerHTML=last.map(x=>`<div class="tvs"><span class="tvchip">${fmtT(x.t)}</span><p class="tvo">${esc(x.o)}</p>${x.tr?`<p class="tvr">${esc(x.tr)}</p>`:""}</div>`).join("");
+}
+async function xRun(){
+  const j=xJob;if(!j)return;
+  $("xstop").hidden=false;$("xresume").hidden=true;
+  keepAwake(true);
+  while(j.i<j.chunks.length){
+    if(j.ctl.signal.aborted)break;
+    const c=j.chunks[j.i],end=j.chunks[j.i+1]?j.chunks[j.i+1].t0:(j.dur||c.t0+180);
+    xBar(j.i/j.chunks.length);xInfo(`Morceau ${j.i+1} / ${j.chunks.length} · ${fmtT(c.t0)} → ${fmtT(end)}`);
+    const prompt=`This audio clip is one part of a podcast episode (from ${fmtT(c.t0)} to ${fmtT(end)} of the episode). The spoken language is ${L[j.chat.src].p}.
+1. Transcribe everything that is said, word for word, in ${L[j.chat.src].p}. The clip may start or end in the middle of a word or sentence: transcribe only what is audible, never invent.
+2. Translate each segment into ${L[j.chat.dst].p} (correct and natural, never a dialect, keep names unchanged).
+Split the text into segments of 1 to 3 sentences (about 10 to 30 seconds each).
+Return ONLY JSON: {"segments":[{"t":"MM:SS","o":"original text","tr":"translation"}]} where "t" is the start time of the segment counted from the beginning of THIS clip.`;
+    let r;
+    try{
+      r=await window.__ltGeminiSample(prompt,{modelTier:"default",audioBase64:u8b64(j.buf.subarray(c.a,c.b)),audioMime:j.mime,json:true,signal:j.ctl.signal});
+    }catch(e){
+      if(j.ctl.signal.aborted)break;
+      if(e.code==="rate_limited"){xInfo("⏳ Limite Gemini atteinte, nouvel essai dans 30 s…");await new Promise(z=>setTimeout(z,30000));continue}
+      xInfo("⚠️ "+(e.message||"Erreur Gemini")+" — appuyez sur Reprendre");$("xresume").hidden=false;$("xstop").hidden=true;keepAwake(false);return;
+    }
+    let segs=[];
+    try{const t=r.text||"";const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));segs=Array.isArray(o.segments)?o.segments:[]}catch(e){}
+    for(const x of segs){
+      const o=String(x.o||"").trim(),tt=String(x.tr||"").trim();if(!o&&!tt)continue;
+      j.chat.segs.push({t:Math.round(Math.min(end,c.t0+parseT(x.t))),o,tr:tt});
+      j.chat.text+=(j.chat.text?" ":"")+o;j.chat.trans+=(j.chat.trans?" ":"")+tt;
+    }
+    j.i++;save(false);saveToHistory(j.chat,true);xPreview(j.chat);$("xopen").hidden=false;
+  }
+  keepAwake(false);
+  if(j.i>=j.chunks.length){
+    xBar(1);xInfo(`✓ Terminé · ${j.chat.segs.length} passages · enregistré dans l'Historique`);
+    $("xstop").hidden=true;toast("Transcription complète terminée ✓",false);j.buf=null;xJob=null;renderXList();
+    if(document.hidden){try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}}
+  }else{xInfo("Arrêté. Ce qui est déjà transcrit est enregistré dans l'Historique.");$("xresume").hidden=false;$("xstop").hidden=true}
+}
+function xChats(){const out=[];P.forEach(p=>p.chats.forEach(c=>{if(c.full)out.push(c)}));return out.sort((a,b)=>b.at-a.at)}
+function renderXList(){
+  const list=xChats();
+  $("xlist").innerHTML=list.length?list.map(c=>`<button class="xitem" data-id="${esc(c.id)}"><span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} passages · ${words(c.text)} mots</small></span><span>📖</span></button>`).join(""):'<p class="tip">Aucune transcription complète pour le moment.</p>';
+}
+$("xlist").addEventListener("click",e=>{const b=e.target.closest(".xitem");if(!b)return;const f=find(b.dataset.id);if(f)openViewer(f.c)});
+$("xpick").addEventListener("click",()=>$("xfile").click());
+$("xfile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)transcribeWhole(f,f.name.replace(/\.[^.]+$/,""))});
+$("xcur").addEventListener("click",async()=>{
+  if(podFile){transcribeWhole(podFile,(S.title||podFile.name).replace(/\.[^.]+$/,""));return}
+  const u=aplayer&&aplayer.currentSrc;
+  if(!u){xInfo("Aucun épisode chargé dans Écouter. Choisissez un fichier, ou chargez un épisode d'abord.");return}
+  xInfo("Téléchargement de l'épisode…");
+  try{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();transcribeWhole(b,S.title||"Épisode")}
+  catch(e){xInfo("Le site du podcast bloque le téléchargement direct. Appuyez sur ⬇ MP3 dans Écouter pour l'enregistrer, puis choisissez-le ici avec 📂.")}
+});
+$("xstop").addEventListener("click",()=>{if(xJob)xJob.ctl.abort()});
+$("xresume").addEventListener("click",()=>{if(xJob){xJob.ctl=new AbortController();xRun()}});
+$("xopen").addEventListener("click",()=>{const c=(xJob&&xJob.chat)||xChats()[0];if(c)openViewer(c)});
 
 // ---- Expose clean programmatic API for Claude / extensions
 window.ListenTranslateApp={
