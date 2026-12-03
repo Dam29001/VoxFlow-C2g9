@@ -422,45 +422,58 @@ function getKey(forceAsk){
   return k;
 }
 
+const GM_QUICK=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash"];
+const GM_DEFAULT=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"];
+let gmWorking=null;
 async function geminiSample(text,opts={}){
   const key=getKey(opts.forceKey);if(!key)throw err("not_granted");
-  let model=null;try{model=localStorage.getItem(MOD)}catch(e){}
-  model=model||(opts.modelTier==="quick"?"gemini-2.5-flash-lite":"gemini-2.5-flash");
+  let saved=null;try{saved=localStorage.getItem(MOD)}catch(e){}
+  const base=opts.modelTier==="quick"?GM_QUICK:GM_DEFAULT;
+  const list=[...new Set([saved,gmWorking&&opts.modelTier==="quick"?gmWorking:null,...base].filter(Boolean))];
   const parts=[{text}];
   if(opts.audioBase64){parts.push({inlineData:{mimeType:opts.audioMime||"audio/webm",data:opts.audioBase64}})}
   const useStream=Boolean(opts.onText)&&!opts.audioBase64;
-  const url="https://generativelanguage.googleapis.com/v1beta/models/"+model+(useStream?":streamGenerateContent?alt=sse":":generateContent");
-  let r;
-  try{
-    r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      body:JSON.stringify({contents:[{role:"user",parts}]}),signal:opts.signal});
-  }catch(e){throw err(opts.signal&&opts.signal.aborted?"aborted":"upstream_error")}
-  if(r.status===429)throw err("rate_limited");
-  if(r.status===401||r.status===403){try{localStorage.removeItem(KEY)}catch(e){}throw err("bad_key")}
-  if(!r.ok)throw err("upstream_error");
-  if(useStream&&r.body){
-    const reader=r.body.getReader(),dec=new TextDecoder();
-    let buf="",out="";
-    while(true){
-      const {value,done}=await reader.read();if(done)break;
-      buf+=dec.decode(value,{stream:true});
-      const lines=buf.split("\n");buf=lines.pop()||"";
-      for(const line of lines){
-        if(!line.startsWith("data:"))continue;
-        const d=line.slice(5).trim();if(!d||d==="[DONE]")continue;
-        try{
-          const j=JSON.parse(d);
-          const chunk=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
-          if(chunk){out+=chunk;opts.onText({text:out})}
-        }catch(e){}
-      }
+  let lastMsg="";
+  for(const model of list){
+    const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(useStream?":streamGenerateContent?alt=sse":":generateContent");
+    let r;
+    try{
+      r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+        body:JSON.stringify({contents:[{role:"user",parts}]}),signal:opts.signal});
+    }catch(e){const x=err(opts.signal&&opts.signal.aborted?"aborted":"upstream_error");x.message="Pas de connexion à Gemini";throw x}
+    if(r.status===429){const x=err("rate_limited");x.message="Limite Gemini atteinte";throw x}
+    if(!r.ok){
+      let msg="HTTP "+r.status;try{const j=await r.json();if(j&&j.error&&j.error.message)msg=j.error.message}catch(e){}
+      if(/api key|API_KEY/i.test(msg)){try{localStorage.removeItem(KEY)}catch(e){}const x=err("bad_key");x.message="Clé Gemini refusée : "+msg;throw x}
+      lastMsg=model+" : "+msg;if(window.__ltLog)window.__ltLog("gemini",lastMsg);
+      continue; // modèle indisponible pour ce compte : on essaie le suivant
     }
+    if(opts.modelTier==="quick")gmWorking=model;
+    if(useStream&&r.body){
+      const reader=r.body.getReader(),dec=new TextDecoder();
+      let buf="",out="";
+      while(true){
+        const {value,done}=await reader.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});
+        const lines=buf.split("\n");buf=lines.pop()||"";
+        for(const line of lines){
+          if(!line.startsWith("data:"))continue;
+          const d=line.slice(5).trim();if(!d||d==="[DONE]")continue;
+          try{
+            const j=JSON.parse(d);
+            const chunk=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
+            if(chunk){out+=chunk;opts.onText({text:out})}
+          }catch(e){}
+        }
+      }
+      return {text:out};
+    }
+    const j=await r.json();
+    const out=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
+    if(opts.onText)opts.onText({text:out});
     return {text:out};
   }
-  const j=await r.json();
-  const out=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
-  if(opts.onText)opts.onText({text:out});
-  return {text:out};
+  const x=err("upstream_error");x.message="Aucun modèle Gemini accessible ("+lastMsg+")";throw x;
 }
 
 const LANG={fr:"fr-CH",de:"de-DE","de-CH":"de-CH",en:"en-US"};
@@ -516,7 +529,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   b.onclick=()=>{
     const k=ask("Clé API Gemini (vide = garder actuelle) :");
     if(k&&k.trim()){try{localStorage.setItem(KEY,k.trim())}catch(e){}declined=false;location.reload()}
-    const m=ask("Modèle Gemini (vide = auto: gemini-2.5-flash / flash-lite) :",localStorage.getItem(MOD)||"");
+    const m=ask("Modèle Gemini (laisser vide = automatique) :",localStorage.getItem(MOD)||"");
     if(m!==null){if(m.trim())localStorage.setItem(MOD,m.trim());else localStorage.removeItem(MOD)}
   };
   box.append(b);
@@ -1034,6 +1047,7 @@ Return ONLY valid JSON: {"o":"transcript","t":"translation"}. If silence/music o
     if(err.code==="not_granted"||err.code==="bad_key")ainfo.textContent="🔑 Clé Gemini requise (menu ☰)";
     else if(err.code==="rate_limited"&&tries<3){ainfo.textContent="⏳ Limite Gemini atteinte, nouvel essai dans 20 s…";setTimeout(()=>sendPodBlob(blob,seqId,chat,tries+1),20000);return}
     else if(err.code==="rate_limited")ainfo.textContent="⛔ Limite Gemini du jour ou de la minute atteinte";
+    else{ainfo.textContent="⚠️ "+(err.message||"Erreur Gemini");if(typeof agBanner==="function")agBanner("Transcription impossible : "+(err.message||"erreur Gemini"))}
     commitPodResult(seqId,"","",chat);
   }
 }
@@ -1530,6 +1544,8 @@ async function agAutoCheck(){
     let net=false;
     try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
     if(!net){try{await jsonp("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=true}catch(e){}}
+    let gk=null;try{gk=localStorage.getItem("lt-gemini-key")}catch(e){}
+    if(gk){try{await window.__ltGeminiSample("Réponds juste OK.",{modelTier:"quick"})}catch(e){issues.push("Gemini ne répond pas : "+(e.message||e.code))}}
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvrez le fichier dans Chrome");
   }
   window.__ltAuto={issues};
