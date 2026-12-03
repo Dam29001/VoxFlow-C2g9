@@ -416,7 +416,7 @@ function getKey(forceAsk){
   let k=null;try{k=localStorage.getItem(KEY)}catch(e){}
   if(!k&&(!declined||forceAsk)){
     k=ask("Clé API Gemini (gratuite sur aistudio.google.com/apikey) :");
-    if(k&&k.trim()){k=k.trim();try{localStorage.setItem(KEY,k)}catch(e){}}
+    if(k&&k.trim()){k=k.trim().replace(/\s+/g,"");try{localStorage.setItem(KEY,k)}catch(e){}}
     else{declined=true;k=null}
   }
   return k;
@@ -444,7 +444,7 @@ async function geminiSample(text,opts={}){
     if(r.status===429){const x=err("rate_limited");x.message="Limite Gemini atteinte";throw x}
     if(!r.ok){
       let msg="HTTP "+r.status;try{const j=await r.json();if(j&&j.error&&j.error.message)msg=j.error.message}catch(e){}
-      if(/api key|API_KEY/i.test(msg)){try{localStorage.removeItem(KEY)}catch(e){}const x=err("bad_key");x.message="Clé Gemini refusée : "+msg;throw x}
+      if(/API_KEY_INVALID|API key not valid|API key expired|API key was reported as leaked/i.test(msg)){declined=true;const x=err("bad_key");x.message="Clé Gemini refusée par Google ("+msg.slice(0,120)+"). Menu ☰ → 🔑 pour la changer";throw x}
       lastMsg=model+" : "+msg;if(window.__ltLog)window.__ltLog("gemini",lastMsg);
       continue; // modèle indisponible pour ce compte : on essaie le suivant
     }
@@ -528,7 +528,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   b.textContent=window.__ltHasClaude?"🔑 Clé Gemini (audio podcast)":"🔑 Clé API Gemini";
   b.onclick=()=>{
     const k=ask("Clé API Gemini (vide = garder actuelle) :");
-    if(k&&k.trim()){try{localStorage.setItem(KEY,k.trim())}catch(e){}declined=false;location.reload()}
+    if(k&&k.trim()){try{localStorage.setItem(KEY,k.trim().replace(/\s+/g,""))}catch(e){}declined=false;location.reload();return}
     const m=ask("Modèle Gemini (laisser vide = automatique) :",localStorage.getItem(MOD)||"");
     if(m!==null){if(m.trim())localStorage.setItem(MOD,m.trim());else localStorage.removeItem(MOD)}
   };
@@ -1545,6 +1545,7 @@ async function agAutoCheck(){
     try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
     if(!net){try{await jsonp("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=true}catch(e){}}
     let gk=null;try{gk=localStorage.getItem("lt-gemini-key")}catch(e){}
+    if(gk&&!/^AIza/.test(gk))issues.push("La clé enregistrée ne ressemble pas à une clé Gemini (elle commence normalement par AIza). Menu ☰ → 🔑 pour la remplacer");
     if(gk){try{await window.__ltGeminiSample("Réponds juste OK.",{modelTier:"quick"})}catch(e){issues.push("Gemini ne répond pas : "+(e.message||e.code))}}
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvrez le fichier dans Chrome");
   }
