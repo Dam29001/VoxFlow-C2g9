@@ -395,7 +395,9 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
 /* ===== Journal d'erreurs (dès le lancement) ===== */
 window.__ltErr=[];
 (function(){
-  const push=(kind,msg)=>{try{window.__ltErr.push({t:Date.now(),kind,msg:String(msg).slice(0,300)});if(window.__ltErr.length>80)window.__ltErr.shift()}catch(e){}};
+  const redact=t=>String(t).replace(/\b(sk-[A-Za-z0-9_\-]{6})[A-Za-z0-9_\-]+/g,"$1••••").replace(/\b(AQ\.[A-Za-z0-9_\-]{4})[A-Za-z0-9_.\-]+/g,"$1••••").replace(/\b(AIza[A-Za-z0-9_\-]{4})[A-Za-z0-9_\-]+/g,"$1••••");
+  window.__ltRedact=redact;
+  const push=(kind,msg)=>{try{window.__ltErr.push({t:Date.now(),kind,msg:redact(msg).slice(0,300)});if(window.__ltErr.length>80)window.__ltErr.shift()}catch(e){}};
   window.addEventListener("error",e=>{if(e.target&&e.target!==window&&(e.target.src||e.target.href))push("ressource",(e.target.src||e.target.href));else push("erreur",(e.message||"")+(e.lineno?" (ligne "+e.lineno+")":""))},true);
   window.addEventListener("unhandledrejection",e=>push("promesse",(e.reason&&(e.reason.message||e.reason.code))||e.reason));
   const ce=console.error.bind(console);console.error=(...a)=>{push("console",a.map(x=>x&&x.message||x).join(" "));ce(...a)};
@@ -427,7 +429,7 @@ const GM_DEFAULT=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]
 let gmWorking=null;
 async function geminiSample(text,opts={}){
   const key=getKey(opts.forceKey);if(!key)throw err("not_granted");
-  let saved=null;try{saved=localStorage.getItem(MOD)}catch(e){}
+  let saved=null;try{saved=localStorage.getItem(MOD);if(saved&&!/^gemini-[a-z0-9.\-]+$/i.test(saved)){localStorage.removeItem(MOD);saved=null}}catch(e){}
   const base=opts.modelTier==="quick"?GM_QUICK:GM_DEFAULT;
   const list=[...new Set([saved,gmWorking&&opts.modelTier==="quick"?gmWorking:null,...base].filter(Boolean))];
   const parts=[{text}];
@@ -530,7 +532,10 @@ document.addEventListener("DOMContentLoaded",()=>{
     const k=ask("Clé API Gemini (vide = garder actuelle) :");
     if(k&&k.trim()){try{localStorage.setItem(KEY,k.trim().replace(/\s+/g,""))}catch(e){}declined=false;location.reload();return}
     const m=ask("Modèle Gemini (laisser vide = automatique) :",localStorage.getItem(MOD)||"");
-    if(m!==null){if(m.trim())localStorage.setItem(MOD,m.trim());else localStorage.removeItem(MOD)}
+    if(m!==null){const v=m.trim();
+      if(!v)localStorage.removeItem(MOD);
+      else if(/^gemini-[a-z0-9.\-]+$/i.test(v))localStorage.setItem(MOD,v);
+      else{localStorage.removeItem(MOD);if(window.__ltToast)window.__ltToast("Ce n'est pas un nom de modèle Gemini : mode automatique gardé")}}
   };
   box.append(b);
 });
@@ -1143,6 +1148,7 @@ $("sShort").addEventListener("click",()=>summarize("short"));
 $("sLong").addEventListener("click",()=>summarize("long"));
 $("sWords").addEventListener("click",()=>summarize("words"));
 let undoData=null,toastT=null;
+window.__ltToast=m=>toast(m,false);
 function toast(msg,canUndo){$("tmsg").textContent=msg;$("undo").hidden=!canUndo;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>{$("toast").classList.remove("on");undoData=null},5000)}
 $("clear").addEventListener("click",()=>{
   if(!S.text&&!S.trans&&!S.sum)return;
@@ -1520,7 +1526,7 @@ async function agAnalyse(){
 /* ---- Agent automatique : vérifie au lancement + surveille chaque bouton pendant l'utilisation */
 const agLive=[];let agBanTimer=null;
 function agBanner(msg){
-  $("agBanTxt").textContent="⚠️ "+msg;$("agBan").hidden=false;
+  $("agBanTxt").textContent="⚠️ "+(window.__ltRedact?window.__ltRedact(msg):msg);$("agBan").hidden=false;
   clearTimeout(agBanTimer);agBanTimer=setTimeout(()=>{$("agBan").hidden=true},15000);
 }
 function agAutoText(){
@@ -1560,7 +1566,7 @@ document.addEventListener("click",e=>{
   const mo=new MutationObserver(m=>{muts+=m.length});mo.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
   setTimeout(()=>{
     mo.disconnect();
-    const errs=window.__ltErr.slice(e0).filter(x=>x.kind!=="ressource");
+    const errs=window.__ltErr.slice(e0).filter(x=>x.kind!=="ressource"&&x.kind!=="gemini");
     if(errs.length){agLive.push(lbl+" → erreur : "+errs[0].msg);agBanner("Le bouton « "+lbl.replace(/^#\S+ /,"")+" » a planté : "+errs[0].msg)}
     else if(!muts)agLive.push(lbl+" → aucune réaction");
   },1200);
