@@ -1003,11 +1003,13 @@ function loadPodcastSrc(url,title,isLocal){
   aplayer.crossOrigin="anonymous";
   aplayer.src=url;
   $("podplayer").hidden=false;
-  adl.hidden=isLocal;if(!isLocal)adl.href=url;
+  adl.hidden=false;
+  if(isLocal){adl.removeAttribute("href");adl.textContent="📝 Tout transcrire"}else{adl.href=url;adl.textContent="⬇ MP3 → 📝"}
+  adl.title="Télécharge l'épisode et le transcrit en entier (onglet Transcription)";
   ainfo.textContent="Prêt · Appuyez sur ▶ Play";
 }
 
-$("afile").addEventListener("change",e=>{const f=e.target.files[0];if(f)podFile=f;if(f)loadPodcastSrc(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,""),true)});
+$("afile").addEventListener("change",e=>{const f=e.target.files[0];podFile=f||null;if(f)loadPodcastSrc(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,""),true)});
 $("loadUrl").addEventListener("click",()=>{
   const u=$("aurl").value.trim();if(!u)return;
   if(/spotify\.com|open\.spotify/i.test(u)){
@@ -1990,13 +1992,48 @@ function renderXList(){
 $("xlist").addEventListener("click",e=>{const b=e.target.closest(".xitem");if(!b)return;const f=find(b.dataset.id);if(f)openViewer(f.c)});
 $("xpick").addEventListener("click",()=>$("xfile").click());
 $("xfile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)transcribeWhole(f,f.name.replace(/\.[^.]+$/,""))});
-$("xcur").addEventListener("click",async()=>{
-  if(podFile){transcribeWhole(podFile,(S.title||podFile.name).replace(/\.[^.]+$/,""));return}
-  const u=aplayer&&aplayer.currentSrc;
+// Télécharge l'épisode dans l'app (direct, puis par relais) et lance la transcription complète
+async function xFetchBlob(url){
+  const tries=[url,"https://corsproxy.io/?"+encodeURIComponent(url),"https://api.allorigins.win/raw?url="+encodeURIComponent(url)];
+  for(const u of tries){
+    try{
+      const r=await fetch(u);if(!r.ok)continue;
+      const total=+(r.headers.get("content-length")||0);
+      const rd=r.body&&r.body.getReader&&r.body.getReader();
+      if(!rd){const b=await r.blob();if(b.size>100000)return b;continue}
+      const parts=[];let got=0;
+      while(true){
+        const {value,done}=await rd.read();if(done)break;
+        parts.push(value);got+=value.length;
+        xInfo("Téléchargement de l'épisode… "+(got/1e6).toFixed(1)+" Mo"+(total?" / "+(total/1e6).toFixed(1)+" Mo":""));
+        if(total)xBar(got/total);
+      }
+      if(got>100000)return new Blob(parts,{type:r.headers.get("content-type")||"audio/mpeg"});
+    }catch(e){}
+  }
+  return null;
+}
+async function xFetchAndTranscribe(url,title){
+  if(xJob){toast("Une transcription est déjà en cours",false);return}
+  $("xprog").hidden=false;$("xstop").hidden=true;$("xresume").hidden=true;xBar(0);xInfo("Téléchargement de l'épisode…");
+  const b=await xFetchBlob(url);
+  if(!b){
+    xInfo("Le site du podcast bloque le téléchargement par l'app. Le MP3 s'enregistre sur ton téléphone : choisis-le ensuite ici avec 📂 Choisir un fichier audio.");
+    adl.dataset.dl="1";adl.click();return;
+  }
+  transcribeWhole(b,title);
+}
+function xStartFromPlayer(){
+  setView("transcribe");
+  if(podFile&&aplayer.src.startsWith("blob:")){transcribeWhole(podFile,(S.title||podFile.name).replace(/\.[^.]+$/,""));return}
+  const u=podOrigUrl||aplayer.currentSrc;
   if(!u){xInfo("Aucun épisode chargé dans Écouter. Choisissez un fichier, ou chargez un épisode d'abord.");return}
-  xInfo("Téléchargement de l'épisode…");
-  try{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();transcribeWhole(b,S.title||"Épisode")}
-  catch(e){xInfo("Le site du podcast bloque le téléchargement direct. Appuyez sur ⬇ MP3 dans Écouter pour l'enregistrer, puis choisissez-le ici avec 📂.")}
+  xFetchAndTranscribe(u,S.title||"Épisode");
+}
+$("xcur").addEventListener("click",xStartFromPlayer);
+adl.addEventListener("click",e=>{
+  if(adl.dataset.dl==="1"){adl.dataset.dl="";return} // repli : vrai téléchargement du MP3
+  e.preventDefault();xStartFromPlayer();
 });
 $("xstop").addEventListener("click",()=>{if(xJob)xJob.ctl.abort()});
 $("xresume").addEventListener("click",()=>{if(xJob){xJob.ctl=new AbortController();xRun()}});
