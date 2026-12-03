@@ -43,9 +43,10 @@ button{font:inherit;cursor:pointer}
 @media(max-width:520px){#out,#tr,.txt{font-size:14.5px;line-height:1.36}}
 #sum{min-height:70px;max-height:42vh;font-size:14.5px}
 .w{display:inline;font-weight:400;transition:background-color .12s ease}
-.w.cur{font-weight:700;background:var(--hi);border-radius:3px;padding:0 1px}
+.w.cur{font-weight:400;background:none}
+.ft{color:var(--ink)}.pt{color:var(--mut)}
 .w.part{color:var(--mut)}
-.w.part.cur{color:var(--ink);font-weight:700;background:var(--hi)}
+.w.part.cur{background:none}
 .ph{color:var(--mut);font-style:italic;font-size:13.5px}
 .morebtn{display:inline-block;margin:0 6px 4px 0;padding:2px 8px;font:500 12px Inter,sans-serif;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--mut)}
 .status{font-size:12.5px;color:var(--mut);min-height:17px;margin:2px 2px 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -620,50 +621,57 @@ function saveToHistory(chat=S,silent=true){
 // ---- Word-by-word bold renderer (uniform font size, zero flicker)
 let rafDraw=null;
 function scheduleDraw(){if(!rafDraw)rafDraw=requestAnimationFrame(()=>{rafDraw=null;draw()})}
-function renderFlow(el,finalTxt,partTxt,ph,isFull,onMore,highlightLast){
-  el.textContent="";
+// Affichage fluide : le texte s'écrit en continu (effet machine à écrire), sans surlignage
+const flowEls=new Set();let flowRaf=null;
+function flowTick(){
+  flowRaf=null;let more=false;
+  for(const el of flowEls){
+    const st=el._st;if(!st||!st.fin.isConnected){flowEls.delete(el);continue}
+    const left=st.target.length-st.len;
+    if(left<=0){flowEls.delete(el);continue}
+    const step=Math.max(1,Math.ceil(left/16));
+    const near=el.scrollHeight-el.scrollTop-el.clientHeight<120;
+    st.node.appendData(st.target.slice(st.len,st.len+step));st.len+=step;
+    if(near)el.scrollTop=el.scrollHeight;
+    more=true;
+  }
+  if(more)flowRaf=requestAnimationFrame(flowTick);
+}
+function renderFlow(el,finalTxt,partTxt,ph,isFull,onMore){
+  finalTxt=finalTxt||"";partTxt=partTxt||"";
   if(!finalTxt&&!partTxt){
+    el._st=null;el.textContent="";
     const s=document.createElement("span");s.className="ph";s.textContent=ph;el.append(s);return;
   }
-  let shown=finalTxt;
-  if(!isFull&&shown.length>MAX_WIN){
-    const b=document.createElement("button");b.className="morebtn";b.textContent="↑ Voir tout ("+words(finalTxt)+" mots)";
-    b.onclick=onMore;el.append(b);
-    shown="… "+shown.slice(-MAX_WIN);
-  }
-  const frag=document.createDocumentFragment();
-  if(shown){
-    const tok=shown.trim().split(/\s+/);
-    const hiIdx=highlightLast&&!partTxt?tok.length-1:-1;
-    for(let i=0;i<tok.length;i++){
-      if(i>0)frag.append(" ");
-      const sp=document.createElement("span");
-      sp.className=i===hiIdx?"w cur":"w";
-      sp.textContent=tok[i];
-      frag.append(sp);
+  let st=el._st;
+  const wantOff=isFull?0:(st&&!st.full&&finalTxt.length-st.off<=MAX_WIN*1.5&&st.off<=finalTxt.length?st.off:Math.max(0,finalTxt.length-MAX_WIN));
+  const target=finalTxt.slice(wantOff);
+  if(!st||!st.fin.isConnected||st.off!==wantOff||st.full!==isFull||!target.startsWith(st.target.slice(0,st.len))){
+    // reconstruction (rare) : changement de texte, de session ou de fenêtre
+    el.textContent="";
+    if(wantOff>0){
+      const b=document.createElement("button");b.className="morebtn";b.textContent="↑ Voir tout ("+words(finalTxt)+" mots)";
+      b.onclick=onMore;el.append(b);el.append("… ");
     }
+    const fin=document.createElement("span");fin.className="ft";
+    const node=document.createTextNode(target);fin.append(node);
+    const part=document.createElement("span");part.className="pt";
+    el.append(fin,part);
+    st=el._st={fin,node,part,target,len:target.length,off:wantOff,full:isFull};
+    el.scrollTop=el.scrollHeight;
+  }else if(target!==st.target){
+    st.target=target;flowEls.add(el);
+    if(!flowRaf)flowRaf=requestAnimationFrame(flowTick);
   }
-  if(partTxt){
-    const ptok=partTxt.trim().split(/\s+/);
-    if(shown)frag.append(" ");
-    for(let i=0;i<ptok.length;i++){
-      if(i>0)frag.append(" ");
-      const sp=document.createElement("span");
-      sp.className=i===ptok.length-1?"w part cur":"w part";
-      sp.textContent=ptok[i];
-      frag.append(sp);
-    }
-  }
-  el.append(frag);
-  const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<90;
-  if(nearBottom||highlightLast)el.scrollTop=el.scrollHeight;
+  const p=partTxt?(target?" ":"")+partTxt:"";
+  if(st.part.textContent!==p)st.part.textContent=p;
 }
 
 function draw(){
   const d=I18N[uiLang];
   const activeListen=(dict&&dict.active()&&dmode==="main")||podRunning;
-  renderFlow(out,S.text,partial,d.ph_out,showFullOut,()=>{showFullOut=true;draw()},activeListen);
-  renderFlow(tr,S.trans,liveTr,d.ph_tr,showFullTr,()=>{showFullTr=true;draw()},activeListen||Boolean(liveTr));
+  renderFlow(out,S.text,partial,d.ph_out,showFullOut,()=>{showFullOut=true;draw()});
+  renderFlow(tr,S.trans,liveTr,d.ph_tr,showFullTr,()=>{showFullTr=true;draw()});
   const w=words(S.text);$("words").textContent=w+(w===1?" mot":" mots");
   $("sumName").textContent="Résumé IA · "+L[S.dst].n;
   src.value=S.src;dst.value=S.dst;
