@@ -44,7 +44,17 @@ button{font:inherit;cursor:pointer}
 #sum{min-height:70px;max-height:42vh;font-size:14.5px}
 .w{display:inline;font-weight:400;transition:background-color .12s ease}
 .w.cur{font-weight:400;background:none}
-.ft{color:var(--ink)}.pt{color:var(--mut)}
+.ft{color:var(--ink)}.pt{color:var(--mut);transition:opacity .3s}
+.wf{display:inline;animation:wfin .45s ease-out both;transition:text-shadow .35s ease}
+.ah{color:var(--mut);opacity:.45}
+.st-glisse .wf{display:inline-block;animation:wslide .4s cubic-bezier(.2,.7,.2,1) both}
+.st-karaoke .wf{animation:wglow .35s ease-out both}
+.st-lent .wf{animation:wfin .8s ease-out both}
+@keyframes wslide{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes wglow{from{color:var(--mut)}to{color:var(--ink)}}
+.boldnow .wf.now{text-shadow:.4px 0 0 currentColor,-.4px 0 0 currentColor,0 0 .5px currentColor}
+@keyframes wfin{from{opacity:0;filter:blur(1.5px)}to{opacity:1;filter:none}}
+@media (prefers-reduced-motion:reduce){.wf,.st-glisse .wf,.st-karaoke .wf,.st-lent .wf{animation:none}}
 .w.part{color:var(--mut)}
 .w.part.cur{background:none}
 .ph{color:var(--mut);font-style:italic;font-size:13.5px}
@@ -241,6 +251,8 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
     <button class="dbtn" id="dnewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="new_chat">Nouveau chat</span></button>
     <button class="dbtn" id="dnewp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6" stroke-linecap="round"/></svg><span data-i18n="new_proj">Nouveau projet</span></button>
     <button class="dbtn" id="dles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21V5"/></svg><span data-i18n="lessons_btn">Leçons d'allemand</span></button>
+    <button class="dbtn" id="dstyle">✨ <span id="dstyleTxt">Animation : karaoké</span></button>
+    <button class="dbtn" id="dbold">𝐁 <span id="dboldTxt">Mot prononcé : normal</span></button>
     <button class="dbtn" id="dinst">📲 <span data-i18n="install_btn">Installer l'app</span></button>
     <button class="dbtn" id="dexp">⬇ <span data-i18n="export_btn">Télécharger (.html)</span></button>
   </div>
@@ -299,7 +311,7 @@ select.f{width:100%;height:40px;font:inherit;font-size:14px;font-weight:500;colo
           <button class="pbtn" id="aback">-15s</button>
           <button class="pbtn" id="afwd">+15s</button>
           <button class="pbtn" id="aspeed">1x</button>
-          <button class="pbtn on" id="asyncBtn" title="Retarde le son de 2,4s pour aligner le gras sur la voix">⚡ Sync voix</button>
+          <button class="pbtn on" id="asyncBtn" title="L'IA entend le podcast 4 s avant vous : le texte s'affiche en même temps que la voix">⚡ Sync voix</button>
           <a class="pbtn" id="adl" target="_blank" rel="noopener" hidden>⬇ MP3</a>
           <span class="pinfo" id="ainfo">Prêt</span>
         </div>
@@ -621,19 +633,49 @@ function saveToHistory(chat=S,silent=true){
 // ---- Word-by-word bold renderer (uniform font size, zero flicker)
 let rafDraw=null;
 function scheduleDraw(){if(!rafDraw)rafDraw=requestAnimationFrame(()=>{rafDraw=null;draw()})}
-// Affichage fluide : le texte s'écrit en continu (effet machine à écrire), sans surlignage
+// Affichage fluide : chaque mot apparaît en fondu, au rythme de la voix
 const flowEls=new Set();let flowRaf=null;
-function flowTick(){
-  flowRaf=null;let more=false;
+function flowHold(){
+  // en mode Live avec avance du son, on retient les mots pour qu'ils s'affichent quand la voix les dit
+  return (typeof podRunning!=="undefined"&&podRunning&&typeof liveWs!=="undefined"&&liveWs&&podVoiceSync)?Math.max(0,(POD_LEAD-1.6)*1000):0;
+}
+function flowAhead(st){
+  // style karaoké : la suite déjà reçue s'affiche en gris clair et s'allume au fil de la voix
+  const t=(typeof wordStyle!=="undefined"&&wordStyle==="karaoke")?st.target.slice(st.len):"";
+  if(st.ahead&&st.ahead.textContent!==t)st.ahead.textContent=t;
+}
+function flowTick(now){
+  flowRaf=null;let more=false;const hold=flowHold();
   for(const el of flowEls){
     const st=el._st;if(!st||!st.fin.isConnected){flowEls.delete(el);continue}
-    const left=st.target.length-st.len;
-    if(left<=0){flowEls.delete(el);continue}
-    const step=Math.max(1,Math.ceil(left/16));
-    const near=el.scrollHeight-el.scrollTop-el.clientHeight<120;
-    st.node.appendData(st.target.slice(st.len,st.len+step));st.len+=step;
-    if(near)el.scrollTop=el.scrollHeight;
+    if(st.len>=st.target.length){flowEls.delete(el);continue}
     more=true;
+    // prochain mot (avec ses espaces)
+    const rest=st.target.slice(st.len);
+    const m=rest.match(/^\s*\S+/);const chunk=m?m[0]:rest;
+    const endPos=st.len+chunk.length;
+    let arrived=0;for(const mk of st.marks){if(mk.end>=endPos){arrived=mk.t;break}}
+    if(now<arrived+hold)continue;
+    // rythme de la voix : mots longs plus lents, petite pause après la ponctuation
+    const wgt=w=>{const v=(w.match(/[aeiouyäöüéèêàâîôû]+/gi)||[]).length||1;return 0.6+v*0.4+(/[.!?…]$/.test(w)?1.4:/[,;:]$/.test(w)?0.7:0)};
+    const pend=st.target.slice(st.len).match(/\S+/g)||[];
+    const totW=pend.reduce((a,w)=>a+wgt(w),0)||1;
+    const unit=Math.max(40,Math.min(240,1700/totW));
+    const gap=st.prevW*unit;
+    if(now-st.last<gap)continue;
+    st.prevW=wgt(chunk.trim());
+    st.last=now;st.len=endPos;
+    st.marks=st.marks.filter(mk=>mk.end>st.len);
+    const sp=document.createElement("span");sp.className="wf now";sp.textContent=chunk;
+    if(st.now)st.now.classList.remove("now");st.now=sp;
+    st.fin.append(sp);
+    if(st.fin.childNodes.length>60){ // fusionne les anciens mots pour garder la page légère
+      let txt="";while(st.fin.childNodes.length>20&&st.fin.firstChild!==st.now){txt+=st.fin.firstChild.textContent;st.fin.firstChild.remove()}
+      st.base.appendData(txt);
+    }
+    flowAhead(st);
+    const near=el.scrollHeight-el.scrollTop-el.clientHeight<140;
+    if(near)el.scrollTo({top:el.scrollHeight,behavior:"smooth"});
   }
   if(more)flowRaf=requestAnimationFrame(flowTick);
 }
@@ -647,20 +689,23 @@ function renderFlow(el,finalTxt,partTxt,ph,isFull,onMore){
   const wantOff=isFull?0:(st&&!st.full&&finalTxt.length-st.off<=MAX_WIN*1.5&&st.off<=finalTxt.length?st.off:Math.max(0,finalTxt.length-MAX_WIN));
   const target=finalTxt.slice(wantOff);
   if(!st||!st.fin.isConnected||st.off!==wantOff||st.full!==isFull||!target.startsWith(st.target.slice(0,st.len))){
-    // reconstruction (rare) : changement de texte, de session ou de fenêtre
     el.textContent="";
     if(wantOff>0){
       const b=document.createElement("button");b.className="morebtn";b.textContent="↑ Voir tout ("+words(finalTxt)+" mots)";
       b.onclick=onMore;el.append(b);el.append("… ");
     }
+    const fresh=!st&&target.length<200; // premiers mots d'une écoute : on les anime aussi
+    const base=document.createTextNode(fresh?"":target);
     const fin=document.createElement("span");fin.className="ft";
-    const node=document.createTextNode(target);fin.append(node);
     const part=document.createElement("span");part.className="pt";
-    el.append(fin,part);
-    st=el._st={fin,node,part,target,len:target.length,off:wantOff,full:isFull};
+    el.append(base,fin,part);
+    const ahead=document.createElement("span");ahead.className="ah";part.before(ahead);
+    st=el._st={base,fin,part,ahead,target,len:fresh?0:target.length,off:wantOff,full:isFull,marks:fresh?[{end:target.length,t:performance.now()}]:[],last:0,prevW:0};
+    if(fresh){flowEls.add(el);if(!flowRaf)flowRaf=requestAnimationFrame(flowTick)}
     el.scrollTop=el.scrollHeight;
   }else if(target!==st.target){
-    st.target=target;flowEls.add(el);
+    st.target=target;st.marks.push({end:target.length,t:performance.now()});flowAhead(st);
+    flowEls.add(el);
     if(!flowRaf)flowRaf=requestAnimationFrame(flowTick);
   }
   const p=partTxt?(target?" ":"")+partTxt:"";
@@ -886,6 +931,7 @@ $("sres").addEventListener("click",e=>{
 // ---- Podcast Player + Streaming VAD (1.3s-2.2s) + DelayNode Voice Sync (3h+ safe)
 const aplayer=$("aplayer"),ainfo=$("ainfo"),aplay=$("aplay"),asyncBtn=$("asyncBtn"),adl=$("adl");
 let podCtx=null,podSrcNode=null,podAnalyser=null,podDest=null,podDelay=null;
+const POD_LEAD=4.0; // l'IA entend le podcast 4 s avant l'utilisateur
 let podRunning=false,podVoiceSync=true,podProxyStep=0,podOrigUrl="",podIsLocal=false;
 let podVadTimer=null,podRec=null,podSeq=0,podNextCommit=1,podResults=new Map(),podCtxWords=[];
 const speeds=[0.75,1,1.25,1.5];let spIdx=1;
@@ -921,7 +967,7 @@ $("aspeed").addEventListener("click",()=>{spIdx=(spIdx+1)%speeds.length;aplayer.
 asyncBtn.addEventListener("click",()=>{
   podVoiceSync=!podVoiceSync;
   asyncBtn.classList.toggle("on",podVoiceSync);
-  if(podDelay&&podCtx)podDelay.delayTime.setValueAtTime(podVoiceSync?2.4:0,podCtx.currentTime);
+  if(podDelay&&podCtx)podDelay.delayTime.setValueAtTime(podVoiceSync?POD_LEAD:0,podCtx.currentTime);
 });
 aplay.addEventListener("click",()=>{if(aplayer.paused)aplayer.play().catch(()=>{});else aplayer.pause()});
 
@@ -934,7 +980,7 @@ function initAudioGraph(){
     podAnalyser=podCtx.createAnalyser();podAnalyser.fftSize=512;
     podDest=podCtx.createMediaStreamDestination();
     podDelay=podCtx.createDelay(5.0);
-    podDelay.delayTime.value=podVoiceSync?2.4:0;
+    podDelay.delayTime.value=podVoiceSync?POD_LEAD:0;
     // Un-delayed branch -> Analyser + MediaRecorder (AI hears early!)
     podSrcNode.connect(podAnalyser);
     podSrcNode.connect(podDest);
@@ -1253,6 +1299,15 @@ $("sLong").addEventListener("click",()=>summarize("long"));
 $("sWords").addEventListener("click",()=>summarize("words"));
 let undoData=null,toastT=null;
 window.__ltToast=m=>toast(m,false);
+let boldNow=true;try{boldNow=localStorage.getItem("lt-bold")!=="0"}catch(e){}
+function applyBold(){document.body.classList.toggle("boldnow",boldNow);const t=document.getElementById("dboldTxt");if(t)t.textContent="Mot prononcé : "+(boldNow?"en gras":"normal")}
+document.getElementById("dbold").addEventListener("click",()=>{boldNow=!boldNow;try{localStorage.setItem("lt-bold",boldNow?"1":"0")}catch(e){}applyBold();toast(boldNow?"Mot prononcé en gras ✓":"Mot prononcé en normal ✓",false)});
+applyBold();
+const WSTYLES=[["karaoke","karaoké"],["fondu","fondu"],["glisse","glissé"],["lent","fondu lent"]];
+var wordStyle="karaoke";try{wordStyle=localStorage.getItem("lt-wstyle")||"karaoke"}catch(e){}
+function applyStyle(){for(const [k] of WSTYLES)document.body.classList.toggle("st-"+k,k===wordStyle);const t=document.getElementById("dstyleTxt");const f=WSTYLES.find(x=>x[0]===wordStyle);if(t)t.textContent="Animation : "+(f?f[1]:"karaoké");for(const id of ["out","tr"]){const e=document.getElementById(id);if(e&&e._st)flowAhead(e._st)}}
+document.getElementById("dstyle").addEventListener("click",()=>{const i=WSTYLES.findIndex(x=>x[0]===wordStyle);wordStyle=WSTYLES[(i+1)%WSTYLES.length][0];try{localStorage.setItem("lt-wstyle",wordStyle)}catch(e){}applyStyle();toast("Animation : "+WSTYLES.find(x=>x[0]===wordStyle)[1]+" ✓",false)});
+applyStyle();
 function toast(msg,canUndo){$("tmsg").textContent=msg;$("undo").hidden=!canUndo;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>{$("toast").classList.remove("on");undoData=null},5000)}
 $("clear").addEventListener("click",()=>{
   if(!S.text&&!S.trans&&!S.sum)return;
