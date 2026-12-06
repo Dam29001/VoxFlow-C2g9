@@ -513,6 +513,35 @@ body.songmode .phcard{min-height:max(260px,calc(100svh - 520px))}
 .fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:7;width:56px;height:56px;border-radius:18px;border:1px solid var(--line);background:var(--g);color:var(--on);display:grid;place-items:center;box-shadow:0 12px 28px rgba(0,0,0,.5)}
 .fab svg{width:24px;height:24px}
 body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
+
+/* ===== Miniatures façon Spotify / YouTube ===== */
+.th{position:relative;flex:none;overflow:hidden;display:grid;place-items:center;color:#fff;font-weight:700;background:var(--g2)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .thi{font-size:18px}
+.th .thd{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.8);color:#fff;font-size:10.5px;font-weight:600;border-radius:4px;padding:1px 4px;font-variant-numeric:tabular-nums}
+.th .thp{position:absolute;left:0;bottom:0;height:3px;background:#ef4444}
+.cth{width:40px;height:40px;border-radius:6px;margin-left:4px}.cth.v{width:56px;height:32px;border-radius:5px}
+.swr .swa{opacity:0;transition:opacity .15s}.swr.drag .swa,.swr.open .swa{opacity:1}
+.pth{width:22px;height:22px;border-radius:4px;object-fit:cover;margin-right:6px;flex:none}
+.prow .pt{display:flex;align-items:center}
+.xth{width:52px;height:52px;border-radius:8px;margin:6px 0 6px 6px}.xth.v{width:80px;height:45px}
+.xrow{display:flex;align-items:center}
+.hi{display:grid;grid-template-columns:auto 1fr;column-gap:10px}.hi>*:not(.hth){grid-column:2}.hth{grid-row:1/span 3;width:64px;height:64px;border-radius:8px;align-self:start}.hth.v{width:96px;height:54px}
+.hi .acts,.hi .hacts{grid-column:1/-1}
+.sitem img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--g2)}
+/* Accueil : tuiles « Récents » comme Spotify */
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rtile{display:flex;align-items:center;gap:0;height:56px;border:0;border-radius:6px;overflow:hidden;background:#1E2622;color:var(--ink);text-align:left;padding:0}
+.rtile .th{width:56px;height:56px;border-radius:0}
+.rtile b{flex:1;min-width:0;padding:0 8px;font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Cartes podcast carrées et cartes vidéo larges */
+.hcard .th{width:100%;aspect-ratio:1;border-radius:10px}
+.hcard.wide{width:240px}.hcard.wide .th{aspect-ratio:16/9;border-radius:12px}
+.hcard .hb2{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-weight:700;border-radius:6px;padding:2px 6px}
+.pcard{flex:none;width:128px;border:0;background:transparent;color:var(--ink);text-align:left;padding:0;display:flex;flex-direction:column;gap:6px}
+.pcard .th{width:128px;height:128px;border-radius:10px;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.pcard b{font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard small{color:var(--mut);font-size:11px}
 </style>
 </head>
 <body>
@@ -1288,7 +1317,7 @@ async function searchPodcasts(q){
   if(!data){try{data=await jsonp(u)}catch(e){}}
   if(!data){try{data=JSON.parse(await fetchCors(u))}catch(e){}}
   if(!data||!data.results||!data.results.length){$("sres").innerHTML='<div class="tip">Aucun podcast trouvé.</div>';return}
-  curPods=data.results.map((x,idx)=>({id:x.collectionId,name:x.collectionName,artist:x.artistName,art:x.artworkUrl60,feed:x.feedUrl,date:Date.parse(x.releaseDate)||0,rank:idx+1}));
+  curPods=data.results.map((x,idx)=>({id:x.collectionId,name:x.collectionName,artist:x.artistName,art:x.artworkUrl600||x.artworkUrl100||x.artworkUrl60,feed:x.feedUrl,date:Date.parse(x.releaseDate)||0,rank:idx+1}));
   renderPods();
 }
 function renderPods(){
@@ -1308,7 +1337,7 @@ async function openPodcast(pod){
     let d=null;try{const r=await fetch(lu);if(r.ok)d=await r.json()}catch(e){}
     if(!d)d=await jsonp(lu);
     if(d&&d.results){
-      eps=d.results.filter(x=>x.wrapperType==="podcastEpisode"&&x.episodeUrl).map((x,i)=>({title:x.trackName,url:x.episodeUrl,date:Date.parse(x.releaseDate)||0,dur:Math.round((x.trackTimeMillis||0)/60000),rank:i+1}));
+      eps=d.results.filter(x=>x.wrapperType==="podcastEpisode"&&x.episodeUrl).map((x,i)=>({title:x.trackName,url:x.episodeUrl,art:x.artworkUrl600||x.artworkUrl160||"",date:Date.parse(x.releaseDate)||0,dur:Math.round((x.trackTimeMillis||0)/60000),rank:i+1}));
     }
   }catch(e){}
   if(!eps.length&&pod.feed){
@@ -1317,7 +1346,7 @@ async function openPodcast(pod){
       const doc=new DOMParser().parseFromString(xml,"text/xml");
       eps=[...doc.querySelectorAll("item")].slice(0,30).map((it,i)=>{
         const enc=it.querySelector("enclosure");const u=enc&&enc.getAttribute("url");
-        return u?{title:it.querySelector("title")?.textContent||"Épisode",url:u,date:Date.parse(it.querySelector("pubDate")?.textContent||"")||0,dur:0,rank:i+1}:null;
+        const im=[...it.getElementsByTagName("itunes:image")][0];return u?{title:it.querySelector("title")?.textContent||"Épisode",url:u,art:im?im.getAttribute("href")||"":"",date:Date.parse(it.querySelector("pubDate")?.textContent||"")||0,dur:0,rank:i+1}:null;
       }).filter(Boolean);
     }catch(e){}
   }
@@ -1372,7 +1401,7 @@ function renderEps(){
   if(mode==="new")list.sort((a,b)=>b.date-a.date);
   else if(mode==="old")list.sort((a,b)=>a.date-b.date);
   else list.sort((a,b)=>a.rank-b.rank);
-  $("sres").innerHTML=`<div class="tip" id="probeTip">Vérification : transcription complète possible ?…</div>`+list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("");
+  $("sres").innerHTML=`<div class="tip" id="probeTip">Vérification : transcription complète possible ?…</div>`+list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><img src="${esc(e.art||(curPodMeta&&curPodMeta.art)||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("");
   curProbe=null;updateEpBadges();
   if(list[0])probeUrl(list[0].url).then(r=>{curProbe=r;updateEpBadges()});
 }
@@ -1408,6 +1437,7 @@ function loadPodcastSrc(url,title,isLocal,podName){
     const key=isLocal?"file:"+(title||""):url;
     let c=p.chats.find(x=>x.epUrl===key);
     if(!c){c=mk(S.src,S.dst,"podcast");c.title=(title||"Épisode").slice(0,65);c.epUrl=key;p.chats.push(c)}
+    try{const ep=(curEps||[]).find(e=>e.url===url);if(!c.art&&ep&&ep.art)c.art=ep.art;if(curPodMeta&&curPodMeta.art&&podName&&(curPodMeta.name===podName||!p.art)){p.art=p.art||curPodMeta.art;if(!c.art)c.art=curPodMeta.art}}catch(e){}
     if(S!==c){
       if(S.text.trim())saveToHistory(S,true);
       else if(!S.trans.trim()&&!(S.msgs&&S.msgs.length)&&!S.full&&!S.epUrl)CP.chats=CP.chats.filter(x=>x!==S);
@@ -1909,11 +1939,11 @@ function renderDrawer(){
   $("plist").innerHTML=list.map(p=>{
     const chats=[...p.chats].sort(p.pod?((a,b)=>(epNumOf(b.title)-epNumOf(a.title))||(b.at-a.at)):((a,b)=>b.at-a.at));
     const pr=renaming===p.id?`<div class="prow"><input class="ren" data-ren="${esc(p.id)}" value="${esc(p.name)}" maxlength="60"></div>`
-      :`<div class="prow"><button class="pt" data-a="toggle">${chev}<span>${esc(p.name)}</span></button><button class="dots" data-a="pmenu">⋯</button></div>`;
+      :`<div class="prow"><button class="pt" data-a="toggle">${chev}${p.art?`<img class="pth" src="${esc(p.art)}" alt="" loading="lazy">`:""}<span>${esc(p.name)}</span></button><button class="dots" data-a="pmenu">⋯</button></div>`;
     const pm=menuOpen===p.id?`<div class="menu"><button data-a="pnew">+ Chat</button><button data-a="pren">Renommer</button><button class="warn" data-a="pdel">Supprimer</button></div>`:"";
     const cs=chats.map(c=>{
       const row=renaming===c.id?`<div class="crow"><input class="ren" data-ren="${esc(c.id)}" value="${esc(c.title)}" maxlength="80"></div>`
-        :`<div class="swr" data-c="${esc(c.id)}"><div class="swa"><button class="mv" data-a="cmenu">Déplacer</button><button class="del" data-a="cdel">Supprimer</button></div><div class="crow${c===S&&view==="chat"?" cur":""}" data-c="${esc(c.id)}"><button class="ct" data-a="open"><span>${c.vid?"▶ ":""}${esc(c.title)}</span><small>${fmt(c.at)} · ${words(c.text)} mots</small></button><button class="dots" data-a="cmenu">⋯</button></div></div>`;
+        :`<div class="swr" data-c="${esc(c.id)}"><div class="swa"><button class="mv" data-a="cmenu">Déplacer</button><button class="del" data-a="cdel">Supprimer</button></div><div class="crow${c===S&&view==="chat"?" cur":""}" data-c="${esc(c.id)}">${window.__vfThumb?window.__vfThumb(c,p,"cth"):""}<button class="ct" data-a="open"><span>${esc(c.title)}</span><small>${fmt(c.at)} · ${words(c.text)} mots</small></button><button class="dots" data-a="cmenu">⋯</button></div></div>`;
       const mv=P.filter(o=>o!==p).map(o=>`<button data-a="cmove" data-to="${esc(o.id)}">➜ ${esc(o.name)}</button>`).join("")+`<button data-a="cmovenew">➜ Nouveau projet…</button>`;
       const m=menuOpen===c.id?`<div class="menu" data-c="${esc(c.id)}"><div class="mlab">Déplacer vers</div>${mv}<div class="msep"></div><button data-a="cren">Renommer</button><button class="warn" data-a="cdel">Supprimer</button></div>`:"";
       return row+m;
@@ -2061,7 +2091,7 @@ function renderHist(){
   items.sort((a,b)=>sort==="old"?a.at-b.at:b.at-a.at);
   if(!items.length){box.innerHTML='<p class="hempty">Aucune transcription enregistrée.</p>';return}
   const badge=(k,c)=>c&&c.song?"🎵 Chanson":c&&c.vid?"▶ Vidéo":c&&c.full?"📝 Complète":k==="podcast"?"🎧 Podcast":k==="talk"?"💬 Talk":"🎙️ Micro";
-  box.innerHTML=items.map(c=>`<div class="hi${c.id===S.id?" cur":""}" data-id="${esc(c.id)}">
+  box.innerHTML=items.map(c=>`<div class="hi${c.id===S.id?" cur":""}" data-id="${esc(c.id)}">${window.__vfThumb?window.__vfThumb(c,null,"hth"):""}
     ${hRen===c.id?`<input value="${esc(c.title)}" maxlength="80">`:`<div class="ht"><span class="badge">${badge(c.kind,c)}</span>${esc(c.title)}</div>`}
     <div class="hm">${fmt(c.at)} · ${words(c.text)} mots · ${esc(L[c.src]?.n||"")} → ${esc(L[c.dst]?.n||"")}</div>
     ${c.text?`<div class="hp">${esc(c.text.slice(0,200))}</div>`:""}
@@ -2467,7 +2497,7 @@ Return ONLY JSON: {"segments":[{"t":"MM:SS","o":"original text","tr":"translatio
 function xChats(){const out=[];P.forEach(p=>p.chats.forEach(c=>{if(c.full)out.push(c)}));return out.sort((a,b)=>b.at-a.at)}
 function renderXList(){
   const list=xChats();
-  $("xlist").innerHTML=list.length?list.map(c=>`<div class="swr" data-id="${esc(c.id)}"><div class="swa"><button class="del" data-a="del">Supprimer</button></div><div class="xrow" data-id="${esc(c.id)}"><button class="xmain" data-a="open"><b>${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} passages · ${words(c.text)} mots</small></button><button class="mini" data-a="dl" title="Télécharger">⬇</button><button class="mini warn" data-a="del" title="Supprimer">🗑</button></div></div>`).join(""):'<p class="tip">Aucune transcription complète pour le moment.</p>';
+  $("xlist").innerHTML=list.length?list.map(c=>`<div class="swr" data-id="${esc(c.id)}"><div class="swa"><button class="del" data-a="del">Supprimer</button></div><div class="xrow" data-id="${esc(c.id)}">${window.__vfThumb?window.__vfThumb(c,null,"xth"):""}<button class="xmain" data-a="open"><b>${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} passages · ${words(c.text)} mots</small></button><button class="mini" data-a="dl" title="Télécharger">⬇</button><button class="mini warn" data-a="del" title="Supprimer">🗑</button></div></div>`).join(""):'<p class="tip">Aucune transcription complète pour le moment.</p>';
 }
 function chatExport(c){
   const segs=chatSegs(c);
@@ -3127,6 +3157,50 @@ $("dImpFile").addEventListener("change",async e=>{
 })();
 
 
+
+// ---- Miniatures (pochettes Spotify-like, vignettes YouTube 16:9)
+(function(){
+const COLORS=["#3B8B5E","#1D4ED8","#B45309","#7C3AED","#BE185D","#0F766E","#C2410C","#475569"];
+const hash=s=>{let h=0;for(const ch of String(s||""))h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)};
+function projOf(c){const f=find(c.id);return f?f.p:null}
+function art(c,p){
+  const o=find(c.id);const cc=o?o.c:c;p=p||(o&&o.p);
+  if(cc.song&&cc.song.img)return {src:cc.song.img,v:false};
+  if(cc.vid&&cc.vid.type==="yt"&&cc.vid.id)return {src:`https://i.ytimg.com/vi/${cc.vid.id}/hqdefault.jpg`,v:true,dur:cc.vid.dur,prog:cc.vdone?0:(cc.vid.dur?(cc.vpos||0)/cc.vid.dur:0)};
+  if(cc.vid)return {src:"",v:true,icon:"📱",dur:cc.vid.dur};
+  if(cc.art)return {src:cc.art,v:false};
+  if(p&&p.art)return {src:p.art,v:false};
+  return {src:"",v:false,icon:cc.kind==="podcast"?"🎧":/Tonie/.test(cc.title||"")?"🎙️":"🎙️"};
+}
+window.__vfArt=art;
+window.__vfThumb=function(c,p,cls){
+  const a=art(c,p);const bg=COLORS[hash(c.title)%COLORS.length];
+  const inner=a.src?`<img src="${esc(a.src)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="thi">${a.icon||"🎧"}</span>`;
+  const d=a.v&&a.dur?`<span class="thd">${fmtT(a.dur)}</span>`:"";
+  const pr=a.v&&a.prog>0&&a.prog<1?`<span class="thp" style="width:${Math.round(a.prog*100)}%"></span>`:"";
+  return `<span class="th ${cls||""}${a.v?" v":""}" style="background:linear-gradient(145deg,${bg},#0D110F)">${inner}${d}${pr}</span>`;
+};
+// Pochettes manquantes des podcasts (anciens projets) : recherche iTunes, une fois
+const AC="lt-artcache";let cache={};try{cache=JSON.parse(localStorage.getItem(AC)||"{}")}catch(e){}
+let busy=false;
+window.__vfFillArt=async function(names,after){
+  if(busy)return;busy=true;let changed=false;
+  for(const n of names.slice(0,8)){
+    if(cache[n]!==undefined)continue;
+    try{
+      const u="https://itunes.apple.com/search?media=podcast&entity=podcast&limit=1&term="+encodeURIComponent(n);
+      let d=null;try{const r=await fetch(u);if(r.ok)d=await r.json()}catch(e){}
+      if(!d)try{d=await jsonp(u)}catch(e){}
+      const x=d&&d.results&&d.results[0];cache[n]=x?(x.artworkUrl600||x.artworkUrl100||""):"";changed=true;
+    }catch(e){cache[n]=""}
+  }
+  try{localStorage.setItem(AC,JSON.stringify(cache))}catch(e){}
+  P.forEach(p=>{if(p.pod&&!p.art&&cache[p.pod])p.art=cache[p.pod]});
+  busy=false;if(changed){save(false);after&&after()}
+};
+window.__vfArtCache=()=>cache;
+})();
+
 // ===================== Fusion : navigation Gemini + chansons réelles =====================
 (function(){
 const enc=encodeURIComponent;
@@ -3160,7 +3234,9 @@ async function getJson(u){
 }
 const itCover=r=>(r.artworkUrl100||r.artworkUrl60||"").replace(/\d+x\d+bb/,"600x600bb");
 // ---- Découvrir
-function cardHtml(c){
+function cardHtml(c,wide){
+  if(window.__vfThumb){const v=!!c.vid&&!c.song;const b=c.song?"Chanson":c.vid?"Vidéo":c.kind==="podcast"?"Podcast":"Micro";
+    return `<button class="hcard${wide?" wide":""}" data-id="${esc(c.id)}"><div style="position:relative">${window.__vfThumb(c,null,"")}${wide?"":`<span class="hb2">${b}</span>`}</div><b>${esc(c.title)}</b><small>${fmt(c.at)}${c.segs&&c.segs.length?" · "+c.segs.length+(c.song?" lignes":" sous-titres"):" · "+words(c.text||"")+" mots"}</small></button>`}
   const img=c.song&&c.song.img?`<img src="${esc(c.song.img)}" alt="" loading="lazy">`:(c.vid&&c.vid.type==="yt"?`<img src="https://i.ytimg.com/vi/${esc(c.vid.id)}/mqdefault.jpg" alt="" loading="lazy">`:(c.vid?"📱":c.song?"🎵":c.kind==="podcast"?"🎧":"🎙️"));
   const b=c.vid?"Vidéo":c.song?"Chanson":c.kind==="podcast"?"Podcast":"Micro";
   return `<button class="hcard" data-id="${esc(c.id)}"><div class="hcov">${img}<span class="hb">${b}</span></div><b>${esc(c.title)}</b><small>${fmt(c.at)} · ${words(c.text||"")} mots</small></button>`;
@@ -3170,12 +3246,19 @@ const PODS_SUG=["Easy German","Coffee Break German","Slow German","Tagesschau","
 const NOT_POD=/YouTube|Vidéos|Chansons|Enfants|Tonies|Fichiers audio|Liens audio/;
 function homeRender(){
   const all=allChats().filter(c=>(c.text||"").trim()||c.song||c.vid).sort((a,b)=>b.at-a.at);
-  $("hResume").hidden=!all.length;$("hResumeRow").innerHTML=all.slice(0,8).map(cardHtml).join("");
-  const vids=all.filter(c=>c.vid&&!c.song);$("hVids").hidden=!vids.length;$("hVidsRow").innerHTML=vids.slice(0,8).map(cardHtml).join("");
-  const songs=all.filter(c=>c.song);$("hSongs").hidden=!songs.length;$("hSongsRow").innerHTML=songs.slice(0,8).map(cardHtml).join("");
-  const mine=P.filter(p=>p.pod&&!NOT_POD.test(p.name)).map(p=>p.name);
+  $("hResume").hidden=!all.length;
+  $("hResumeRow").className="rgrid";
+  $("hResumeRow").innerHTML=all.slice(0,6).map(c=>`<button class="rtile" data-id="${esc(c.id)}">${window.__vfThumb(c,null,"")}<b>${esc(c.title)}</b></button>`).join("");
+  const vids=all.filter(c=>c.vid&&!c.song);$("hVids").hidden=!vids.length;$("hVidsRow").innerHTML=vids.slice(0,8).map(c=>cardHtml(c,true)).join("");
+  const songs=all.filter(c=>c.song);$("hSongs").hidden=!songs.length;$("hSongsRow").innerHTML=songs.slice(0,8).map(c=>cardHtml(c,false)).join("");
+  const mineP=P.filter(p=>p.pod&&!NOT_POD.test(p.name));const mine=mineP.map(p=>p.name);
   const sug=PODS_SUG.filter(n=>!mine.some(m=>m.toLowerCase().includes(n.toLowerCase())));
-  $("hPods").innerHTML=mine.map(n=>`<button class="mine" data-q="${esc(n)}">🎧 ${esc(n)}</button>`).join("")+sug.map(n=>`<button data-q="${esc(n)}">${esc(n)}</button>`).join("");
+  const cache=window.__vfArtCache?window.__vfArtCache():{};
+  const pc=(name,artUrl,sub)=>`<button class="pcard" data-q="${esc(name)}">${window.__vfThumb({id:"_"+name,title:name,kind:"podcast",art:artUrl},null,"")}<b>${esc(name)}</b><small>${sub}</small></button>`;
+  $("hPods").className="hrow";
+  $("hPods").innerHTML=mineP.map(p=>pc(p.name,p.art||cache[p.name]||"",p.chats.length+" épisode"+(p.chats.length>1?"s":""))).join("")+sug.map(n=>pc(n,cache[n]||"","Suggestion")).join("");
+  const need=[...mineP.filter(p=>!p.art).map(p=>p.name),...sug].filter(n=>cache[n]===undefined);
+  if(need.length&&window.__vfFillArt)window.__vfFillArt(need,()=>{if(view==="home")homeRender()});
   $("hKids").innerHTML=KIDS.slice(0,4).map(kidCard).join("");
 }
 ["hResumeRow","hVidsRow","hSongsRow"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;const f=find(b.dataset.id);if(f)openChat(f.c,f.p)}));
@@ -3211,7 +3294,7 @@ async function homeSearch(q){
   const [pd,sd]=await Promise.all([
     getJson("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&term="+enc(q)),
     getJson("https://itunes.apple.com/search?media=music&entity=song&limit=12&term="+enc(q))]);
-  hLast.pods=(pd&&pd.results||[]).map((x,i)=>({id:x.collectionId,name:x.collectionName,artist:x.artistName,art:x.artworkUrl100||x.artworkUrl60,feed:x.feedUrl,date:Date.parse(x.releaseDate)||0,rank:i+1}));
+  hLast.pods=(pd&&pd.results||[]).map((x,i)=>({id:x.collectionId,name:x.collectionName,artist:x.artistName,art:x.artworkUrl600||x.artworkUrl100||x.artworkUrl60,feed:x.feedUrl,date:Date.parse(x.releaseDate)||0,rank:i+1}));
   hLast.songs=(sd&&sd.results||[]).filter(r=>r.trackName&&r.artistName);
   resRender();
 }
@@ -3432,7 +3515,7 @@ function mpUpd(){
   const show=view!=="chat"&&!V&&(has||podRunning||(dict&&dict.active&&dict.active()));
   $("mp").hidden=!show;document.body.classList.toggle("hasmp",show);
   if(!show)return;
-  $("mpImg").innerHTML=S.song&&S.song.img?`<img src="${esc(S.song.img)}" alt="">`:(S.kind==="podcast"?"🎧":"🎙️");
+  {const a=window.__vfArt?window.__vfArt(S):null;$("mpImg").innerHTML=a&&a.src?`<img src="${esc(a.src)}" alt="">`:(S.kind==="podcast"?"🎧":"🎙️")}
   $("mpTitle").textContent=S.title;
   let line="";try{const s=phState();if(s.i>=0){const g=s.u[s.i];line=g.tr||g.o}}catch(e){}
   $("mpLine").textContent=line||ainfo.textContent||"";
