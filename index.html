@@ -574,6 +574,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
 .plrow.cur b{color:#1DB954}
 .plimg{width:44px;height:44px;border-radius:4px;object-fit:cover;background:var(--g2);flex:none}
 #epbar2 input{flex:1;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}.epcount{font-size:12px;color:var(--mut);white-space:nowrap;align-self:center}
+.spguide{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 4px;margin:6px 0;font-size:13px;line-height:1.5}.spguide ol{margin:0;padding-left:22px}.spguide li{margin:4px 0}.spguide code{background:var(--g2);padding:1px 5px;border-radius:5px;font-size:12px;word-break:break-all}.spguide a{color:var(--gb)}
 </style>
 </head>
 <body>
@@ -653,7 +654,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <div id="pane1">
     <section class="vbox songbox" id="songbox" hidden>
       <div class="sgtop"><img id="sgImg" alt=""><div class="sgmeta"><b id="sgTitle"></b><span id="sgArtist"></span><span class="sglang" id="sgLang"></span></div></div>
-      <div class="sgacts"><button class="pbtn spot" id="sgSpot" hidden>● Spotify complet</button><button class="pbtn pri" id="sgFull">▶ Version complète</button><button class="pbtn" id="sgTr">↻ Retraduire</button></div>
+      <div class="sgacts"><button class="pbtn spot" id="sgApp" hidden>● Écouter en entier (app Spotify)</button><button class="pbtn spot" id="sgSpot" hidden>● Spotify complet</button><button class="pbtn pri" id="sgFull">▶ Version complète</button><button class="pbtn" id="sgTr">↻ Retraduire</button></div>
       <div id="sgSpWrap" hidden></div>
       <div class="srow" id="sgYtRow" hidden><input id="sgYt" type="url" inputmode="url" placeholder="Colle le lien YouTube ou Spotify de la chanson…" aria-label="Lien YouTube ou Spotify de la chanson"><button class="pbtn pri" id="sgYtGo">OK</button></div>
       <div class="sgstat" id="sgStat"></div>
@@ -3521,11 +3522,17 @@ function songShow(){
   const c=S,box=$("songbox");box.hidden=!c.song;document.body.classList.toggle("songmode",!!c.song&&view==="chat");if(!c.song)return;
   $("sgImg").src=c.song.img||"";$("sgTitle").textContent=c.song.title;$("sgArtist").textContent=c.song.artist;
   $("sgLang").textContent=(L[c.src]?"Langue détectée : "+L[c.src].n:"")+(c.song.synced===false?" · paroles non synchronisées":"");
-  $("sgYtRow").hidden=true;$("sgSpot").hidden=!c.song.spotify;$("sgSpot").textContent=$("sgSpWrap").hidden?"● Spotify complet":"✕ Fermer Spotify";
+  $("sgYtRow").hidden=true;$("sgSpot").hidden=!c.song.spotify||(window.__vfSpConnected&&window.__vfSpConnected());
+  $("sgApp").hidden=!c.song.spotify;$("sgApp").textContent=window.__vfSpConnected&&window.__vfSpConnected()?(window.__vfSpApp&&window.__vfSpApp.polling()&&window.__vfSpApp.state().id===c.song.spotify?(window.__vfSpApp.state().playing?"⏸ Pause (Spotify)":"▶ Reprendre (Spotify)"):"● Écouter en entier (app Spotify)"):"● Écouter en entier : relier Spotify";$("sgSpot").textContent=$("sgSpWrap").hidden?"● Spotify complet":"✕ Fermer Spotify";
   if(window.__vfSpOwner&&window.__vfSpOwner!==c.id&&!$("sgSpWrap").hidden){try{window.__vfSpClose()}catch(e){}}
   if(!c.segs||!c.segs.length)songStat("");else songStat(`✓ ${c.segs.length} lignes de paroles${c.vid?" · version complète disponible":""}`);
 }
-window.__vfSongShow=songShow;
+window.__vfSongShow=songShow;window.__vfSongStat=songStat;
+$("sgApp").addEventListener("click",async()=>{
+  if(!(window.__vfSpConnected&&window.__vfSpConnected())){setView("settings");setTimeout(()=>{const g=$("spGuide");if(g)g.hidden=false;$("spCid")&&$("spCid").scrollIntoView({block:"center",behavior:"smooth"})},200);return}
+  const A=window.__vfSpApp;if(A.polling()&&A.state().id===S.song.spotify){await A.toggle()}else await A.play(S);
+  setTimeout(songShow,400);
+});
 function openSong(r,o={}){
   const key="it:"+r.trackId;
   let f=null;P.forEach(p=>p.chats.forEach(c=>{if(c.song&&c.song.key===key)f={c,p}}));
@@ -3906,11 +3913,14 @@ async function plFillArt(pl){
 }
 window.__vfShowPlaylist=id=>{const pl=plAll().find(x=>x.id===id);if(pl)showPlaylist(pl)};
 window.__vfPlaylists=plAll;
-function playTrack(pl,i){
+function playTrack(pl,i,o){o=o||{};
   const t=pl.tracks[i];if(!t)return;
   const r={trackId:t.spid?"sp"+t.spid:"q"+(t.title+t.artist).replace(/\W+/g,"").slice(0,40),trackName:t.title,artistName:t.artist,artworkUrl100:t.img||pl.img,previewUrl:t.preview||"",trackTimeMillis:t.dur*1000};
   window.__vfOpenSong(r,{spotify:t.spid||"",proj:pl.kids?"🧸 Enfants":"🎵 "+pl.name.slice(0,40)});
-  if(S.song){S.song.pl={id:pl.id,i};if(t.spid)S.song.spotify=t.spid;if(t.img)S.song.img=t.img;else if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();if(t.spid&&window.__vfSpOpen)window.__vfSpOpen(S)}
+  if(S.song){S.song.pl={id:pl.id,i};if(t.spid)S.song.spotify=t.spid;if(t.img)S.song.img=t.img;else if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();
+    if(o.noPlay)return;
+    if(t.spid&&window.__vfSpConnected&&window.__vfSpConnected()&&window.__vfSpApp){window.__vfSpApp.play(S)}
+    else if(t.spid&&window.__vfSpOpen)window.__vfSpOpen(S)}
 }
 // ---- Playlists « Enfants » : mise à jour automatique (nouveaux titres ajoutés dans Spotify)
 window.__vfKidsSync=async function(force){
@@ -3929,12 +3939,150 @@ window.__vfKidsSync=async function(force){
     if(ids.length){toast(ids.length+" playlist"+(ids.length>1?"s":"")+" ajoutée"+(ids.length>1?"s":"")+" à Enfants ✓",false);setView("kids")}
   }else setTimeout(()=>window.__vfKidsSync(false),4000);
 })();
-window.__vfPlayTrack=(id,i)=>{const pl=plAll().find(x=>x.id===id);if(pl)playTrack(pl,i)};
+window.__vfPlayTrack=(id,i,o)=>{const pl=plAll().find(x=>x.id===id);if(pl)playTrack(pl,i,o)};
 $("hres").addEventListener("click",e=>{
   const r=e.target.closest(".plrow");if(r){window.__vfPlayTrack(r.dataset.pl,+r.dataset.i);return}
   const p=e.target.closest("#plPlay");if(p)window.__vfPlayTrack(p.dataset.pl,0);
   const k=e.target.closest("#plKids");if(k){const all=plAll();const pl=all.find(x=>x.id===k.dataset.pl);if(pl){pl.kids=!pl.kids;plSave(all);toast(pl.kids?"Ajoutée à Enfants : elle se met à jour toute seule":"Retirée d'Enfants",false);showPlaylist(pl)}}
 });
+})();
+
+
+// ===================== Connexion Spotify (app Spotify du téléphone + paroles synchronisées) =====================
+(function(){
+const enc=encodeURIComponent;
+const REDIR=new URL("./",location.href).href;
+const SCOPES="user-read-playback-state user-modify-playback-state user-read-currently-playing";
+const TK="lt-sp-token",CID="lt-sp-client";
+const getCid=()=>{try{return localStorage.getItem(CID)||""}catch(e){return ""}};
+let tok=null;try{tok=JSON.parse(localStorage.getItem(TK)||"null")}catch(e){}
+const saveTok=t=>{tok=t;try{t?localStorage.setItem(TK,JSON.stringify(t)):localStorage.removeItem(TK)}catch(e){}};
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>("0"+x.toString(16)).slice(-2)).join("")};
+async function login(){
+  const cid=getCid();if(!cid){toast("Colle d'abord ton Client ID Spotify",false);$("spCid").focus();return}
+  const ver=rnd(48),st=rnd(12);
+  const ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+  try{sessionStorage.setItem("sp-ver",ver);sessionStorage.setItem("sp-st",st);localStorage.setItem("lt-sp-ver",ver)}catch(e){}
+  location.href=`https://accounts.spotify.com/authorize?response_type=code&client_id=${enc(cid)}&scope=${enc(SCOPES)}&redirect_uri=${enc(REDIR)}&code_challenge_method=S256&code_challenge=${ch}&state=${st}`;
+}
+async function tokenReq(body){
+  const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.access_token)throw new Error(j.error_description||j.error||("HTTP "+r.status));
+  return j;
+}
+async function access(){
+  if(!tok)return null;
+  if(Date.now()<tok.exp-60e3)return tok.at;
+  try{const j=await tokenReq({grant_type:"refresh_token",refresh_token:tok.rt,client_id:getCid()});saveTok({at:j.access_token,rt:j.refresh_token||tok.rt,exp:Date.now()+j.expires_in*1000});return tok.at}
+  catch(e){saveTok(null);spStatus();toast("Spotify : reconnecte-toi (Réglages)",false);return null}
+}
+async function api(path,opt={}){
+  const at=await access();if(!at)throw Object.assign(new Error("Non connecté à Spotify"),{code:"auth"});
+  const r=await fetch("https://api.spotify.com/v1"+path,Object.assign({},opt,{headers:Object.assign({Authorization:"Bearer "+at},opt.body?{"Content-Type":"application/json"}:{})}));
+  if(r.status===204)return null;
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const e=new Error((j&&j.error&&j.error.message)||("HTTP "+r.status));e.status=r.status;e.reason=j&&j.error&&j.error.reason;throw e}
+  return j;
+}
+// Retour de Spotify après la connexion
+(async()=>{
+  const q=new URLSearchParams(location.search);const code=q.get("code"),stt=q.get("state");
+  if(!code||!stt)return;
+  try{history.replaceState(null,"",location.pathname)}catch(e){}
+  let ver="";try{ver=sessionStorage.getItem("sp-ver")||localStorage.getItem("lt-sp-ver")||""}catch(e){}
+  try{
+    const j=await tokenReq({grant_type:"authorization_code",code,redirect_uri:REDIR,client_id:getCid(),code_verifier:ver});
+    saveTok({at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000});
+    try{localStorage.removeItem("lt-sp-ver")}catch(e){}
+    toast("Spotify connecté ✓",false);
+  }catch(e){toast("Connexion Spotify refusée : "+e.message,false)}
+  setView("settings");spStatus();
+})();
+// ---- Réglages
+(function(){
+  const sec=document.createElement("div");
+  sec.innerHTML=`<h4 class="psec">● Spotify (chansons en entier)</h4>
+  <p class="knote" style="margin:0 2px 8px">Sur téléphone, le lecteur Spotify intégré ne joue que 30 s. En reliant VoxFlow à ton compte, la chanson se joue en entier <b>dans l'app Spotify</b> et VoxFlow affiche les paroles traduites en même temps.</p>
+  <div class="kfield"><input id="spCid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID Spotify" aria-label="Client ID Spotify"><button class="keye" id="spCidSave" type="button" aria-label="Enregistrer">✓</button></div>
+  <div class="kst" id="spSt"></div>
+  <div class="kacts"><button class="pbtn spot" id="spLogin">Se connecter à Spotify</button><button class="pbtn" id="spLogout" hidden>Se déconnecter</button><button class="pbtn" id="spHelp">Comment obtenir le Client ID ?</button></div>
+  <div class="spguide" id="spGuide" hidden><ol>
+    <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> et connecte-toi avec ton compte Spotify (accepte les conditions si demandé).</li>
+    <li>Touche <b>Create app</b>. Nom : <b>VoxFlow</b>. Description : <b>Paroles traduites</b>.</li>
+    <li>Redirect URI : colle exactement <code id="spRedir"></code> <button class="mini" id="spCopyRedir">Copier</button> puis touche <b>Add</b>.</li>
+    <li>Coche <b>Web API</b>, accepte les conditions, touche <b>Save</b>.</li>
+    <li>Ouvre l'app créée → <b>Settings</b> → copie le <b>Client ID</b> (pas le « Client secret ») et colle-le ici, puis touche ✓.</li>
+    <li>Touche <b>Se connecter à Spotify</b> et accepte.</li></ol></div>`;
+  $("pkeySec").parentNode.insertBefore(sec,[...$("pane9").querySelectorAll(".psec")].find(h=>/Sauvegarde/.test(h.textContent)));
+  $("spRedir").textContent=REDIR;
+  $("spCid").value=getCid();
+  $("spCidSave").addEventListener("click",()=>{const v=$("spCid").value.trim();if(v&&!/^[0-9a-f]{32}$/i.test(v)){toast("Le Client ID fait 32 caractères (chiffres et lettres a-f)",false);return}try{v?localStorage.setItem(CID,v):localStorage.removeItem(CID)}catch(e){}toast(v?"Client ID enregistré ✓":"Client ID effacé",false);spStatus()});
+  $("spLogin").addEventListener("click",()=>{const v=$("spCid").value.trim();if(v&&v!==getCid()){try{localStorage.setItem(CID,v)}catch(e){}}login()});
+  $("spLogout").addEventListener("click",()=>{saveTok(null);spStatus();toast("Spotify déconnecté",false)});
+  $("spHelp").addEventListener("click",()=>{$("spGuide").hidden=!$("spGuide").hidden});
+  $("spCopyRedir").addEventListener("click",e=>copy(REDIR,e.currentTarget));
+})();
+function spStatus(){
+  const st=$("spSt");if(!st)return;
+  st.className="kst "+(tok?"ok":"");
+  st.textContent=tok?"✓ Connecté à Spotify":getCid()?"Client ID enregistré · pas encore connecté":"Pas encore configuré";
+  $("spLogout").hidden=!tok;$("spLogin").textContent=tok?"Reconnecter":"Se connecter à Spotify";
+  window.__vfSongShow&&S.song&&window.__vfSongShow();
+}
+spStatus();
+window.__vfSpConnected=()=>!!tok;
+// ---- Lecture dans l'app Spotify + suivi de la position
+let poll=null,cur={id:"",t:0,at:0,playing:false,dur:0},plCtx=null;
+async function pickDevice(){
+  const d=await api("/me/player/devices");const list=(d&&d.devices)||[];
+  return list.find(x=>x.is_active)||list.find(x=>/smartphone/i.test(x.type))||list[0]||null;
+}
+async function playInApp(c,fromStart){
+  if(!c.song||!c.song.spotify){toast("Pas de lien Spotify pour cette chanson",false);return}
+  try{aplayer.pause()}catch(e){}try{window.__vfSpClose&&window.__vfSpClose()}catch(e){}
+  let uris=["spotify:track:"+c.song.spotify];plCtx=null;
+  if(c.song.pl&&window.__vfPlaylists){const pl=window.__vfPlaylists().find(x=>x.id===c.song.pl.id);if(pl){const rest=pl.tracks.slice(c.song.pl.i).filter(t=>t.spid).slice(0,50);if(rest.length){uris=rest.map(t=>"spotify:track:"+t.spid);plCtx={id:pl.id}}}}
+  const body=JSON.stringify({uris});
+  const go=async id=>api("/me/player/play"+(id?"?device_id="+enc(id):""),{method:"PUT",body});
+  window.__vfSongStat&&window.__vfSongStat("Lancement dans Spotify…");
+  try{await go()}
+  catch(e){
+    if(e.code==="auth"){setView("settings");return}
+    if(e.status===404||/device/i.test(e.message)){
+      let dev=null;try{dev=await pickDevice()}catch(_){}
+      if(dev){try{await go(dev.id)}catch(e2){window.__vfSongStat&&window.__vfSongStat("⚠️ "+esc(e2.message));return}}
+      else{window.__vfSongStat&&window.__vfSongStat('Ouvre l\'app Spotify (elle doit être active), puis réessaie. <a class="lnk" href="https://open.spotify.com/track/'+esc(c.song.spotify)+'" target="_blank" rel="noopener">Ouvrir Spotify</a>');return}
+    }else if(e.status===403){window.__vfSongStat&&window.__vfSongStat("⚠️ Spotify refuse (Premium nécessaire ou compte non autorisé dans ton app développeur).");return}
+    else{window.__vfSongStat&&window.__vfSongStat("⚠️ "+esc(e.message));return}
+  }
+  cur={id:c.song.spotify,t:0,at:performance.now(),playing:true,dur:0};
+  window.__vfSongStat&&window.__vfSongStat("● Lecture dans l'app Spotify · les paroles suivent la chanson");
+  startPoll();
+}
+async function tick(){
+  if(!tok)return stopPoll();
+  try{
+    const j=await api("/me/player/currently-playing");
+    if(!j||!j.item){cur.playing=false;return}
+    cur={id:j.item.id,t:(j.progress_ms||0)/1000,at:performance.now(),playing:!!j.is_playing,dur:(j.item.duration_ms||0)/1000};
+    // titre suivant de la playlist : VoxFlow suit Spotify
+    if(S.song&&cur.id!==S.song.spotify&&plCtx&&window.__vfPlaylists){
+      const pl=window.__vfPlaylists().find(x=>x.id===plCtx.id);const i=pl?pl.tracks.findIndex(t=>t.spid===cur.id):-1;
+      if(i>=0){window.__vfPlayTrack(pl.id,i,{noPlay:true})}
+    }
+  }catch(e){if(e.code==="auth")stopPoll()}
+}
+function startPoll(){stopPoll();tick();poll=setInterval(()=>{if(!document.hidden)tick()},1000)}
+function stopPoll(){clearInterval(poll);poll=null}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&poll)tick()});
+const prevExt=window.__vfExtTime;
+window.__vfExtTime=()=>{
+  if(poll&&S.song&&S.song.spotify&&cur.id===S.song.spotify){const t=cur.playing?cur.t+(performance.now()-cur.at)/1000:cur.t;return {t:Math.min(t,cur.dur||t),paused:!cur.playing}}
+  return prevExt?prevExt():null;
+};
+window.__vfSpApp={play:playInApp,toggle:async()=>{try{if(cur.playing){await api("/me/player/pause",{method:"PUT"});cur.playing=false}else{await api("/me/player/play",{method:"PUT"});cur.playing=true;cur.at=performance.now()}}catch(e){toast("Spotify : "+e.message,false)}},state:()=>cur,polling:()=>!!poll};
 })();
 
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});
