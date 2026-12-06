@@ -635,6 +635,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <div id="pane8" hidden>
     <div class="khead"><h2>Enfants</h2><div class="kpills" id="klang"><button data-l="all" class="on">DE + FR</button><button data-l="de">DE</button><button data-l="fr">FR</button></div></div>
     <div class="kcats" id="kcats"><button data-c="all" class="on">Toutes</button><button data-c="Berceuses">🌙 Berceuses</button><button data-c="Animaux">🦊 Animaux</button><button data-c="Gestes">🙌 Gestes</button><button data-c="Danse">🎉 Danse</button><button data-c="Histoires">📖 Histoires</button><button data-c="Tonies">🎙️ Mes Tonies</button></div>
+    <div id="kpls"></div>
     <p class="tip" id="ktip">Touche une chanson : VoxFlow la cherche (extrait 30 s), trouve les paroles synchronisées et les traduit.</p>
     <div class="kgrid" id="kgrid"></div>
   </div>
@@ -3314,7 +3315,7 @@ window.__vfNav=function(v){
   const lib=LIB.includes(v);$("libnav").hidden=!lib;if(lib)lastLib=v;
   Object.entries(NAV).forEach(([k,id])=>$(id).classList.toggle("on",k===v));$("nLib").classList.toggle("on",lib);
   $("fab").hidden=!(v==="home"||v==="kids");
-  if(v==="home")homeRender();if(v==="kids")kidsRender();
+  if(v==="home")homeRender();if(v==="kids"){kidsRender();window.__vfKidsSync&&window.__vfKidsSync(false)}
   if(v==="settings"){applyPrefs();window.__vfKeyStatus&&window.__vfKeyStatus()}
   mpUpd();
 };
@@ -3481,7 +3482,13 @@ const KIDS=[
  {c:"Histoires",l:"fr",t:"Les Odyssées",pod:"Les Odyssées France Inter",i:"🧭",g:"#0F766E"}
 ];
 const kidCard=k=>`<button class="kcard" data-k="${KIDS.indexOf(k)}"><div class="hcov" style="background:linear-gradient(145deg,${k.g},#0D110F)">${k.i}<span class="hb">${k.pod?"Podcast":k.l.toUpperCase()}</span></div><b>${esc(k.t)}</b><small>${k.pod?"Histoires audio":k.c}</small></button>`;
+function kidsPlsRender(){
+  const pls=(window.__vfPlaylists?window.__vfPlaylists():[]).filter(x=>x.kids);
+  $("kpls").innerHTML=pls.map(pl=>`<div class="hsech" style="margin-top:6px"><h3 style="font-size:16px;margin:4px 0 8px">🎵 ${esc(pl.name)}</h3><button class="lnk" data-plall="${esc(pl.id)}">Tout voir →</button></div><div class="hrow">${pl.tracks.map((t,i)=>`<button class="pcard" data-plk="${esc(pl.id)}" data-i="${i}"><span class="th" style="background:linear-gradient(145deg,#1DB954,#0D110F)">${t.img?`<img src="${esc(t.img)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="thi">🎵</span>`}</span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></button>`).join("")}</div>`).join("")+(pls.length?'<h3 style="font-size:16px;margin:14px 0 6px">Comptines</h3>':"");
+}
+window.__vfKidsRender=()=>kidsRender();
 function kidsRender(){
+  kidsPlsRender();
   if(kCat==="Tonies"){
     const p=P.find(x=>x.pod==="🎙️ Mes Tonies");const cs=p?[...p.chats].sort((a,b)=>b.at-a.at):[];
     $("ktip").textContent="Le bouton micro 🎙️ enregistre une histoire racontée ou une Toniebox à côté : la transcription et la traduction sont gardées ici.";
@@ -3503,6 +3510,7 @@ async function kidPlay(k,btn){
   if(!r){toast("Chanson introuvable sur iTunes (connexion ?)",false);return}
   openSong(r,{proj:"🧸 Enfants",lang:k.l});
 }
+$("kpls").addEventListener("click",e=>{const a=e.target.closest("[data-plall]");if(a){window.__vfShowPlaylist(a.dataset.plall);return}const b=e.target.closest("[data-plk]");if(b)window.__vfPlayTrack(b.dataset.plk,+b.dataset.i)});
 ["kgrid","hKids"].forEach(id=>$(id).addEventListener("click",e=>{
   const c=e.target.closest("[data-id]");if(c){const f=find(c.dataset.id);if(f)openChat(f.c,f.p);return}
   const b=e.target.closest("[data-k]");if(b)kidPlay(KIDS[+b.dataset.k],b);
@@ -3847,8 +3855,9 @@ const PLK="lt-playlists";
 function plAll(){try{return JSON.parse(localStorage.getItem(PLK)||"[]")}catch(e){return []}}
 function plSave(a){try{localStorage.setItem(PLK,JSON.stringify(a.slice(0,30)))}catch(e){}}
 function findKey(o,k,depth=0){if(!o||typeof o!=="object"||depth>12)return null;if(Array.isArray(o[k]))return o;for(const v of Object.values(o)){const r=findKey(v,k,depth+1);if(r)return r}return null}
-window.__vfSpPlaylist=async function(sp){
-  toast("Import de la playlist Spotify…",false);
+window.__vfSpPlaylist=async function(sp,opt){
+  opt=opt||{};
+  if(!opt.silent)toast("Import de la playlist Spotify…",false);
   const eu=`https://open.spotify.com/embed/${sp.type}/${sp.id}`;
   const parseHtml=html=>{try{const m=String(html||"").match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);return m?findKey(JSON.parse(m[1]),"trackList"):null}catch(e){return null}};
   let ent=null;
@@ -3859,16 +3868,20 @@ window.__vfSpPlaylist=async function(sp){
     try{const r=await fetch("https://r.jina.ai/"+eu);if(r.ok){const md=await r.text();const tl=[];const re=/^\s*\d+\.\s+###\s+(.+?)\s*\n+\s*####\s+(?:E\s+)?(.+?)\s*\n+\s*(\d{1,2}):(\d{2})/gm;let m;while((m=re.exec(md)))tl.push({title:m[1].trim(),subtitle:m[2].trim(),uri:"",duration:(+m[3]*60+ +m[4])*1000});
       const tm=md.match(/^Title:\s*(.+?)(?:\s+-\s+Spotify.*)?$/m);if(tl.length)ent={name:tm?tm[1].trim():"Playlist Spotify",trackList:tl}}}catch(e){}
   }
-  if(!ent||!ent.trackList.length){toast("Impossible de lire cette playlist pour l'instant (Spotify ou le relais ne répond pas). Réessaie dans un moment.",false);return null}
+  if(!ent||!ent.trackList.length){if(opt.silent)return null;toast("Impossible de lire cette playlist pour l'instant (Spotify ou le relais ne répond pas). Réessaie dans un moment.",false);return null}
   const img=(ent.coverArt&&ent.coverArt.sources&&ent.coverArt.sources[0]&&ent.coverArt.sources[0].url)||(ent.visualIdentity&&ent.visualIdentity.image&&ent.visualIdentity.image[0]&&ent.visualIdentity.image[0].url)||"";
   const pl={id:sp.id,type:sp.type,name:ent.name||ent.title||"Playlist Spotify",img,at:Date.now(),
     tracks:ent.trackList.map(t=>({title:t.title||"",artist:String(t.subtitle||"").replace(/,(?=\S)/g,", "),spid:String(t.uri||"").split(":").pop(),dur:Math.round((t.duration||0)/1000),preview:t.audioPreview&&t.audioPreview.url||""})).filter(t=>t.title)};
-  const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);toast(pl.tracks.length+" titres importés ✓",false);
+  const old=plAll().find(x=>x.id===pl.id);if(old){const im=new Map(old.tracks.map(t=>[t.spid||t.title,t.img]));pl.tracks.forEach(t=>{if(!t.img)t.img=im.get(t.spid||t.title)||""});if(old.kids)pl.kids=true}
+  if(opt.kids)pl.kids=true;
+  const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);
+  if(opt.silent){plFillArt(pl);return pl}
+  toast(pl.tracks.length+" titres importés ✓",false);
   showPlaylist(pl);return pl;
 };
 function showPlaylist(pl){
   setView("home");$("hshelves").hidden=true;$("hres").hidden=false;
-  $("hres").innerHTML=`<div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div style="margin-top:8px"><button class="pbtn spot" id="plPlay" data-pl="${esc(pl.id)}">▶ Lire</button></div></div></div>`+
+  $("hres").innerHTML=`<div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="pbtn spot" id="plPlay" data-pl="${esc(pl.id)}">▶ Lire</button><button class="pbtn${pl.kids?" on":""}" id="plKids" data-pl="${esc(pl.id)}">${pl.kids?"✓ Dans Enfants":"🧸 Ajouter à Enfants"}</button></div></div></div>`+
     pl.tracks.map((t,i)=>`<button class="plrow${S.song&&t.spid&&S.song.spotify===t.spid?" cur":""}" data-pl="${esc(pl.id)}" data-i="${i}"><span class="n">${i+1}</span><img class="plimg" data-k="${i}" src="${esc(t.img||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("")+
     '<p class="tip" style="margin-top:12px"><button class="lnk" id="hBack">← Retour à l\'accueil</button></p>';
   window.scrollTo(0,0);
@@ -3896,13 +3909,31 @@ window.__vfPlaylists=plAll;
 function playTrack(pl,i){
   const t=pl.tracks[i];if(!t)return;
   const r={trackId:t.spid?"sp"+t.spid:"q"+(t.title+t.artist).replace(/\W+/g,"").slice(0,40),trackName:t.title,artistName:t.artist,artworkUrl100:t.img||pl.img,previewUrl:t.preview||"",trackTimeMillis:t.dur*1000};
-  window.__vfOpenSong(r,{spotify:t.spid||"",proj:"🎵 "+pl.name.slice(0,40)});
+  window.__vfOpenSong(r,{spotify:t.spid||"",proj:pl.kids?"🧸 Enfants":"🎵 "+pl.name.slice(0,40)});
   if(S.song){S.song.pl={id:pl.id,i};if(t.spid)S.song.spotify=t.spid;if(t.img)S.song.img=t.img;else if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();if(t.spid&&window.__vfSpOpen)window.__vfSpOpen(S)}
 }
+// ---- Playlists « Enfants » : mise à jour automatique (nouveaux titres ajoutés dans Spotify)
+window.__vfKidsSync=async function(force){
+  const pls=plAll().filter(x=>x.kids);let last=0;try{last=+localStorage.getItem("lt-kidssync")||0}catch(e){}
+  if(!pls.length||(!force&&Date.now()-last<3*3600e3))return;
+  try{localStorage.setItem("lt-kidssync",String(Date.now()))}catch(e){}
+  let n=0;for(const pl of pls){const before=pl.tracks.length;const r=await window.__vfSpPlaylist({type:pl.type||"playlist",id:pl.id},{silent:true,kids:true});if(r&&r.tracks.length>before)n+=r.tracks.length-before}
+  if(n)toast(n+" nouvelle"+(n>1?"s":"")+" chanson"+(n>1?"s":"")+" pour enfants ✓",false);
+  if(view==="kids"&&window.__vfKidsRender)window.__vfKidsRender();
+};
+(async()=>{
+  const q=new URLSearchParams(location.search).get("kidspl");
+  if(q){const ids=q.split(/[,\s]+/).map(x=>(x.match(/[A-Za-z0-9]{22}/)||[])[0]).filter(Boolean);
+    try{history.replaceState(null,"",location.pathname)}catch(e){}
+    for(const id of ids){await window.__vfSpPlaylist({type:"playlist",id},{silent:true,kids:true})}
+    if(ids.length){toast(ids.length+" playlist"+(ids.length>1?"s":"")+" ajoutée"+(ids.length>1?"s":"")+" à Enfants ✓",false);setView("kids")}
+  }else setTimeout(()=>window.__vfKidsSync(false),4000);
+})();
 window.__vfPlayTrack=(id,i)=>{const pl=plAll().find(x=>x.id===id);if(pl)playTrack(pl,i)};
 $("hres").addEventListener("click",e=>{
   const r=e.target.closest(".plrow");if(r){window.__vfPlayTrack(r.dataset.pl,+r.dataset.i);return}
   const p=e.target.closest("#plPlay");if(p)window.__vfPlayTrack(p.dataset.pl,0);
+  const k=e.target.closest("#plKids");if(k){const all=plAll();const pl=all.find(x=>x.id===k.dataset.pl);if(pl){pl.kids=!pl.kids;plSave(all);toast(pl.kids?"Ajoutée à Enfants : elle se met à jour toute seule":"Retirée d'Enfants",false);showPlaylist(pl)}}
 });
 })();
 
