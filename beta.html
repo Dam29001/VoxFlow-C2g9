@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#c96442">
+<meta name="theme-color" content="#0D110F">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VoxFlow">
@@ -366,6 +366,83 @@ mark{background:#f5d5c8;color:inherit;border-radius:3px;padding:0 1px}mark.cur{b
 .kmod{width:150px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:var(--bg);color:var(--ink)}
 .knote{font-size:12px;color:var(--mut);margin:4px 2px 0}
 #pkeySec.flash{animation:kflash 1.2s ease}@keyframes kflash{0%,60%{color:var(--g)}}
+/* ===================== Thème « vert sombre » (design Gemini) — couleurs et formes uniquement ===================== */
+:root{color-scheme:dark;--bg:#0D110F;--card:#151B18;--ink:#EDF2EF;--g:#3B8B5E;--g2:#1E2622;--mut:#8FA396;--line:rgba(255,255,255,.08);--side:#111713;--hi:#3b8b5e38;--gb:#4ADE80;--on:#0D110F;--soft:#B9C6BE;--spring:cubic-bezier(.22,1,.36,1)}
+html,body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+::selection{background:#3b8b5e66;color:#fff}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px}
+/* Surfaces et bordures fines */
+.topbar{background:rgba(13,17,15,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.card,.podbox,.vbox,.xrow,.hi,.xitem,.ped,.pchip,.mbox,.comp{border:1px solid var(--line);box-shadow:none;border-radius:16px}
+.card,.podbox,.vbox{border-radius:18px}
+.mbox{background:var(--card);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.modal{background:rgba(0,0,0,.7);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.comp{background:var(--g2);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.bar{background:linear-gradient(rgba(13,17,15,0),var(--bg) 30%)}
+.drawer{background:var(--side)}
+.scrim{background:rgba(0,0,0,.6)}
+.tview,.vview,.tvh{background:var(--bg)}
+input,select,textarea{color-scheme:dark}
+.srow input,.srow select,.qchip,.sitem,.morebtn,.vbox input[type=url],.kfield,.kmod,.txs{background:var(--bg);border-color:var(--line)}
+.srow input:focus,.vbox input[type=url]:focus,.free:focus,.ren:focus,.hctrl input:focus{outline:none;border-color:var(--g)}
+.pill{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238FA396' stroke-width='1.6'/%3E%3C/svg%3E")}
+/* États actifs : vert accent, texte sombre */
+.segc button.on,.hchip.on,.lflag.on,.pbtn.on,.podbtn.on,.cmic.on,.tmic.on{background:var(--g)!important;border-color:var(--g)!important;color:var(--on)!important}
+.pbtn.pri,.big,.send,.mic,.macts .pri,.phctl .phrp,mark.cur{background:var(--g);border-color:var(--g);color:var(--on)}
+.mic.on{background:#DC2626;color:#fff}
+.vseg,.srcsel,.seg{background:var(--bg);border:1px solid var(--line)}
+.vseg button.on,.srcsel button.on,.seg button.on{background:var(--g2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(74,222,128,.25)}
+.spk button.on{outline-color:var(--gb)}
+.dbtn:active,.dbtn.on,.mini:active{background:rgba(255,255,255,.06)}
+.crow.cur,.swr>.crow.cur{background:var(--g2)}
+.swr>.crow{background:var(--side)}
+.swa .mv{background:#3d4a43}.swa .del{background:#b91c1c}
+/* Boutons « ressort » */
+button{transition:transform .16s var(--spring),background-color .16s ease,border-color .16s ease,color .16s ease}
+button:active{transform:scale(.96)}
+.btab:active,.swa button:active{transform:none}
+/* Texte transcrit */
+.flow>.sent:not(:last-child){color:var(--soft)}
+.ah{color:var(--mut);opacity:.5}
+.tvr,.txp .r,.phr{color:var(--soft)}
+.tvc.tr p,.msg .t{color:var(--soft)}
+.tvs.on .tvchip{background:#3b8b5e40;color:var(--gb)}
+.tvchip{background:var(--g2);color:var(--mut)}
+.txp.on{background:#3b8b5e22;box-shadow:inset 3px 0 0 var(--gb)}
+mark{background:#3b8b5e55;color:#fff}
+.pho .pw.todo{color:#56635b}.phnext{color:#4d5a52}.phprev{color:var(--mut)}
+.phline{background:var(--gb);box-shadow:0 0 10px #4ade8066}
+.phcard{background:var(--card)}
+.phctl button{background:var(--bg);border-color:var(--line);color:var(--ink)}
+.phlive{color:var(--gb)}
+.live{color:#f87171}.live::before{background:#ef4444}
+/* Badges et états */
+.fbadge.ok{background:#3b8b5e2e;color:var(--gb)}.fbadge.no{background:#7f1d1d55;color:#fca5a5}.fbadge.warn{background:#78350f55;color:#fcd34d}
+.q button.ok{background:#3b8b5e33;border-color:var(--g)}.q button.ko{background:#7f1d1d55;border-color:#ef4444}
+.mini.warn,.ped .row .warn,.hi .hb .warn,.menu .warn{color:#f87171}
+.kst.ok{color:var(--gb)}.kst.no{color:#f87171}
+.dot-st{background:var(--gb)}
+/* Toast, bandeau, vidéo */
+.toast{background:var(--g2);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.toast button{color:var(--gb)}
+.agban{background:#1E2622;border-color:#3b8b5e66;color:var(--ink)}
+.agbb button{background:var(--bg);border-color:var(--line);color:var(--ink)}
+.vrepick{background:var(--g);color:var(--on)}
+.vsub .vstr{color:#bbf7d0}
+/* Barre d'onglets flottante en pilule */
+.btabs{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));padding:5px 4px;border:1px solid var(--line);border-radius:18px;background:rgba(21,27,24,.95);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.btab{color:var(--mut);border-radius:13px;transition:color .2s,background-color .3s var(--spring)}
+.btab.on{color:var(--gb);background:var(--g2)}
+.btab::after{display:none}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom));background:linear-gradient(rgba(13,17,15,0),var(--bg) 55%);pointer-events:none;z-index:5}
+.bar{bottom:calc(70px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(186px + env(safe-area-inset-bottom))}
+.wrap{padding-bottom:226px}
+.txtop{background:var(--bg)}
+/* Transitions d'écran */
+@keyframes vfIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+#pane1:not([hidden]),#pane2:not([hidden]),#pane3:not([hidden]),#pane5:not([hidden]),#pane6:not([hidden]){animation:vfIn .34s var(--spring) both}
+@media(prefers-reduced-motion:reduce){#pane1,#pane2,#pane3,#pane5,#pane6{animation:none!important}button:active{transform:none}}
 </style>
 </head>
 <body>
