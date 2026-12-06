@@ -496,6 +496,8 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px +
 .sgacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
 .sgstat{font-size:12.5px;color:var(--mut);margin-top:4px}.sgstat button{margin-left:6px}
 #songbox .srow{margin-top:6px}
+.pbtn.spot{background:#1DB954;border-color:#1DB954;color:#0D110F;font-weight:700}
+#sgSpWrap{margin-top:8px;border-radius:12px;overflow:hidden}
 body.songmode #srcsel,body.songmode #podbox .phead,body.songmode #bar,body.songmode #adl,body.songmode #asyncBtn{display:none!important}
 body.songmode .phcard{min-height:max(260px,calc(100svh - 520px))}
 #pane9 #prefModal{display:block!important;position:static;background:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;z-index:auto}
@@ -578,8 +580,9 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <div id="pane1">
     <section class="vbox songbox" id="songbox" hidden>
       <div class="sgtop"><img id="sgImg" alt=""><div class="sgmeta"><b id="sgTitle"></b><span id="sgArtist"></span><span class="sglang" id="sgLang"></span></div></div>
-      <div class="sgacts"><button class="pbtn pri" id="sgFull">▶ Version complète</button><button class="pbtn" id="sgTr">↻ Retraduire</button></div>
-      <div class="srow" id="sgYtRow" hidden><input id="sgYt" type="url" inputmode="url" placeholder="Colle le lien YouTube de la chanson…" aria-label="Lien YouTube de la chanson"><button class="pbtn pri" id="sgYtGo">OK</button></div>
+      <div class="sgacts"><button class="pbtn spot" id="sgSpot" hidden>● Spotify complet</button><button class="pbtn pri" id="sgFull">▶ Version complète</button><button class="pbtn" id="sgTr">↻ Retraduire</button></div>
+      <div id="sgSpWrap" hidden></div>
+      <div class="srow" id="sgYtRow" hidden><input id="sgYt" type="url" inputmode="url" placeholder="Colle le lien YouTube ou Spotify de la chanson…" aria-label="Lien YouTube ou Spotify de la chanson"><button class="pbtn pri" id="sgYtGo">OK</button></div>
       <div class="sgstat" id="sgStat"></div>
     </section>
     <div class="srcsel" id="srcsel" role="tablist" aria-label="Source"><button data-s="pod" class="on">🎧 Podcast</button><button data-s="yt">▶ YouTube</button><button data-s="ig">📷 Instagram</button></div>
@@ -2587,9 +2590,10 @@ const phOffset=()=>(podRunning&&podVoiceSync&&!S.segs?2.5:0);
 function phState(){
   const u=phUnits(S);if(!u.length)return {u,i:-1};
   if(phMan!=null)return {u,i:Math.min(phMan,u.length-1),mode:"man",f:1};
-  const playing=aplayer&&aplayer.src&&!aplayer.paused;
-  if(playing&&(!podRunning||podReplaying())&&phHasTimes(u)&&!S.vid){
-    const ht=(aplayer.currentTime||0)-phOffset();let i=0;
+  const ext=window.__vfExtTime?window.__vfExtTime():null;
+  const playing=(aplayer&&aplayer.src&&!aplayer.paused)||(ext&&!ext.paused);
+  if(playing&&(!podRunning||podReplaying())&&phHasTimes(u)&&(!S.vid||ext)){
+    const ht=(ext&&!ext.paused?ext.t:(aplayer.currentTime||0))-phOffset();let i=0;
     for(let k=0;k<u.length;k++){if(u[k].t!=null&&u[k].t<=ht)i=k}
     const g=u[i];const f=g.t!=null&&g.t1>g.t?Math.max(0,Math.min(1,(ht-g.t)/(g.t1-g.t))):1;
     return {u,i,mode:"time",f};
@@ -2967,38 +2971,75 @@ async function vStartJob(c){
   }
   const dur=c.vid.dur||0;
   let pos=c.vpos||0,n=0;
-  while(!job.ctl.signal.aborted){
-    if(dur&&pos>=dur-0.5)break;
-    if(!dur&&n>=12)break;
-    const len=mode==="inline"?dur:(pos<1?75:240);
-    const a=pos,b=dur?Math.min(dur,a+len):a+len;
-    const nb=dur?Math.max(1,Math.ceil((dur-75)/240)+1):0;
-    st(`Création des sous-titres · ${fmtT(a)} → ${fmtT(b)}${dur?" sur "+fmtT(dur):""} <button class="mini" id="vstop">Arrêter</button>`,dur?a/dur:null);
+  c.vrun=true;save(false);try{keepAwake(true)}catch(e){}
+  // Un morceau = un appel Gemini, avec délai maximum et nouvelles tentatives
+  async function clip(a,b){
     let parts,rel=false;
     if(mode==="yt")parts=[{fileData:{fileUri:c.vid.url||("https://www.youtube.com/watch?v="+c.vid.id)},videoMetadata:{startOffset:Math.floor(a)+"s",endOffset:Math.ceil(b)+"s"}}];
     else if(mode==="inline"){const u8=new Uint8Array(await file.arrayBuffer());parts=[{inlineData:{mimeType:file.type||"video/mp4",data:u8b64(u8)}}]}
     else{rel=true;const s0=Math.floor(a*16000),s1=Math.min(pcm.length,Math.floor(b*16000));parts=[{inlineData:{mimeType:"audio/wav",data:u8b64(wav16(pcm.subarray(s0,s1)))}}]}
-    let r;
-    try{r=await window.__ltGeminiSample(vPrompt(c,a,b,rel),{modelTier:"default",parts,json:true,gen:mode==="pcm"?null:{mediaResolution:"MEDIA_RESOLUTION_LOW"},signal:job.ctl.signal})}
-    catch(e){
-      if(job.ctl.signal.aborted)break;
-      if(e.code==="rate_limited"){st("⏳ Limite Gemini atteinte, nouvel essai dans 30 s…");await new Promise(z=>setTimeout(z,30000));continue}
-      st("⚠️ "+esc(e.message||"Erreur Gemini")+(mode==="yt"?" (la vidéo doit être publique)":"")+' <button class="mini" id="vgo">Réessayer</button>');done();return;
+    let last=null;
+    for(let k=0;k<4;k++){
+      if(job.ctl.signal.aborted)throw Object.assign(new Error("stop"),{code:"aborted"});
+      const ac=new AbortController();const kill=()=>ac.abort();job.ctl.signal.addEventListener("abort",kill,{once:true});
+      const to=setTimeout(()=>ac.abort(),150000);
+      try{
+        const r=await window.__ltGeminiSample(vPrompt(c,a,b,rel),{modelTier:"default",parts,json:true,gen:mode==="pcm"?null:{mediaResolution:"MEDIA_RESOLUTION_LOW"},signal:ac.signal});
+        return vParse(r.text,a,b,rel);
+      }catch(e){
+        last=e;if(job.ctl.signal.aborted)throw Object.assign(new Error("stop"),{code:"aborted"});
+        if(e.code==="rate_limited"){st("⏳ Limite Gemini atteinte, nouvel essai dans 30 s…");await new Promise(z=>setTimeout(z,30000));k--;continue}
+        await new Promise(z=>setTimeout(z,3000*(k+1)));
+      }finally{clearTimeout(to);job.ctl.signal.removeEventListener("abort",kill)}
     }
-    const cues=vParse(r.text,a,b,rel);
-    const known=new Set(c.segs.map(x=>x.t+"|"+x.o));
-    cues.forEach(x=>{if(!known.has(x.t+"|"+x.o))c.segs.push(x)});
+    throw last||new Error("Gemini ne répond pas");
+  }
+  const LEN=mode==="pcm"?120:150,PAR=mode==="inline"?1:2;
+  let failed=null;
+  while(!job.ctl.signal.aborted){
+    if(dur&&pos>=dur-0.5)break;
+    if(!dur&&n>=24)break;
+    const batch=[];let q=pos;
+    for(let k=0;k<PAR;k++){
+      if(dur&&q>=dur-0.5)break;
+      const len=mode==="inline"?dur:(q<1?60:LEN);
+      const b=dur?Math.min(dur,q+len):q+len;batch.push([q,b]);q=b;
+    }
+    const last=batch[batch.length-1][1];
+    st(`Création des sous-titres · ${fmtT(pos)} → ${fmtT(last)}${dur?" sur "+fmtT(dur):""} <button class="mini" id="vstop">Arrêter</button>`,dur?pos/dur:null);
+    const res=await Promise.allSettled(batch.map(([a,b])=>clip(a,b)));
+    if(job.ctl.signal.aborted)break;
+    let empty=true;
+    for(let k=0;k<batch.length;k++){
+      const R=res[k];
+      if(R.status!=="fulfilled"){failed=R.reason;break}
+      const cues=R.value;if(cues.length)empty=false;
+      const known=new Set(c.segs.map(x=>x.t+"|"+x.o));
+      cues.forEach(x=>{if(!known.has(x.t+"|"+x.o))c.segs.push(x)});
+      c.vpos=batch[k][1];pos=c.vpos;n++;
+    }
     c.segs.sort((p,q)=>p.t-q.t);
     c.text=c.segs.map(x=>x.o).join(" ");c.trans=c.segs.map(x=>x.tr).join(" ");
-    c.vpos=b;pos=b;c.at=Date.now();n++;save(false);saveToHistory(c,true);
+    c.at=Date.now();save(false);saveToHistory(c,true);
     if(here()){vRenderList();vTick()}
+    if(failed)break;
     if(mode==="inline")break;
-    if(!dur&&!cues.length)break;
+    if(!dur&&empty)break;
   }
-  if(!job.ctl.signal.aborted){c.vdone=true;save(false);st(`✓ Sous-titres prêts · ${c.segs.length} phrases`);if(!here())toast("Sous-titres prêts : "+c.title,false)}
+  if(failed&&!job.ctl.signal.aborted){
+    c.vrun=false;save(false);
+    st("⚠️ "+esc(failed.message||"Erreur Gemini")+(mode==="yt"?" (la vidéo doit être publique)":"")+` · arrêté à ${fmtT(c.vpos||0)} <button class="mini" id="vgo">Reprendre</button>`);
+  }else if(!job.ctl.signal.aborted){c.vdone=true;c.vrun=false;save(false);st(`✓ Sous-titres prêts · ${c.segs.length} phrases`);if(!here())toast("Sous-titres prêts : "+c.title,false)}
   else if(here())vRenderStat();
+  try{if(!podRunning)keepAwake(false)}catch(e){}
   done();
 }
+// Reprise automatique quand on revient dans l'app (Android met les onglets en pause en arrière-plan)
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden||vJob)return;
+  let c=null;P.forEach(p=>p.chats.forEach(x=>{if(x.vid&&x.vrun&&!x.vdone&&(x.vid.type==="yt"||vFiles.get(x.vid.key)))c=x}));
+  if(c){toast("Reprise des sous-titres : "+c.title,false);vStartJob(c)}
+});
 
 
 // ---- Clé API (champ masqué) + sauvegarde JSON sans clé
@@ -3198,7 +3239,7 @@ async function spotifyBridge(sp){
   const d=await getJson("https://itunes.apple.com/search?media=music&entity=song&limit=5&term="+enc(title));
   const rs=(d&&d.results||[]).filter(x=>x.trackName);const tl=title.toLowerCase();const r=rs.find(x=>x.trackName.toLowerCase()===tl)||rs.find(x=>x.trackName.toLowerCase().includes(tl)||tl.includes(x.trackName.toLowerCase()))||rs[0];
   if(!r){$("hq").value=title;homeSearch(title);return}
-  $("hq").value="";openSong(r,{spotify:sp.id});
+  $("hq").value="";openSong(r,{spotify:sp.id});if(S.song){if(!S.song.spotify){S.song.spotify=sp.id;save(false)}songShow();spOpen(S)}
 }
 // ---- Enfants : vraies comptines (recherche iTunes + paroles + traduction)
 const KIDS=[
@@ -3256,7 +3297,8 @@ function songShow(){
   const c=S,box=$("songbox");box.hidden=!c.song;document.body.classList.toggle("songmode",!!c.song&&view==="chat");if(!c.song)return;
   $("sgImg").src=c.song.img||"";$("sgTitle").textContent=c.song.title;$("sgArtist").textContent=c.song.artist;
   $("sgLang").textContent=(L[c.src]?"Langue détectée : "+L[c.src].n:"")+(c.song.synced===false?" · paroles non synchronisées":"");
-  $("sgYtRow").hidden=true;
+  $("sgYtRow").hidden=true;$("sgSpot").hidden=!c.song.spotify;$("sgSpot").textContent=$("sgSpWrap").hidden?"● Spotify complet":"✕ Fermer Spotify";
+  if(window.__vfSpOwner&&window.__vfSpOwner!==c.id&&!$("sgSpWrap").hidden){try{window.__vfSpClose()}catch(e){}}
   if(!c.segs||!c.segs.length)songStat("");else songStat(`✓ ${c.segs.length} lignes de paroles${c.vid?" · version complète disponible":""}`);
 }
 window.__vfSongShow=songShow;
@@ -3353,7 +3395,34 @@ $("sgFull").addEventListener("click",async()=>{
   $("sgYtRow").hidden=false;setTimeout(()=>$("sgYt").focus(),100);
   try{window.open("https://www.youtube.com/results?search_query="+enc(c.song.artist+" "+c.song.title),"_blank","noopener")}catch(e){}
 });
-$("sgYtGo").addEventListener("click",()=>{const id=ytIdOf($("sgYt").value);if(!id){toast("Lien YouTube non reconnu",false);return}$("sgYt").value="";songVideo(S,id)});
+// ---- Spotify complet (Premium, connecté à Spotify dans Chrome) avec paroles synchronisées
+let spCtl=null,spState={t:0,at:0,paused:true,dur:0},spApiP=null;
+window.__vfExtTime=()=>{if(!spCtl||!S.song||!S.song.spotify||$("sgSpWrap").hidden)return null;const t=spState.paused?spState.t:spState.t+(performance.now()-spState.at)/1000;return {t,paused:spState.paused}};
+function spApi(){
+  if(window.__spIF)return Promise.resolve(window.__spIF);
+  if(spApiP)return spApiP;
+  spApiP=new Promise((res,rej)=>{window.onSpotifyIframeApiReady=api=>{window.__spIF=api;res(api)};const sc=document.createElement("script");sc.src="https://open.spotify.com/embed/iframe-api/v1";sc.async=true;sc.onerror=()=>{spApiP=null;rej(new Error("spotify"))};document.head.append(sc);setTimeout(()=>{if(!window.__spIF){spApiP=null;rej(new Error("timeout"))}},15000)});
+  return spApiP;
+}
+function spClose(){try{spCtl&&spCtl.destroy&&spCtl.destroy()}catch(e){}spCtl=null;spState={t:0,at:0,paused:true,dur:0};$("sgSpWrap").hidden=true;$("sgSpWrap").innerHTML=""}
+async function spOpen(c){
+  if(!c.song||!c.song.spotify)return;
+  try{aplayer.pause()}catch(e){}
+  spClose();const w=$("sgSpWrap");w.hidden=false;w.innerHTML='<div id="sgSpEl"></div>';
+  songStat("Chargement du lecteur Spotify…");
+  try{
+    const api=await spApi();
+    api.createController($("sgSpEl"),{uri:"spotify:track:"+c.song.spotify,width:"100%",height:152,theme:"dark"},ctl=>{
+      spCtl=ctl;window.__vfSpOwner=c.id;
+      ctl.addListener("playback_update",e=>{const d=e.data||{};spState={t:(d.position||0)/1000,at:performance.now(),paused:!!d.isPaused,dur:(d.duration||0)/1000};if(!d.isPaused){try{aplayer.pause()}catch(_){}}});
+      ctl.addListener("ready",()=>songStat("● Spotify : appuie sur ▶ dans le lecteur. Les paroles suivent la chanson (connecte-toi à Spotify dans Chrome pour la version complète)."));
+    });
+  }catch(e){w.hidden=true;songStat("⚠️ Le lecteur Spotify ne se charge pas (connexion ?).")}
+}
+window.__vfSpClose=spClose;
+$("sgSpot").addEventListener("click",()=>{if(!$("sgSpWrap").hidden){spClose();songShow();return}spOpen(S)});
+$("sgYtGo").addEventListener("click",()=>{const sp=spotId($("sgYt").value);if(sp&&sp.type==="track"&&S.song){S.song.spotify=sp.id;save(false);$("sgYt").value="";$("sgYtRow").hidden=true;songShow();spOpen(S);return}
+  const id=ytIdOf($("sgYt").value);if(!id){toast("Lien YouTube non reconnu",false);return}$("sgYt").value="";songVideo(S,id)});
 // ---- Mini-lecteur
 function mpUpd(){
   const has=aplayer&&aplayer.src&&(aplayer.currentTime>0||!aplayer.paused);
@@ -3387,7 +3456,7 @@ if(shared){const m=shared.match(/https?:\/\/\S+/);const u=m?m[0]:shared;setTimeo
 })();
 
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});
-$("vstat").addEventListener("click",e=>{if(e.target.closest("#vstop")&&vJob){vJob.ctl.abort();vJob=null;setTimeout(vRenderStat,50)}});
+$("vstat").addEventListener("click",e=>{if(e.target.closest("#vstop")&&vJob){const c=vJob.c;c.vrun=false;save(false);vJob.ctl.abort();vJob=null;setTimeout(vRenderStat,50)}});
 
 // ---- Expose clean programmatic API for Claude / extensions
 window.ListenTranslateApp={
