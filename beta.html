@@ -501,7 +501,8 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px +
 #songbox .srow{margin-top:6px}
 .pbtn.spot{background:#1DB954;border-color:#1DB954;color:#0D110F;font-weight:700}
 #sgSpWrap{margin-top:8px;border-radius:12px;overflow:hidden}
-body.songmode #srcsel,body.songmode #podbox .phead,body.songmode #bar,body.songmode #adl,body.songmode #asyncBtn{display:none!important}
+#sgSpot,#sgSpWrap{display:none!important}
+body.songmode #podbox,body.songmode #srcsel,body.songmode #podbox .phead,body.songmode #bar,body.songmode #adl,body.songmode #asyncBtn{display:none!important}
 body.songmode .phcard{min-height:max(260px,calc(100svh - 520px))}
 #pane9 #prefModal{display:block!important;position:static;background:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;z-index:auto}
 #pane9 .mbox{width:auto;max-height:none;box-shadow:none;background:transparent;border:0;padding:4px 2px}
@@ -3457,7 +3458,7 @@ async function spotifyBridge(sp){
   const d=await getJson("https://itunes.apple.com/search?media=music&entity=song&limit=5&term="+enc(title));
   const rs=(d&&d.results||[]).filter(x=>x.trackName);const tl=title.toLowerCase();const r=rs.find(x=>x.trackName.toLowerCase()===tl)||rs.find(x=>x.trackName.toLowerCase().includes(tl)||tl.includes(x.trackName.toLowerCase()))||rs[0];
   if(!r){$("hq").value=title;homeSearch(title);return}
-  $("hq").value="";openSong(r,{spotify:sp.id});if(S.song){if(!S.song.spotify){S.song.spotify=sp.id;save(false)}songShow();spOpen(S)}
+  $("hq").value="";openSong(r,{spotify:sp.id,noAuto:true});if(S.song){if(S.song.spotify!==sp.id){S.song.spotify=sp.id;save(false)}songShow();window.__vfSpAuto&&window.__vfSpAuto(S)}
 }
 // ---- Enfants : vraies comptines (recherche iTunes + paroles + traduction)
 const KIDS=[
@@ -3523,17 +3524,18 @@ function songShow(){
   $("sgImg").src=c.song.img||"";$("sgTitle").textContent=c.song.title;$("sgArtist").textContent=c.song.artist;
   $("sgLang").textContent=(L[c.src]?"Langue détectée : "+L[c.src].n:"")+(c.song.synced===false?" · paroles non synchronisées":"");
   $("sgYtRow").hidden=true;$("sgSpot").hidden=!c.song.spotify||(window.__vfSpConnected&&window.__vfSpConnected());
-  $("sgApp").hidden=!c.song.spotify;$("sgApp").textContent=window.__vfSpConnected&&window.__vfSpConnected()?(window.__vfSpApp&&window.__vfSpApp.polling()&&window.__vfSpApp.state().id===c.song.spotify?(window.__vfSpApp.state().playing?"⏸ Pause (Spotify)":"▶ Reprendre (Spotify)"):"● Écouter en entier (app Spotify)"):"● Écouter en entier : relier Spotify";$("sgSpot").textContent=$("sgSpWrap").hidden?"● Spotify complet":"✕ Fermer Spotify";
+  $("sgApp").hidden=false;$("sgApp").textContent=window.__vfSpConnected&&window.__vfSpConnected()?(window.__vfSpApp&&window.__vfSpApp.polling()&&window.__vfSpApp.state().id===c.song.spotify?(window.__vfSpApp.state().playing?"⏸ Pause (Spotify)":"▶ Reprendre (Spotify)"):"● Écouter en entier (app Spotify)"):"● Écouter en entier : relier Spotify";$("sgSpot").textContent=$("sgSpWrap").hidden?"● Spotify complet":"✕ Fermer Spotify";
   if(window.__vfSpOwner&&window.__vfSpOwner!==c.id&&!$("sgSpWrap").hidden){try{window.__vfSpClose()}catch(e){}}
   if(!c.segs||!c.segs.length)songStat("");else songStat(`✓ ${c.segs.length} lignes de paroles${c.vid?" · version complète disponible":""}`);
 }
 window.__vfSongShow=songShow;window.__vfSongStat=songStat;
 $("sgApp").addEventListener("click",async()=>{
+  if(window.__vfSpConnected&&window.__vfSpConnected()&&!S.song.spotify){window.__vfSpAuto(S);return}
   if(!(window.__vfSpConnected&&window.__vfSpConnected())){setView("settings");setTimeout(()=>{const g=$("spGuide");if(g)g.hidden=false;$("spCid")&&$("spCid").scrollIntoView({block:"center",behavior:"smooth"})},200);return}
   const A=window.__vfSpApp;if(A.polling()&&A.state().id===S.song.spotify){await A.toggle()}else await A.play(S);
   setTimeout(songShow,400);
 });
-function openSong(r,o={}){
+function openSong(r,o){o=o||{};
   const key="it:"+r.trackId;
   let f=null;P.forEach(p=>p.chats.forEach(c=>{if(c.song&&c.song.key===key)f={c,p}}));
   if(!f){
@@ -3547,11 +3549,9 @@ function openSong(r,o={}){
   S=f.c;CP=f.p;f.p.open=true;S.at=Date.now();save(false);
   setView("chat");setSrcMode("pod");$("podsearch").hidden=true;$("podurl").hidden=true;
   songShow();
-  if(S.song.preview){
-    podOrigUrl=S.song.preview;podIsLocal=false;podProxyStep=0;aplayer.crossOrigin="anonymous";aplayer.src=S.song.preview;
-    $("podplayer").hidden=false;adl.hidden=true;ainfo.textContent="Extrait 30 s · paroles synchronisées";
-  }
+  try{if(aplayer.src&&!aplayer.paused)aplayer.pause()}catch(e){}
   if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true)}
+  if(window.__vfSpAuto&&!o.noAuto)window.__vfSpAuto(S);
 }
 window.__vfOpenSong=openSong;
 function parseLrc(s){const o=[];String(s||"").split(/\r?\n/).forEach(raw=>{const m=raw.match(/^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/);if(m){const t=+m[1]*60+ +m[2]+(m[3]?+m[3].padEnd(3,"0")/1000:0);const x=m[4].trim();if(x)o.push({t:Math.round(t*10)/10,o:x,tr:""})}});return o}
@@ -3591,6 +3591,7 @@ async function songTranslate(c){
 $("sgTr").addEventListener("click",()=>{if(S.song){S.dst=dst.value||S.dst;songTranslate(S)}});
 dst.addEventListener("change",()=>{if(S.song&&S.segs&&S.segs.length&&S.trLang!==dst.value){S.dst=dst.value;songTranslate(S)}});
 $("sgStat").addEventListener("click",async e=>{
+  if(e.target.closest("#sgGoSp")){setView("settings");setTimeout(()=>{const g=$("spGuide");if(g)g.hidden=false;$("spCid")&&$("spCid").scrollIntoView({block:"center",behavior:"smooth"})},200);return}
   if(e.target.closest("#sgTr2")){songTranslate(S);return}
   if(e.target.closest("#sgX")){
     const c=S;if(!c.song||!c.song.preview)return;
@@ -3660,20 +3661,22 @@ $("sgYtGo").addEventListener("click",()=>{const sp=spotId($("sgYt").value);if(sp
   const id=ytIdOf($("sgYt").value);if(!id){toast("Lien YouTube non reconnu",false);return}$("sgYt").value="";songVideo(S,id)});
 // ---- Mini-lecteur
 function mpUpd(){
-  const has=aplayer&&aplayer.src&&(aplayer.currentTime>0||!aplayer.paused);
-  const show=view!=="chat"&&!V&&(has||podRunning||(dict&&dict.active&&dict.active()));
+  const A=window.__vfSpApp,spOn=!!(A&&A.polling()&&S.song&&A.state().id===S.song.spotify);
+  const has=!spOn&&aplayer&&aplayer.src&&(aplayer.currentTime>0||!aplayer.paused)&&!S.song;
+  const show=view!=="chat"&&!V&&(spOn||has||podRunning||(dict&&dict.active&&dict.active()));
   $("mp").hidden=!show;document.body.classList.toggle("hasmp",show);
   if(!show)return;
   {const a=window.__vfArt?window.__vfArt(S):null;$("mpImg").innerHTML=a&&a.src?`<img src="${esc(a.src)}" alt="">`:(S.kind==="podcast"?"🎧":"🎙️")}
   $("mpTitle").textContent=S.title;
   let line="";try{const s=phState();if(s.i>=0){const g=s.u[s.i];line=g.tr||g.o}}catch(e){}
   $("mpLine").textContent=line||ainfo.textContent||"";
+  if(spOn){const st=A.state();$("mpBtn").textContent=st.playing?"⏸":"▶";$("mpFill").style.width=st.dur?Math.min(100,st.t/st.dur*100)+"%":"0%";return}
   $("mpBtn").textContent=aplayer.paused?"▶":"⏸";
   $("mpFill").style.width=aplayer.duration?Math.min(100,aplayer.currentTime/aplayer.duration*100)+"%":"0%";
 }
 setInterval(()=>{if(!document.hidden)mpUpd()},700);
 $("mp").addEventListener("click",e=>{if(e.target.closest("#mpBtn"))return;setView("chat")});
-$("mpBtn").addEventListener("click",()=>{if(aplayer.src){if(aplayer.paused)aplayer.play().catch(()=>{});else aplayer.pause()}else setView("chat");setTimeout(mpUpd,100)});
+$("mpBtn").addEventListener("click",()=>{const A=window.__vfSpApp;if(A&&A.polling()&&S.song&&A.state().id===S.song.spotify){A.toggle().then(mpUpd);return}if(aplayer.src){if(aplayer.paused)aplayer.play().catch(()=>{});else aplayer.pause()}else setView("chat");setTimeout(mpUpd,100)});
 // ---- Clé YouTube facultative (Réglages)
 (function(){
   const sec=$("pkeySec");if(!sec)return;
@@ -3916,11 +3919,10 @@ window.__vfPlaylists=plAll;
 function playTrack(pl,i,o){o=o||{};
   const t=pl.tracks[i];if(!t)return;
   const r={trackId:t.spid?"sp"+t.spid:"q"+(t.title+t.artist).replace(/\W+/g,"").slice(0,40),trackName:t.title,artistName:t.artist,artworkUrl100:t.img||pl.img,previewUrl:t.preview||"",trackTimeMillis:t.dur*1000};
-  window.__vfOpenSong(r,{spotify:t.spid||"",proj:pl.kids?"🧸 Enfants":"🎵 "+pl.name.slice(0,40)});
+  window.__vfOpenSong(r,{spotify:t.spid||"",proj:pl.kids?"🧸 Enfants":"🎵 "+pl.name.slice(0,40),noAuto:true});
   if(S.song){S.song.pl={id:pl.id,i};if(t.spid)S.song.spotify=t.spid;if(t.img)S.song.img=t.img;else if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();
     if(o.noPlay)return;
-    if(t.spid&&window.__vfSpConnected&&window.__vfSpConnected()&&window.__vfSpApp){window.__vfSpApp.play(S)}
-    else if(t.spid&&window.__vfSpOpen)window.__vfSpOpen(S)}
+    window.__vfSpAuto&&window.__vfSpAuto(S)}
 }
 // ---- Playlists « Enfants » : mise à jour automatique (nouveaux titres ajoutés dans Spotify)
 window.__vfKidsSync=async function(force){
@@ -4081,6 +4083,22 @@ const prevExt=window.__vfExtTime;
 window.__vfExtTime=()=>{
   if(poll&&S.song&&S.song.spotify&&cur.id===S.song.spotify){const t=cur.playing?cur.t+(performance.now()-cur.at)/1000:cur.t;return {t:Math.min(t,cur.dur||t),paused:!cur.playing}}
   return prevExt?prevExt():null;
+};
+async function findId(c){
+  if(c.song.spotify)return c.song.spotify;
+  const s=c.song;const tries=[`track:${s.title} artist:${s.artist}`,`${s.title} ${s.artist}`];
+  for(const q of tries){try{const j=await api("/search?type=track&limit=1&q="+enc(q));const it=j&&j.tracks&&j.tracks.items&&j.tracks.items[0];if(it){s.spotify=it.id;if(!s.img&&it.album&&it.album.images&&it.album.images[0])s.img=it.album.images[0].url;save(false);return it.id}}catch(e){if(e.code==="auth")return ""}}
+  return "";
+}
+window.__vfSpAuto=async function(c){
+  if(!c||!c.song)return;
+  if(!tok){window.__vfSongStat&&window.__vfSongStat('Pour écouter la chanson en entier, relie Spotify : <button class="mini" id="sgGoSp">Réglages → Spotify</button>');return}
+  window.__vfSongStat&&window.__vfSongStat("Recherche sur Spotify…");
+  const id=await findId(c);
+  if(S!==c)return;
+  if(!id){window.__vfSongStat&&window.__vfSongStat("Chanson introuvable sur Spotify. Essaie « ▶ Version complète » (YouTube).");return}
+  window.__vfSongShow&&window.__vfSongShow();
+  await playInApp(c);
 };
 window.__vfSpApp={play:playInApp,toggle:async()=>{try{if(cur.playing){await api("/me/player/pause",{method:"PUT"});cur.playing=false}else{await api("/me/player/play",{method:"PUT"});cur.playing=true;cur.at=performance.now()}}catch(e){toast("Spotify : "+e.message,false)}},state:()=>cur,polling:()=>!!poll};
 })();
