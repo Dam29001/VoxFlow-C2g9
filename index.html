@@ -542,6 +542,33 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
 .pcard .th{width:128px;height:128px;border-radius:10px;box-shadow:0 8px 18px rgba(0,0,0,.45)}
 .pcard b{font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pcard small{color:var(--mut);font-size:11px}
+/* ===== Dictaphone ===== */
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}.dhead h2{margin:0;font-size:22px;letter-spacing:-.02em}
+.dlang{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.dstage{display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 4px 10px;background:var(--card);border:1px solid var(--line);border-radius:20px;margin:8px 0 10px}
+.dcur{min-height:150px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px}
+.dco{margin:0;font:500 22px/1.45 "Source Serif 4",Georgia,serif;color:var(--ink);text-align:center}
+.dco.hint{font:400 14.5px/1.5 Inter,system-ui,sans-serif;color:var(--mut)}
+.dct{margin:8px 0 0;font:400 17px/1.45 Inter,system-ui,sans-serif;color:var(--soft);text-align:center;transition:opacity .4s}
+.dmic{width:96px;height:96px;border-radius:50%;border:0;background:var(--g);color:var(--on);display:grid;place-items:center;box-shadow:0 12px 30px rgba(0,0,0,.45),0 0 0 0 rgba(74,222,128,.5)}
+.dmic svg{width:40px;height:40px}
+.dmic.on{background:#DC2626;color:#fff;animation:dpulse 1.5s infinite}
+@keyframes dpulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 22px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.dinfo{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.dacts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.dlist .dline{padding:10px 12px;border:1px solid var(--line);background:var(--card);border-radius:14px;margin-bottom:6px;animation:vfIn .3s var(--spring) both}
+.dline .o{margin:0;font:400 16px/1.45 "Source Serif 4",Georgia,serif}.dline .r{margin:3px 0 0;font-size:14.5px;color:var(--soft)}
+.dline small{color:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.dmic.on{animation:none}}
+/* ===== Playlists Spotify ===== */
+.plhead{display:flex;gap:12px;align-items:center;margin:8px 0 12px}
+.plhead img{width:96px;height:96px;border-radius:10px;object-fit:cover;background:var(--g2);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.plhead b{font-size:18px;display:block}.plhead small{color:var(--mut)}
+.plrow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 4px;border-radius:10px}
+.plrow:active{background:var(--g2)}
+.plrow .n{width:22px;text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.plrow div{flex:1;min-width:0}.plrow b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plrow small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.plrow.cur b{color:#1DB954}
 </style>
 </head>
 <body>
@@ -580,13 +607,13 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
     <button class="lnb" id="t3"><span data-i18n="tab_hist">Historique</span></button><button class="lnb" id="t4"><span>Transcrire</span></button><button class="lnb" id="t5"><span>Texte</span></button><button class="lnb" id="t2"><span data-i18n="tab_less">Leçons</span></button><button class="lnb" id="t1" hidden><span>Écouter</span></button>
   </div>
   <div id="pane7" hidden>
-    <div class="hsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Podcast, chanson, lien YouTube ou Spotify…" aria-label="Rechercher"><button class="hpaste" id="hpaste" aria-label="Coller un lien">Coller</button></div>
+    <div class="hsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Podcast, chanson, lien YouTube, playlist Spotify…" aria-label="Rechercher"><button class="hpaste" id="hpaste" aria-label="Coller un lien">Coller</button></div>
     <div class="hpills" id="hpills"><button data-f="all" class="on">Tout</button><button data-f="pod">Podcasts</button><button data-f="song">Chansons</button></div>
     <div id="hres" hidden></div>
     <div id="hshelves">
       <section class="hsec" id="hResume" hidden><h3>Reprendre</h3><div class="hrow" id="hResumeRow"></div></section>
       <section class="hsec"><h3>Démarrer</h3><div class="tiles">
-        <button class="tile" data-go="mic"><b>🎙️</b><span>Micro en direct</span></button>
+        <button class="tile" data-go="mic"><b>🎙️</b><span>Dictaphone</span></button>
         <button class="tile" data-go="yt"><b>▶</b><span>Vidéo YouTube</span></button>
         <button class="tile" data-go="file"><b>📂</b><span>Fichier audio</span></button>
         <button class="tile" data-go="vfile"><b>📱</b><span>Vidéo du téléphone</span></button>
@@ -595,6 +622,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
       </div></section>
       <section class="hsec"><h3>Podcasts</h3><div class="chipsrow" id="hPods"></div></section>
       <section class="hsec" id="hVids" hidden><h3>Vidéos</h3><div class="hrow" id="hVidsRow"></div></section>
+      <section class="hsec" id="hPl" hidden><h3>Playlists Spotify</h3><div class="hrow" id="hPlRow"></div></section>
       <section class="hsec" id="hSongs" hidden><h3>Chansons</h3><div class="hrow" id="hSongsRow"></div></section>
       <section class="hsec"><div class="hsech"><h3>Enfants</h3><button class="lnk" id="hKidsAll">Voir tout →</button></div><div class="kgrid" id="hKids"></div></section>
     </div>
@@ -606,6 +634,16 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
     <div class="kgrid" id="kgrid"></div>
   </div>
   <div id="pane9" hidden></div>
+  <div id="pane10" hidden>
+    <div class="dhead"><h2 id="dTitle">Dictaphone</h2><label class="dlang"><span>Traduire en</span><select class="pill" id="dDst" aria-label="Traduire en"></select></label></div>
+    <div class="dstage">
+      <div class="dcur"><p class="dco" id="dO">Appuie sur le micro et parle. Tu peux aussi poser le téléphone près d'une Toniebox ou d'une radio.</p><p class="dct" id="dT"></p></div>
+      <button class="dmic" id="dMic" aria-label="Démarrer l'enregistrement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
+      <div class="dinfo"><span id="dTime">0:00</span> · <span id="dState">Prêt</span></div>
+    </div>
+    <div class="dacts" id="dActs" hidden><button class="pbtn" id="dCopy">Copier</button><button class="pbtn" id="dOpen">Ouvrir dans le lecteur</button><button class="pbtn" id="dNew">＋ Nouveau</button></div>
+    <div class="dlist" id="dList"></div>
+  </div>
   <div id="pane1">
     <section class="vbox songbox" id="songbox" hidden>
       <div class="sgtop"><img id="sgImg" alt=""><div class="sgmeta"><b id="sgTitle"></b><span id="sgArtist"></span><span class="sglang" id="sgLang"></span></div></div>
@@ -885,7 +923,7 @@ async function geminiSample(text,opts={}){
     let r;
     try{
       r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-        body:JSON.stringify(Object.assign({contents:[{role:"user",parts}]},Object.keys(genCfg).length?{generationConfig:genCfg}:{})),signal:opts.signal});
+        body:JSON.stringify(Object.assign({contents:[{role:"user",parts}]},Object.keys(genCfg).length?{generationConfig:genCfg}:{},opts.relaxed?{safetySettings:["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category=>({category,threshold:"BLOCK_NONE"}))}:{})),signal:opts.signal});
     }catch(e){const x=err(opts.signal&&opts.signal.aborted?"aborted":"upstream_error");x.message="Pas de connexion à Gemini";throw x}
     if(r.status===429){const x=err("rate_limited");x.message="Limite Gemini atteinte";throw x}
     if(!r.ok){
@@ -917,7 +955,7 @@ async function geminiSample(text,opts={}){
     const j=await r.json();
     const out=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
     if(opts.onText)opts.onText({text:out});
-    return {text:out};
+    return {text:out,finish:(j.candidates&&j.candidates[0]&&j.candidates[0].finishReason)||(j.promptFeedback&&j.promptFeedback.blockReason)||""};
   }
   const x=err("upstream_error");x.message="Aucun modèle Gemini accessible ("+lastMsg+")";throw x;
 }
@@ -1168,7 +1206,7 @@ function draw(){
   src.value=S.src;dst.value=S.dst;
   if(view==="chat"||view==="text"){$("pname").textContent=CP.name;if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
   else if(view==="talk"){$("pname").textContent=CP.name+" · Talk";if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
-  else{$("pname").textContent="";ct.value=view==="history"?d.tab_hist:view==="transcribe"?"Transcrire":view==="home"?"Découvrir":view==="kids"?"Enfants":view==="settings"?"Réglages":d.tab_less;ct.readOnly=true}
+  else{$("pname").textContent="";ct.value=view==="history"?d.tab_hist:view==="transcribe"?"Transcrire":view==="home"?"Découvrir":view==="kids"?"Enfants":view==="settings"?"Réglages":view==="dicta"?"Dictaphone":d.tab_less;ct.readOnly=true}
   const sm=$("sum");if(S.sum)sm.textContent=S.sum;else sm.innerHTML=`<span class="ph">${esc(d.ph_sum)}</span>`;
 }
 
@@ -2180,7 +2218,7 @@ async function runDiag(){
   const allOk=rows.every(r=>r.ok);
 
   $("diagSub").textContent=allOk?"Tout fonctionne parfaitement ✓":"Certains éléments nécessitent votre attention.";
-  $("diagList").innerHTML=rows.map(r=>`<div class="drow"><span>${r.ok?"✅":"⚠️"} <b>${esc(r.name)}</b></span><span style="color:var(--mut)">${esc(r.detail)}</span></div>`).join("");
+  $("diagList").innerHTML=rows.map(r=>`<div class="dline"><span>${r.ok?"✅":"⚠️"} <b>${esc(r.name)}</b></span><span style="color:var(--mut)">${esc(r.detail)}</span></div>`).join("");
 }
 
 $("diagRun").addEventListener("click",runDiag);
@@ -2285,10 +2323,10 @@ function agShow(r){
   $("diagModal").classList.add("on");
   $("diagSub").textContent=r.err.length||r.launchErrors.length?"L'agent a trouvé des problèmes.":"Tous les boutons testés fonctionnent ✓";
 
-  $("diagList").innerHTML=`<div class="drow"><span>${r.launchErrors.length?"⚠️":"✅"} <b>Lancement</b></span><span style="color:var(--mut)">${r.launchErrors.length?esc(r.launchErrors.length+" erreur(s)"):"sans erreur"}</span></div>`+
-    `<div class="drow"><span>✅ <b>Boutons OK</b></span><span style="color:var(--mut)">${r.ok} / ${r.total}</span></div>`+
-    `<div class="drow"><span>${r.err.length?"❌":"✅"} <b>Erreurs</b></span><span style="color:var(--mut)">${r.err.length}</span></div>`+
-    `<div class="drow"><span>${r.mute.length?"⚠️":"✅"} <b>Sans réaction</b></span><span style="color:var(--mut)">${r.mute.length}</span></div>`;
+  $("diagList").innerHTML=`<div class="dline"><span>${r.launchErrors.length?"⚠️":"✅"} <b>Lancement</b></span><span style="color:var(--mut)">${r.launchErrors.length?esc(r.launchErrors.length+" erreur(s)"):"sans erreur"}</span></div>`+
+    `<div class="dline"><span>✅ <b>Boutons OK</b></span><span style="color:var(--mut)">${r.ok} / ${r.total}</span></div>`+
+    `<div class="dline"><span>${r.err.length?"❌":"✅"} <b>Erreurs</b></span><span style="color:var(--mut)">${r.err.length}</span></div>`+
+    `<div class="dline"><span>${r.mute.length?"⚠️":"✅"} <b>Sans réaction</b></span><span style="color:var(--mut)">${r.mute.length}</span></div>`;
   const rp=$("agRep");rp.hidden=false;rp.textContent=agText(r);
 }
 async function agAnalyse(){
@@ -2924,7 +2962,12 @@ function vRenderStat(){
   if(c.vdone)vStat(`✓ Sous-titres prêts · ${(c.segs||[]).length} phrases`);
   else if((c.segs||[]).length)vStat(`Sous-titres jusqu'à ${fmtT(c.vpos||0)} <button class="mini" id="vgo">Continuer</button>`);
 }
-$("vstat").addEventListener("click",e=>{if(e.target.closest("#vgo")&&V){vStartJob(V.c)}});
+$("vstat").addEventListener("click",e=>{if(e.target.closest("#vgo")&&V){vStartJob(V.c)}
+  if(e.target.closest("#vgaps")&&V){vRetryGaps(V.c)}});
+async function vRetryGaps(c){
+  if(!c.vgaps||!c.vgaps.length||vJob)return;
+  const gaps=c.vgaps.slice();c.vgaps=[];c.vdone=false;c.vredoGaps=gaps;save(false);vStartJob(c);
+}
 function vRenderList(){
   if(!V)return;const c=V.c,segs=c.segs||[];
   $("vlist").innerHTML=segs.length?segs.map((x,i)=>`<div class="txp" data-i="${i}" data-t="${x.t}"><button class="tvchip" data-t="${x.t}">${fmtT(x.t)}</button><div><p class="o">${esc(x.o)}</p>${x.tr?`<p class="r">${esc(x.tr)}</p>`:""}</div></div>`).join(""):'<p class="tip" style="padding:8px 6px">Les sous-titres apparaissent ici au fur et à mesure.</p>';
@@ -3002,44 +3045,71 @@ async function vStartJob(c){
   }
   const dur=c.vid.dur||0;
   let pos=c.vpos||0,n=0;
+  if(c.vredoGaps&&c.vredoGaps.length){const g=c.vredoGaps.shift();pos=g[0];c.__gapEnd=g[1];}
   c.vrun=true;save(false);try{keepAwake(true)}catch(e){}
   window.__vfBg&&window.__vfBg(true,"v",()=>`Sous-titres · ${fmtT(c.vpos||0)}${c.vid.dur?" / "+fmtT(c.vid.dur):""} · ${c.title}`);
-  // Un morceau = un appel Gemini, avec délai maximum et nouvelles tentatives
-  async function clip(a,b){
-    let parts,rel=false;
-    if(mode==="yt")parts=[{fileData:{fileUri:c.vid.url||("https://www.youtube.com/watch?v="+c.vid.id)},videoMetadata:{startOffset:Math.floor(a)+"s",endOffset:Math.ceil(b)+"s"}}];
-    else if(mode==="inline"){const u8=new Uint8Array(await file.arrayBuffer());parts=[{inlineData:{mimeType:file.type||"video/mp4",data:u8b64(u8)}}]}
-    else{rel=true;const s0=Math.floor(a*16000),s1=Math.min(pcm.length,Math.floor(b*16000));parts=[{inlineData:{mimeType:"audio/wav",data:u8b64(wav16(pcm.subarray(s0,s1)))}}]}
-    let last=null;
-    for(let k=0;k<4;k++){
-      if(job.ctl.signal.aborted)throw Object.assign(new Error("stop"),{code:"aborted"});
-      const ac=new AbortController();const kill=()=>ac.abort();job.ctl.signal.addEventListener("abort",kill,{once:true});
-      const to=setTimeout(()=>ac.abort(),150000);
-      try{
-        const r=await window.__ltGeminiSample(vPrompt(c,a,b,rel),{modelTier:"default",parts,json:true,gen:mode==="pcm"?null:{mediaResolution:"MEDIA_RESOLUTION_LOW"},signal:ac.signal});
-        return vParse(r.text,a,b,rel);
-      }catch(e){
-        last=e;if(job.ctl.signal.aborted)throw Object.assign(new Error("stop"),{code:"aborted"});
-        if(e.code==="rate_limited"){st("⏳ Limite Gemini atteinte, nouvel essai dans 30 s…");await new Promise(z=>setTimeout(z,30000));k--;continue}
-        await new Promise(z=>setTimeout(z,3000*(k+1)));
-      }finally{clearTimeout(to);job.ctl.signal.removeEventListener("abort",kill)}
-    }
-    throw last||new Error("Gemini ne répond pas");
+  // Un morceau = un appel Gemini (délai maximum). En cas d'échec : nouvel essai, puis découpage en morceaux plus petits.
+  // Un passage vraiment impossible est sauté (noté) : la création ne bloque plus jamais.
+  if(!c.vgaps)c.vgaps=[];
+  const live={};let liveN=0;
+  const showSt=()=>{const ks=Object.values(live);const lo=ks.length?Math.min(...ks.map(x=>x[0])):pos,hi=ks.length?Math.max(...ks.map(x=>x[1])):pos;
+    const note=ks.some(x=>x[2])?" · "+ks.filter(x=>x[2]).map(x=>x[2])[0]:"";
+    st(`Création des sous-titres · ${fmtT(lo)} → ${fmtT(hi)}${dur?" sur "+fmtT(dur):""}${note} <button class="mini" id="vstop">Arrêter</button>`,dur?Math.min(1,(c.vpos||0)/dur):null)};
+  function partsFor(a,b){
+    if(mode==="yt")return {rel:false,parts:[{fileData:{fileUri:c.vid.url||("https://www.youtube.com/watch?v="+c.vid.id)},videoMetadata:{startOffset:Math.floor(a)+"s",endOffset:Math.ceil(b)+"s"}}]};
+    if(mode==="pcm"){const s0=Math.floor(a*16000),s1=Math.min(pcm.length,Math.floor(b*16000));return {rel:true,parts:[{inlineData:{mimeType:"audio/wav",data:u8b64(wav16(pcm.subarray(s0,s1)))}}]}}
+    return null;
   }
-  const LEN=mode==="pcm"?120:150,PAR=mode==="inline"?1:2;
+  async function once(a,b,id){
+    const pf=mode==="inline"?{rel:false,parts:[{inlineData:{mimeType:file.type||"video/mp4",data:u8b64(new Uint8Array(await file.arrayBuffer()))}}]}:partsFor(a,b);
+    const ac=new AbortController();const kill=()=>ac.abort();job.ctl.signal.addEventListener("abort",kill,{once:true});
+    const to=setTimeout(()=>ac.abort(),mode==="inline"?180000:100000);
+    try{
+      const r=await window.__ltGeminiSample(vPrompt(c,a,b,pf.rel),{modelTier:"default",parts:pf.parts,json:true,relaxed:true,gen:mode==="pcm"?{maxOutputTokens:16000}:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:16000},signal:ac.signal});
+      const cues=vParse(r.text,a,b,pf.rel);
+      if(!cues.length&&r.finish&&r.finish!=="STOP")throw Object.assign(new Error("Gemini a refusé ce passage ("+r.finish+")"),{code:"blocked"});
+      if(!cues.length&&(r.text||"").length>200)throw Object.assign(new Error("réponse incomplète"),{code:"partial"});
+      return cues;
+    }catch(e){
+      if(job.ctl.signal.aborted)throw Object.assign(new Error("stop"),{code:"aborted"});
+      if(ac.signal.aborted&&!e.code)e=Object.assign(new Error("Gemini ne répond pas"),{code:"timeout"});
+      if(e.code==="aborted")e=Object.assign(new Error("Gemini ne répond pas"),{code:"timeout"});
+      throw e;
+    }finally{clearTimeout(to);job.ctl.signal.removeEventListener("abort",kill)}
+  }
+  async function range(a,b,depth){
+    const id=++liveN;live[id]=[a,b,""];showSt();
+    try{
+      for(let k=0;k<2;k++){
+        try{return await once(a,b,id)}
+        catch(e){
+          if(e.code==="aborted"||e.code==="bad_key")throw e;
+          if(e.code==="rate_limited"){live[id][2]="⏳ limite Gemini, pause 30 s";showSt();await new Promise(z=>setTimeout(z,30000));k--;continue}
+          live[id][2]=e.code==="timeout"?"nouvel essai (lent)…":"nouvel essai…";showSt();
+          if(k===0)await new Promise(z=>setTimeout(z,2500));
+          var lastErr=e;
+        }
+      }
+      if(mode!=="inline"&&b-a>40&&depth<2){
+        const m=a+(b-a)/2;live[id][2]="découpage…";showSt();
+        const x=await range(a,m,depth+1),y=await range(m,b,depth+1);return x.concat(y);
+      }
+      c.vgaps.push([Math.floor(a),Math.ceil(b)]);c.vgapErr=(lastErr&&lastErr.message)||"";return [];
+    }finally{delete live[id];showSt()}
+  }
+  const LEN=mode==="pcm"?120:120,PAR=mode==="inline"?1:3;
   let failed=null;
   while(!job.ctl.signal.aborted){
+    if(c.__gapEnd!=null&&pos>=c.__gapEnd-0.5){const g=c.vredoGaps&&c.vredoGaps.shift();if(g){pos=g[0];c.__gapEnd=g[1]}else{c.__gapEnd=null;pos=dur||pos;c.vpos=pos;break}}
     if(dur&&pos>=dur-0.5)break;
-    if(!dur&&n>=24)break;
+    if(!dur&&n>=30)break;
     const batch=[];let q=pos;
     for(let k=0;k<PAR;k++){
       if(dur&&q>=dur-0.5)break;
-      const len=mode==="inline"?dur:(q<1?60:LEN);
-      const b=dur?Math.min(dur,q+len):q+len;batch.push([q,b]);q=b;
+      const len=mode==="inline"?dur:(q<1?45:LEN);
+      let b=dur?Math.min(dur,q+len):q+len;if(c.__gapEnd!=null)b=Math.min(b,c.__gapEnd);batch.push([q,b]);q=b;if(c.__gapEnd!=null&&q>=c.__gapEnd)break;
     }
-    const last=batch[batch.length-1][1];
-    st(`Création des sous-titres · ${fmtT(pos)} → ${fmtT(last)}${dur?" sur "+fmtT(dur):""} <button class="mini" id="vstop">Arrêter</button>`,dur?pos/dur:null);
-    const res=await Promise.allSettled(batch.map(([a,b])=>clip(a,b)));
+    const res=await Promise.allSettled(batch.map(([a,b])=>range(a,b,0)));
     if(job.ctl.signal.aborted)break;
     let empty=true;
     for(let k=0;k<batch.length;k++){
@@ -3048,7 +3118,7 @@ async function vStartJob(c){
       const cues=R.value;if(cues.length)empty=false;
       const known=new Set(c.segs.map(x=>x.t+"|"+x.o));
       cues.forEach(x=>{if(!known.has(x.t+"|"+x.o))c.segs.push(x)});
-      c.vpos=batch[k][1];pos=c.vpos;n++;
+      pos=batch[k][1];if(c.__gapEnd==null)c.vpos=pos;n++;
     }
     c.segs.sort((p,q)=>p.t-q.t);
     c.text=c.segs.map(x=>x.o).join(" ");c.trans=c.segs.map(x=>x.tr).join(" ");
@@ -3058,10 +3128,11 @@ async function vStartJob(c){
     if(mode==="inline")break;
     if(!dur&&empty)break;
   }
+  const gapTxt=()=>c.vgaps.length?` · ${c.vgaps.length} passage${c.vgaps.length>1?"s":""} non transcrit${c.vgaps.length>1?"s":""} (${c.vgaps.slice(0,3).map(g=>fmtT(g[0])+"–"+fmtT(g[1])).join(", ")}${c.vgaps.length>3?"…":""}) <button class="mini" id="vgaps">Réessayer ces passages</button>`:"";
   if(failed&&!job.ctl.signal.aborted){
     c.vrun=false;save(false);
-    st("⚠️ "+esc(failed.message||"Erreur Gemini")+(mode==="yt"?" (la vidéo doit être publique)":"")+` · arrêté à ${fmtT(c.vpos||0)} <button class="mini" id="vgo">Reprendre</button>`);
-  }else if(!job.ctl.signal.aborted){c.vdone=true;c.vrun=false;save(false);st(`✓ Sous-titres prêts · ${c.segs.length} phrases`);if(!here())toast("Sous-titres prêts : "+c.title,false)}
+    st("⚠️ "+esc(failed.message||"Erreur Gemini")+` · arrêté à ${fmtT(c.vpos||0)} <button class="mini" id="vgo">Reprendre</button>`);
+  }else if(!job.ctl.signal.aborted){c.vdone=true;c.vrun=false;save(false);st(`✓ Sous-titres prêts · ${c.segs.length} phrases`+gapTxt());if(!here())toast("Sous-titres prêts : "+c.title,false)}
   else if(here())vRenderStat();
   try{if(!podRunning)keepAwake(false)}catch(e){}
   window.__vfBg&&window.__vfBg(false,"v");
@@ -3212,7 +3283,7 @@ $("dpref").addEventListener("click",e=>{e.stopImmediatePropagation();closeDrawer
 const NAV={home:"nHome",kids:"nKids",chat:"nPlay",settings:"nSet"};
 const LIB=["history","transcribe","text","lessons"];
 window.__vfNav=function(v){
-  $("pane7").hidden=v!=="home";$("pane8").hidden=v!=="kids";$("pane9").hidden=v!=="settings";
+  $("pane7").hidden=v!=="home";$("pane8").hidden=v!=="kids";$("pane9").hidden=v!=="settings";$("pane10").hidden=v!=="dicta";
   const lib=LIB.includes(v);$("libnav").hidden=!lib;if(lib)lastLib=v;
   Object.entries(NAV).forEach(([k,id])=>$(id).classList.toggle("on",k===v));$("nLib").classList.toggle("on",lib);
   $("fab").hidden=!(v==="home"||v==="kids");
@@ -3220,7 +3291,7 @@ window.__vfNav=function(v){
   if(v==="settings"){applyPrefs();window.__vfKeyStatus&&window.__vfKeyStatus()}
   mpUpd();
 };
-$("nHome").addEventListener("click",()=>setView("home"));
+$("nHome").addEventListener("click",()=>{$("hq").value="";$("hres").hidden=true;$("hshelves").hidden=false;setView("home")});
 $("nKids").addEventListener("click",()=>setView("kids"));
 $("nPlay").addEventListener("click",()=>setView("chat"));
 $("nLib").addEventListener("click",()=>{if(lastLib==="lessons"){setView("lessons");renderLesson()}else setView(lastLib)});
@@ -3250,6 +3321,8 @@ function homeRender(){
   $("hResumeRow").className="rgrid";
   $("hResumeRow").innerHTML=all.slice(0,6).map(c=>`<button class="rtile" data-id="${esc(c.id)}">${window.__vfThumb(c,null,"")}<b>${esc(c.title)}</b></button>`).join("");
   const vids=all.filter(c=>c.vid&&!c.song);$("hVids").hidden=!vids.length;$("hVidsRow").innerHTML=vids.slice(0,8).map(c=>cardHtml(c,true)).join("");
+  const pls=window.__vfPlaylists?window.__vfPlaylists():[];$("hPl").hidden=!pls.length;
+  $("hPlRow").innerHTML=pls.map(pl=>`<button class="pcard" data-pl="${esc(pl.id)}"><span class="th" style="background:linear-gradient(145deg,#1DB954,#0D110F)">${pl.img?`<img src="${esc(pl.img)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="thi">🎵</span>`}</span><b>${esc(pl.name)}</b><small>${pl.tracks.length} titres</small></button>`).join("");
   const songs=all.filter(c=>c.song);$("hSongs").hidden=!songs.length;$("hSongsRow").innerHTML=songs.slice(0,8).map(c=>cardHtml(c,false)).join("");
   const mineP=P.filter(p=>p.pod&&!NOT_POD.test(p.name));const mine=mineP.map(p=>p.name);
   const sug=PODS_SUG.filter(n=>!mine.some(m=>m.toLowerCase().includes(n.toLowerCase())));
@@ -3262,12 +3335,13 @@ function homeRender(){
   $("hKids").innerHTML=KIDS.slice(0,4).map(kidCard).join("");
 }
 ["hResumeRow","hVidsRow","hSongsRow"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;const f=find(b.dataset.id);if(f)openChat(f.c,f.p)}));
+$("hPlRow").addEventListener("click",e=>{const b=e.target.closest("[data-pl]");if(b)window.__vfShowPlaylist(b.dataset.pl)});
 $("hPods").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(b)openPodSearch(b.dataset.q)});
 $("hKidsAll").addEventListener("click",()=>setView("kids"));
 function openPodSearch(q){setView("chat");setSrcMode("pod");$("podsearch").hidden=false;$("podurl").hidden=true;$("pquery").value=q;searchPodcasts(q)}
 $("pane7").querySelector(".tiles").addEventListener("click",e=>{
   const b=e.target.closest("[data-go]");if(!b)return;const g=b.dataset.go;
-  if(g==="mic"){startMicChat()}
+  if(g==="mic"){window.__vfDictaOpen()}
   else if(g==="yt"){setView("chat");setSrcMode("yt");setTimeout(()=>$("yturl").focus(),250)}
   else if(g==="file"){$("afile").click()}
   else if(g==="vfile"){$("vfile").click()}
@@ -3281,9 +3355,9 @@ function startMicChat(proj){
   p.chats.push(c);S=c;CP=p;save();setView("chat");
   setTimeout(()=>{try{mic.click()}catch(e){}},350);
 }
-$("fab").addEventListener("click",()=>startMicChat("🎙️ Mes Tonies"));
+$("fab").addEventListener("click",()=>window.__vfDictaOpen(view==="kids"?"🎙️ Mes Tonies":undefined));
 // Recherche unifiée
-const spotId=s=>{const m=String(s||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|episode|show)\/([A-Za-z0-9]{22})/i);return m?{type:m[1].toLowerCase(),id:m[2],url:`https://open.spotify.com/${m[1].toLowerCase()}/${m[2]}`}:null};
+const spotId=s=>{const m=String(s||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|episode|show|playlist|album)\/([A-Za-z0-9]{22})/i);return m?{type:m[1].toLowerCase(),id:m[2],url:`https://open.spotify.com/${m[1].toLowerCase()}/${m[2]}`}:null};
 async function homeSearch(q){
   q=(q||"").trim();if(!q){$("hres").hidden=true;$("hshelves").hidden=false;return}
   const yid=ytIdOf(q);
@@ -3317,6 +3391,7 @@ $("hpaste").addEventListener("click",async()=>{try{const t=await navigator.clipb
 $("hpills").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;hFilter=b.dataset.f;$("hpills").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(!$("hres").hidden)resRender()});
 // ---- Pont Spotify : oEmbed → titre → iTunes (chanson) ou recherche de podcast
 async function spotifyBridge(sp){
+  if(sp.type==="playlist"||sp.type==="album"){$("hq").value="";await window.__vfSpPlaylist(sp);return}
   toast("Lien Spotify : recherche du titre…",false);
   const o=await getJson("https://open.spotify.com/oembed?url="+enc(sp.url));
   const title=o&&o.title?String(o.title).trim():"";
@@ -3500,12 +3575,16 @@ async function spOpen(c){
     const api=await spApi();
     api.createController($("sgSpEl"),{uri:"spotify:track:"+c.song.spotify,width:"100%",height:152,theme:"dark"},ctl=>{
       spCtl=ctl;window.__vfSpOwner=c.id;
-      ctl.addListener("playback_update",e=>{const d=e.data||{};spState={t:(d.position||0)/1000,at:performance.now(),paused:!!d.isPaused,dur:(d.duration||0)/1000};if(!d.isPaused){try{aplayer.pause()}catch(_){}}});
+      let nearEnd=false,advanced=false;
+      ctl.addListener("playback_update",e=>{const d=e.data||{};spState={t:(d.position||0)/1000,at:performance.now(),paused:!!d.isPaused,dur:(d.duration||0)/1000};if(!d.isPaused){try{aplayer.pause()}catch(_){}}
+        if(d.duration&&d.position>=d.duration-2500)nearEnd=true;
+        if(nearEnd&&!advanced&&(d.isPaused||d.position<1500)&&c.song&&c.song.pl){advanced=true;const pl=c.song.pl;setTimeout(()=>window.__vfPlayTrack&&window.__vfPlayTrack(pl.id,pl.i+1),400)}});
+      setTimeout(()=>{try{ctl.play()}catch(_){}},600);
       ctl.addListener("ready",()=>songStat("● Spotify : appuie sur ▶ dans le lecteur. Les paroles suivent la chanson (connecte-toi à Spotify dans Chrome pour la version complète)."));
     });
   }catch(e){w.hidden=true;songStat("⚠️ Le lecteur Spotify ne se charge pas (connexion ?).")}
 }
-window.__vfSpClose=spClose;
+window.__vfSpClose=spClose;window.__vfSpOpen=spOpen;
 $("sgSpot").addEventListener("click",()=>{if(!$("sgSpWrap").hidden){spClose();songShow();return}spOpen(S)});
 $("sgYtGo").addEventListener("click",()=>{const sp=spotId($("sgYt").value);if(sp&&sp.type==="track"&&S.song){S.song.spotify=sp.id;save(false);$("sgYt").value="";$("sgYtRow").hidden=true;songShow();spOpen(S);return}
   const id=ytIdOf($("sgYt").value);if(!id){toast("Lien YouTube non reconnu",false);return}$("sgYt").value="";songVideo(S,id)});
@@ -3576,6 +3655,175 @@ window.__vfBg=function(on,id,fn){
 aplayer.addEventListener("play",()=>{if(el&&!el.paused){try{el.pause()}catch(e){}}});
 aplayer.addEventListener("pause",()=>{if(jobs.size)setTimeout(()=>{if(jobs.size&&aplayer.paused)start()},300)});
 window.__vfBgState=()=>({jobs:[...jobs.keys()],playing:!!(el&&!el.paused),label:label()});
+})();
+
+
+// ===================== Dictaphone (Gemini Live sur le micro) + playlists Spotify =====================
+(function(){
+const enc=encodeURIComponent;
+$("dDst").innerHTML=dst.innerHTML;$("dDst").value=PREF.ddst||S.dst||"fr";
+$("dDst").addEventListener("change",()=>{PREF.ddst=$("dDst").value;savePref()});
+const D={on:false,chat:null,ws:null,ctx:null,src:null,stream:null,proc:null,mute:null,t0:0,timer:null,retry:0,proj:"🎙️ Dictaphone",rec:null,chunk:false};
+window.__vfDicta=D;
+function dElapsed(){return D.on?(Date.now()-D.t0)/1000:0}
+function dAppend(c,field,frag){
+  if(!frag)return;
+  if(field==="text"){if(!c.tm)c.tm=[];const t=Math.round(dElapsed());const l=c.tm[c.tm.length-1];if(!l||t-l.t>=8)c.tm.push({t,o:(c.text||"").length,r:(c.trans||"").length})}
+  let cur=c[field]||"";if(cur&&!/\s$/.test(cur)&&!/^[\s.,;:!?…»)]/.test(frag))cur+=" ";
+  c[field]=cur+frag.replace(/\s+/g," ");c.at=Date.now();
+  clearTimeout(D.saveT);D.saveT=setTimeout(()=>{save(false);saveToHistory(c,true)},2500);
+}
+function dState(t){$("dState").textContent=t}
+function dPump(){
+  if(D.proc||!D.ctx||!D.src)return;
+  const proc=D.ctx.createScriptProcessor(4096,1,1),mute=D.ctx.createGain();mute.gain.value=0;
+  const ratio=D.ctx.sampleRate/16000;let pos=0,acc=new Float32Array(0);
+  proc.onaudioprocess=e=>{
+    const inp=e.inputBuffer.getChannelData(0);
+    const n=Math.max(0,Math.ceil((inp.length-pos)/ratio));const out=new Float32Array(acc.length+n);out.set(acc);
+    let i=pos,k=acc.length;while(i<inp.length&&k<out.length){out[k++]=inp[i|0];i+=ratio}
+    pos=i-inp.length;acc=out.subarray(0,k);
+    const ws=D.ws;if(!ws||ws.readyState!==1){if(acc.length>16000*4)acc=acc.slice(-16000*4);return}
+    while(acc.length>=1600){const c=acc.subarray(0,1600),i16=new Int16Array(1600);for(let j=0;j<1600;j++){const v=Math.max(-1,Math.min(1,c[j]));i16[j]=v<0?v*0x8000:v*0x7fff}try{liveSend(ws,i16)}catch(err){}acc=acc.slice(1600)}
+  };
+  D.src.connect(proc);proc.connect(mute);mute.connect(D.ctx.destination);D.proc=proc;D.mute=mute;
+}
+function dConnect(){
+  const c=D.chat,key=liveKey();let ok=false;
+  let ws;try{ws=new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+enc(key))}catch(e){dChunk();return}
+  D.ws=ws;dState("Connexion…");
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:"models/"+LIVE_MODEL,
+    systemInstruction:{parts:[{text:"Translate faithfully everything that is said into correct, natural "+(L[c.dst]?L[c.dst].p:"French")+". Keep names unchanged."}]},
+    inputAudioTranscription:{},outputAudioTranscription:{},
+    generationConfig:{responseModalities:["AUDIO"],translationConfig:{targetLanguageCode:LIVE_CODES[c.dst]||c.dst||"fr",echoTargetLanguage:false}}}}));
+  ws.onmessage=async ev=>{
+    let t=ev.data;if(typeof t!=="string"){try{t=await new Response(t).text()}catch(e){return}}
+    let m;try{m=JSON.parse(t)}catch(e){return}
+    if(D.ws!==ws)return;
+    if(m.setupComplete){ok=true;D.retry=0;dState("● En direct");dPump();return}
+    const sc=m.serverContent;if(!sc)return;
+    if(sc.inputTranscription&&sc.inputTranscription.text)dAppend(c,"text",sc.inputTranscription.text);
+    if(sc.outputTranscription&&sc.outputTranscription.text)dAppend(c,"trans",sc.outputTranscription.text);
+  };
+  ws.onclose=()=>{
+    if(D.ws!==ws)return;D.ws=null;
+    if(!D.on)return;
+    if(!ok){dChunk();return}
+    if(D.retry++<60){dState("Reconnexion…");setTimeout(()=>{if(D.on&&!D.ws)dConnect()},400)}
+  };
+}
+// Secours si le direct n'est pas disponible : morceaux de 8 s envoyés à Gemini
+function dChunk(){
+  if(!D.on||D.chunk)return;D.chunk=true;dState("● Enregistrement (par morceaux)");
+  const mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":"";
+  let q=Promise.resolve();
+  const slice=()=>{
+    if(!D.on)return;
+    let rec;try{rec=new MediaRecorder(D.stream,mime?{mimeType:mime}:undefined)}catch(e){dState("Micro indisponible");return}
+    const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+    rec.onstop=()=>{
+      const blob=new Blob(parts,{type:rec.mimeType||"audio/webm"});if(D.on)slice();
+      if(blob.size<1500)return;
+      q=q.then(async()=>{
+        try{
+          const b64=u8b64(new Uint8Array(await blob.arrayBuffer()));const c=D.chat;
+          const r=await window.__ltGeminiSample(`Transcribe exactly what is said in this short audio (any language; if nothing is said, return empty strings), then translate it into ${L[c.dst].p}. Return ONLY JSON {"o":"transcription","tr":"translation"}.`,{modelTier:"quick",audioBase64:b64,audioMime:(blob.type||"audio/webm").split(";")[0],json:true,relaxed:true});
+          let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
+          if(o.o&&String(o.o).trim()){dAppend(c,"text",String(o.o).trim());dAppend(c,"trans",String(o.tr||"").trim())}
+        }catch(e){dState("⚠️ "+(e.message||"Erreur Gemini"))}
+      });
+    };
+    D.rec=rec;rec.start();setTimeout(()=>{try{rec.state==="recording"&&rec.stop()}catch(e){}},8000);
+  };
+  slice();
+}
+async function dStart(){
+  if(!liveKey()){toast("Ajoute ta clé Gemini dans Réglages",false);setView("settings");return}
+  const p=podProject(D.proj);const c=mk(S.src||"de",$("dDst").value||"fr","dicta");
+  c.title=(D.proj==="🎙️ Mes Tonies"?"Tonie":"Dictée")+" · "+fmt(Date.now());c.dicta=true;c.tm=[];c.text="";c.trans="";
+  p.chats.push(c);S=c;CP=p;save(false);D.chat=c;
+  try{D.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){toast("Micro refusé : autorise le micro pour ce site",false);dState("Micro refusé");return}
+  const AC=window.AudioContext||window.webkitAudioContext;D.ctx=new AC();try{await D.ctx.resume()}catch(e){}
+  D.src=D.ctx.createMediaStreamSource(D.stream);
+  D.on=true;D.t0=Date.now();D.retry=0;D.chunk=false;
+  $("dMic").classList.add("on");$("dMic").setAttribute("aria-label","Arrêter l'enregistrement");$("dActs").hidden=false;
+  try{keepAwake(true)}catch(e){}
+  clearInterval(D.timer);D.timer=setInterval(()=>{const t=dElapsed();$("dTime").textContent=fmtT(t);dRender()},300);
+  dConnect();
+}
+function dStop(){
+  D.on=false;const ws=D.ws;D.ws=null;try{ws&&ws.close()}catch(e){}
+  try{D.rec&&D.rec.state==="recording"&&D.rec.stop()}catch(e){}
+  if(D.proc){try{D.src.disconnect(D.proc)}catch(e){}try{D.proc.disconnect();D.mute.disconnect()}catch(e){}}
+  D.proc=null;D.mute=null;
+  try{D.stream&&D.stream.getTracks().forEach(t=>t.stop())}catch(e){}D.stream=null;
+  try{D.ctx&&D.ctx.close()}catch(e){}D.ctx=null;D.src=null;
+  clearInterval(D.timer);$("dMic").classList.remove("on");$("dMic").setAttribute("aria-label","Démarrer l'enregistrement");dState("Enregistré ✓");
+  try{if(!podRunning)keepAwake(false)}catch(e){}
+  if(D.chat){clearTimeout(D.saveT);save(false);if((D.chat.text||"").trim())saveToHistory(D.chat,true)}
+  dRender();
+}
+$("dMic").addEventListener("click",()=>D.on?dStop():dStart());
+$("dNew").addEventListener("click",()=>{if(D.on)dStop();D.chat=null;dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt")});
+$("dCopy").addEventListener("click",e=>{if(D.chat)copy(chatExport(D.chat),e.currentTarget)});
+$("dOpen").addEventListener("click",()=>{if(!D.chat)return;if(D.on)dStop();const f=find(D.chat.id);if(f)openChat(f.c,f.p)});
+function dRender(){
+  if(view!=="dicta")return;
+  const c=D.chat;
+  if(!c||!(c.text||"").trim()){
+    $("dO").className="dco hint";$("dO").textContent=D.on?"Je t'écoute…":"Appuie sur le micro et parle. Tu peux aussi poser le téléphone près d'une Toniebox ou d'une radio.";$("dT").textContent="";$("dList").innerHTML="";return;
+  }
+  const u=phUnits(c);const last=u[u.length-1]||{o:"",tr:""};
+  $("dO").className="dco";$("dO").textContent=last.o;
+  $("dT").textContent=last.tr||(D.on?"…":"");
+  const rows=u.slice(0,-1).reverse().slice(0,40);
+  const sig=c.id+"|"+u.length+"|"+(rows[0]?rows[0].tr.length:0);
+  if($("dList").dataset.sig!==sig){$("dList").dataset.sig=sig;$("dList").innerHTML=rows.map(g=>`<div class="dline">${g.t!=null?`<small>${fmtT(g.t)}</small>`:""}<p class="o">${esc(g.o)}</p>${g.tr?`<p class="r">${esc(g.tr)}</p>`:""}</div>`).join("")}
+}
+window.__vfDictaOpen=function(proj){
+  D.proj=proj||"🎙️ Dictaphone";$("dTitle").textContent=D.proj==="🎙️ Mes Tonies"?"Dictaphone · Tonies":"Dictaphone";
+  setView("dicta");dRender();
+};
+window.__vfDictaRender=dRender;
+
+// ---- Playlists Spotify (publiques) : liste des titres lue depuis le lecteur intégré de Spotify
+const PLK="lt-playlists";
+function plAll(){try{return JSON.parse(localStorage.getItem(PLK)||"[]")}catch(e){return []}}
+function plSave(a){try{localStorage.setItem(PLK,JSON.stringify(a.slice(0,30)))}catch(e){}}
+function findKey(o,k,depth=0){if(!o||typeof o!=="object"||depth>12)return null;if(Array.isArray(o[k]))return o;for(const v of Object.values(o)){const r=findKey(v,k,depth+1);if(r)return r}return null}
+window.__vfSpPlaylist=async function(sp){
+  toast("Import de la playlist Spotify…",false);
+  let html="";try{html=await fetchCors(`https://open.spotify.com/embed/${sp.type}/${sp.id}`)}catch(e){}
+  let ent=null;
+  try{const m=html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);if(m)ent=findKey(JSON.parse(m[1]),"trackList")}catch(e){}
+  if(!ent||!ent.trackList.length){toast("Playlist introuvable : elle doit être publique",false);return null}
+  const img=(ent.coverArt&&ent.coverArt.sources&&ent.coverArt.sources[0]&&ent.coverArt.sources[0].url)||(ent.visualIdentity&&ent.visualIdentity.image&&ent.visualIdentity.image[0]&&ent.visualIdentity.image[0].url)||"";
+  const pl={id:sp.id,type:sp.type,name:ent.name||ent.title||"Playlist Spotify",img,at:Date.now(),
+    tracks:ent.trackList.map(t=>({title:t.title||"",artist:t.subtitle||"",spid:String(t.uri||"").split(":").pop(),dur:Math.round((t.duration||0)/1000)})).filter(t=>t.title&&t.spid)};
+  const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);
+  showPlaylist(pl);return pl;
+};
+function showPlaylist(pl){
+  setView("home");$("hshelves").hidden=true;$("hres").hidden=false;
+  $("hres").innerHTML=`<div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div style="margin-top:8px"><button class="pbtn spot" id="plPlay" data-pl="${esc(pl.id)}">▶ Lire</button></div></div></div>`+
+    pl.tracks.map((t,i)=>`<button class="plrow${S.song&&S.song.spotify===t.spid?" cur":""}" data-pl="${esc(pl.id)}" data-i="${i}"><span class="n">${i+1}</span><div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("")+
+    '<p class="tip" style="margin-top:12px"><button class="lnk" id="hBack">← Retour à l\'accueil</button></p>';
+  window.scrollTo(0,0);
+}
+window.__vfShowPlaylist=id=>{const pl=plAll().find(x=>x.id===id);if(pl)showPlaylist(pl)};
+window.__vfPlaylists=plAll;
+function playTrack(pl,i){
+  const t=pl.tracks[i];if(!t)return;
+  const r={trackId:"sp"+t.spid,trackName:t.title,artistName:t.artist,artworkUrl100:pl.img,previewUrl:"",trackTimeMillis:t.dur*1000};
+  window.__vfOpenSong(r,{spotify:t.spid,proj:"🎵 "+pl.name.slice(0,40)});
+  if(S.song){S.song.pl={id:pl.id,i};S.song.spotify=t.spid;if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();window.__vfSpOpen&&window.__vfSpOpen(S)}
+}
+window.__vfPlayTrack=(id,i)=>{const pl=plAll().find(x=>x.id===id);if(pl)playTrack(pl,i)};
+$("hres").addEventListener("click",e=>{
+  const r=e.target.closest(".plrow");if(r){window.__vfPlayTrack(r.dataset.pl,+r.dataset.i);return}
+  const p=e.target.closest("#plPlay");if(p)window.__vfPlayTrack(p.dataset.pl,0);
+});
 })();
 
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});
