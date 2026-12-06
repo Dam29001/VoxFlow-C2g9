@@ -3862,10 +3862,10 @@ window.__vfSpPlaylist=async function(sp,opt){
   const parseHtml=html=>{try{const m=String(html||"").match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);return m?findKey(JSON.parse(m[1]),"trackList"):null}catch(e){return null}};
   let ent=null;
   // 1) lecteur Spotify via le relais Jina (autorisé depuis le navigateur), 2) autres relais
-  try{const r=await fetch("https://r.jina.ai/"+eu,{headers:{"X-Return-Format":"html"}});if(r.ok)ent=parseHtml(await r.text())}catch(e){}
+  try{const r=await fetch("https://r.jina.ai/"+eu,{headers:{"X-Return-Format":"html","X-No-Cache":"true"}});if(r.ok)ent=parseHtml(await r.text())}catch(e){}
   if(!ent){try{ent=parseHtml(await fetchCors(eu))}catch(e){}}
   if(!ent){ // 3) version texte (sans identifiants Spotify)
-    try{const r=await fetch("https://r.jina.ai/"+eu);if(r.ok){const md=await r.text();const tl=[];const re=/^\s*\d+\.\s+###\s+(.+?)\s*\n+\s*####\s+(?:E\s+)?(.+?)\s*\n+\s*(\d{1,2}):(\d{2})/gm;let m;while((m=re.exec(md)))tl.push({title:m[1].trim(),subtitle:m[2].trim(),uri:"",duration:(+m[3]*60+ +m[4])*1000});
+    try{const r=await fetch("https://r.jina.ai/"+eu,{headers:{"X-No-Cache":"true"}});if(r.ok){const md=await r.text();const tl=[];const re=/^\s*\d+\.\s+###\s+(.+?)\s*\n+\s*####\s+(?:E\s+)?(.+?)\s*\n+\s*(\d{1,2}):(\d{2})/gm;let m;while((m=re.exec(md)))tl.push({title:m[1].trim(),subtitle:m[2].trim(),uri:"",duration:(+m[3]*60+ +m[4])*1000});
       const tm=md.match(/^Title:\s*(.+?)(?:\s+-\s+Spotify.*)?$/m);if(tl.length)ent={name:tm?tm[1].trim():"Playlist Spotify",trackList:tl}}}catch(e){}
   }
   if(!ent||!ent.trackList.length){if(opt.silent)return null;toast("Impossible de lire cette playlist pour l'instant (Spotify ou le relais ne répond pas). Réessaie dans un moment.",false);return null}
