@@ -793,6 +793,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <div class="prow2"><span>Animation des mots</span><div class="segc" data-k="anim"><button data-v="karaoke">Karaoké</button><button data-v="fondu">Fondu</button><button data-v="glisse">Glissé</button><button data-v="lent">Lent</button></div></div>
   <div class="prow2"><span>Mot prononcé</span><div class="segc" data-k="bold"><button data-v="1">En gras</button><button data-v="0">Normal</button></div></div>
   <div class="prow2"><span>Ranger les podcasts</span><div class="segc" data-k="autoPod"><button data-v="1">1 projet par podcast</button><button data-v="0">Non</button></div></div>
+  <div class="prow2"><span>Travail en arrière-plan (sous-titres, transcriptions complètes) écran verrouillé</span><div class="segc" data-k="bg"><button data-v="1">Activé</button><button data-v="0">Désactivé</button></div></div>
   <h4 class="psec" id="pkeySec">🔑 Clé API Gemini</h4>
   <div class="kfield"><input id="pkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle ta clé Gemini" aria-label="Clé API Gemini"><button class="keye" id="pkeyEye" type="button" aria-label="Afficher la clé" aria-pressed="false">👁</button></div>
   <div class="kst" id="pkeySt"></div>
@@ -2429,7 +2430,7 @@ function xPreview(c){
 async function xRun(){
   const j=xJob;if(!j)return;
   $("xstop").hidden=false;$("xresume").hidden=true;
-  keepAwake(true);
+  keepAwake(true);window.__vfBg&&window.__vfBg(true,"x",()=>`Transcription complète · ${j.i+1} / ${j.chunks.length}`);
   while(j.i<j.chunks.length){
     if(j.ctl.signal.aborted)break;
     const c=j.chunks[j.i],end=j.chunks[j.i+1]?j.chunks[j.i+1].t0:(j.dur||c.t0+180);
@@ -2445,7 +2446,7 @@ Return ONLY JSON: {"segments":[{"t":"MM:SS","o":"original text","tr":"translatio
     }catch(e){
       if(j.ctl.signal.aborted)break;
       if(e.code==="rate_limited"){xInfo("⏳ Limite Gemini atteinte, nouvel essai dans 30 s…");await new Promise(z=>setTimeout(z,30000));continue}
-      xInfo("⚠️ "+(e.message||"Erreur Gemini")+" — appuyez sur Reprendre");$("xresume").hidden=false;$("xstop").hidden=true;keepAwake(false);return;
+      xInfo("⚠️ "+(e.message||"Erreur Gemini")+" — appuyez sur Reprendre");$("xresume").hidden=false;$("xstop").hidden=true;keepAwake(false);window.__vfBg&&window.__vfBg(false,"x");return;
     }
     let segs=[];
     try{const t=r.text||"";const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));segs=Array.isArray(o.segments)?o.segments:[]}catch(e){}
@@ -2456,7 +2457,7 @@ Return ONLY JSON: {"segments":[{"t":"MM:SS","o":"original text","tr":"translatio
     }
     j.i++;save(false);saveToHistory(j.chat,true);xPreview(j.chat);$("xopen").hidden=false;
   }
-  keepAwake(false);
+  keepAwake(false);window.__vfBg&&window.__vfBg(false,"x");
   if(j.i>=j.chunks.length){
     xBar(1);xInfo(`✓ Terminé · ${j.chat.segs.length} passages · enregistré dans l'Historique`);
     $("xstop").hidden=true;toast("Transcription complète terminée ✓",false);j.buf=null;xJob=null;renderXList();
@@ -2972,6 +2973,7 @@ async function vStartJob(c){
   const dur=c.vid.dur||0;
   let pos=c.vpos||0,n=0;
   c.vrun=true;save(false);try{keepAwake(true)}catch(e){}
+  window.__vfBg&&window.__vfBg(true,"v",()=>`Sous-titres · ${fmtT(c.vpos||0)}${c.vid.dur?" / "+fmtT(c.vid.dur):""} · ${c.title}`);
   // Un morceau = un appel Gemini, avec délai maximum et nouvelles tentatives
   async function clip(a,b){
     let parts,rel=false;
@@ -3032,6 +3034,7 @@ async function vStartJob(c){
   }else if(!job.ctl.signal.aborted){c.vdone=true;c.vrun=false;save(false);st(`✓ Sous-titres prêts · ${c.segs.length} phrases`);if(!here())toast("Sous-titres prêts : "+c.title,false)}
   else if(here())vRenderStat();
   try{if(!podRunning)keepAwake(false)}catch(e){}
+  window.__vfBg&&window.__vfBg(false,"v");
   done();
 }
 // Reprise automatique quand on revient dans l'app (Android met les onglets en pause en arrière-plan)
@@ -3453,6 +3456,43 @@ $("mpBtn").addEventListener("click",()=>{if(aplayer.src){if(aplayer.paused)aplay
 const qs=new URLSearchParams(location.search);const shared=qs.get("url")||qs.get("text")||qs.get("spotify")||"";
 setView("home");
 if(shared){const m=shared.match(/https?:\/\/\S+/);const u=m?m[0]:shared;setTimeout(()=>{$("hq").value=u;homeSearch(u)},300)}
+})();
+
+
+
+// ---- Mode arrière-plan : un son inaudible en boucle garde la page active écran verrouillé
+(function(){
+if(PREF.bg==null){PREF.bg="1";savePref()}
+const jobs=new Map();let el=null,url=null,tick=null;
+function noiseWav(){ // 2 s de bruit très faible (inaudible) : Chrome considère la page comme « lecteur audio »
+  const sr=8000,n=sr*2,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,(Math.random()*2-1)*6|0,true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
+}
+function label(){const f=[...jobs.values()].pop();try{return f?f():"VoxFlow"}catch(e){return "VoxFlow"}}
+function meta(){
+  if(!("mediaSession" in navigator)||!el||el.paused)return;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:label(),artist:"VoxFlow · travail en arrière-plan",album:"VoxFlow"})}catch(e){}
+}
+function start(){
+  if(aplayer&&aplayer.src&&!aplayer.paused)return; // un podcast joue déjà : la page reste active
+  if(!el){el=new Audio();el.loop=true;el.preload="auto";url=url||noiseWav();el.src=url}
+  el.play().then(()=>{meta();
+    try{navigator.mediaSession.setActionHandler("pause",()=>{if(vJob){vJob.c.vrun=false;save(false);vJob.ctl.abort();vJob=null}if(xJob&&xJob.ctl)try{$("xstop").click()}catch(e){}stopAll()});navigator.mediaSession.setActionHandler("play",()=>el&&el.play().catch(()=>{}))}catch(e){}
+  }).catch(()=>{});
+  clearInterval(tick);tick=setInterval(meta,5000);
+}
+function stopAll(){jobs.clear();clearInterval(tick);if(el){try{el.pause()}catch(e){}}
+  try{if(aplayer&&aplayer.src&&typeof podMediaSession==="function")podMediaSession()}catch(e){}}
+window.__vfBg=function(on,id,fn){
+  if(on){if(PREF.bg==="0")return;jobs.set(id,fn||(()=>"VoxFlow"));start()}
+  else{jobs.delete(id);if(!jobs.size)stopAll();else meta()}
+};
+// un podcast qui démarre prend le relais
+aplayer.addEventListener("play",()=>{if(el&&!el.paused){try{el.pause()}catch(e){}}});
+aplayer.addEventListener("pause",()=>{if(jobs.size)setTimeout(()=>{if(jobs.size&&aplayer.paused)start()},300)});
+window.__vfBgState=()=>({jobs:[...jobs.keys()],playing:!!(el&&!el.paused),label:label()});
 })();
 
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});
