@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0D110F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VoxFlow">
@@ -569,6 +572,8 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
 .plrow .n{width:22px;text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
 .plrow div{flex:1;min-width:0}.plrow b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plrow small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .plrow.cur b{color:#1DB954}
+.plimg{width:44px;height:44px;border-radius:4px;object-fit:cover;background:var(--g2);flex:none}
+#epbar2 input{flex:1;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}.epcount{font-size:12px;color:var(--mut);white-space:nowrap;align-self:center}
 </style>
 </head>
 <body>
@@ -608,7 +613,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   </div>
   <div id="pane7" hidden>
     <div class="hsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Podcast, chanson, lien YouTube, playlist Spotify…" aria-label="Rechercher"><button class="hpaste" id="hpaste" aria-label="Coller un lien">Coller</button></div>
-    <div class="hpills" id="hpills"><button data-f="all" class="on">Tout</button><button data-f="pod">Podcasts</button><button data-f="song">Chansons</button></div>
+    <div class="hpills" id="hpills"><button data-f="all" class="on">Tout</button><button data-f="pod">🎧 Podcasts</button><button data-f="song">🎵 Chansons</button><button data-f="yt">▶ YouTube</button></div>
     <div id="hres" hidden></div>
     <div id="hshelves">
       <section class="hsec" id="hResume" hidden><h3>Reprendre</h3><div class="hrow" id="hResumeRow"></div></section>
@@ -697,7 +702,11 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
             <option value="new">🕒 Plus récent → vieux</option>
             <option value="old">📅 Plus vieux → récent</option>
             <option value="pop">🔥 Recommandés</option>
+            <option value="num">🔢 Numéro 1 → fin</option>
           </select>
+        </div>
+        <div class="srow" id="epbar2" style="margin-top:5px" hidden>
+          <input id="epq" type="search" placeholder="Chercher un épisode (n° ou mot)…" aria-label="Chercher un épisode"><span class="epcount" id="epcount"></span>
         </div>
         <div class="sres" id="sres"></div>
       </div>
@@ -1340,9 +1349,10 @@ function jsonp(url){
   });
 }
 async function fetchCors(url){
-  const tries=[url,"https://corsproxy.io/?"+encodeURIComponent(url),"https://api.allorigins.win/raw?url="+encodeURIComponent(url)];
+  const tries=[url,"https://corsproxy.io/?url="+encodeURIComponent(url),"https://api.allorigins.win/raw?url="+encodeURIComponent(url),"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url)];
   for(const u of tries){
-    try{const r=await fetch(u);if(r.ok)return await r.text()}catch(e){}
+    const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),25000);
+    try{const r=await fetch(u,{signal:ctl.signal});if(r.ok){const t=await r.text();if(t&&!/^\s*\{"error":"A valid API key/.test(t))return t}}catch(e){}finally{clearTimeout(tm)}
   }
   throw new Error("CORS blocked");
 }
@@ -1370,7 +1380,7 @@ async function openPodcast(pod){
   curPodMeta=pod;$("epbar").hidden=false;$("sres").innerHTML='<div class="tip">Chargement des épisodes…</div>';
   let eps=[];
   // Try Apple lookup first (gives recommended/popular order + fast JSONP)
-  const lu=`https://itunes.apple.com/lookup?id=${encodeURIComponent(pod.id)}&media=podcast&entity=podcastEpisode&limit=30`;
+  const lu=`https://itunes.apple.com/lookup?id=${encodeURIComponent(pod.id)}&media=podcast&entity=podcastEpisode&limit=200`;
   try{
     let d=null;try{const r=await fetch(lu);if(r.ok)d=await r.json()}catch(e){}
     if(!d)d=await jsonp(lu);
@@ -1378,19 +1388,27 @@ async function openPodcast(pod){
       eps=d.results.filter(x=>x.wrapperType==="podcastEpisode"&&x.episodeUrl).map((x,i)=>({title:x.trackName,url:x.episodeUrl,art:x.artworkUrl600||x.artworkUrl160||"",date:Date.parse(x.releaseDate)||0,dur:Math.round((x.trackTimeMillis||0)/60000),rank:i+1}));
     }
   }catch(e){}
-  if(!eps.length&&pod.feed){
+  const fromFeed=async()=>{
     try{
       const xml=await fetchCors(pod.feed);
       const doc=new DOMParser().parseFromString(xml,"text/xml");
-      eps=[...doc.querySelectorAll("item")].slice(0,30).map((it,i)=>{
+      return [...doc.querySelectorAll("item")].map((it,i)=>{
         const enc=it.querySelector("enclosure");const u=enc&&enc.getAttribute("url");
         const im=[...it.getElementsByTagName("itunes:image")][0];return u?{title:it.querySelector("title")?.textContent||"Épisode",url:u,art:im?im.getAttribute("href")||"":"",date:Date.parse(it.querySelector("pubDate")?.textContent||"")||0,dur:0,rank:i+1}:null;
       }).filter(Boolean);
-    }catch(e){}
-  }
-  curEps=eps;
+    }catch(e){return []}
+  };
+  if(!eps.length&&pod.feed)eps=await fromFeed();
+  curEps=eps;epShow=60;$("epq").value="";$("epbar2").hidden=false;
   if(!eps.length){$("sres").innerHTML='<div class="tip">Impossible de charger les épisodes.</div>';return}
   renderEps();
+  // Liste complète : le flux RSS contient souvent tous les épisodes (ex. Easy German 1 → 700+)
+  if(pod.feed&&eps.length>=30){
+    $("epcount").textContent=eps.length+" épisodes · chargement de la liste complète…";
+    const all=await fromFeed();
+    if(curPodMeta===pod&&all.length>curEps.length){const byUrl=new Map(curEps.map(e=>[e.url,e]));all.forEach(e=>{const o=byUrl.get(e.url);if(o&&o.art&&!e.art)e.art=o.art});curEps=all;renderEps();toast(all.length+" épisodes chargés",false)}
+    else if(curPodMeta===pod)$("epcount").textContent=curEps.length+" épisodes";
+  }
 }
 // Vérifie à l'avance si l'épisode pourra être transcrit en entier (téléchargeable + MP3)
 const probeCache={};
@@ -1433,13 +1451,20 @@ function updateEpBadges(){
   const tip=$("probeTip");
   if(tip&&curProbe){const [t,c,title]=fullBadge(curEps[0]&&curEps[0].url,curProbe);tip.textContent=(c==="ok"?"📝 ":c==="no"?"🎧 ":"⚠️ ")+title+" (pour ce podcast).";tip.className="tip fb-"+c}
 }
+let epShow=60;
+const epNum=e=>{if(e.num!=null)return e.num;const m=String(e.title||"").match(/^\s*(?:#|Folge|Episode|Ep\.?)?\s*(\d{1,4})\b/i);e.num=m?+m[1]:null;return e.num};
 function renderEps(){
   const mode=$("epsort").value;
-  const list=[...curEps];
+  const q=($("epq").value||"").trim().toLowerCase();
+  let list=[...curEps];
+  if(q)list=list.filter(e=>/^\d+$/.test(q)?String(epNum(e))===q||String(e.title).includes(q):String(e.title).toLowerCase().includes(q));
   if(mode==="new")list.sort((a,b)=>b.date-a.date);
   else if(mode==="old")list.sort((a,b)=>a.date-b.date);
+  else if(mode==="num")list.sort((a,b)=>(epNum(a)??1e9)-(epNum(b)??1e9)||a.date-b.date);
   else list.sort((a,b)=>a.rank-b.rank);
-  $("sres").innerHTML=`<div class="tip" id="probeTip">Vérification : transcription complète possible ?…</div>`+list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><img src="${esc(e.art||(curPodMeta&&curPodMeta.art)||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("");
+  const total=list.length;$("epcount").textContent=(q?total+" / ":"")+curEps.length+" épisodes";
+  list=list.slice(0,epShow);
+  $("sres").innerHTML=`<div class="tip" id="probeTip">Vérification : transcription complète possible ?…</div>`+list.map((e,idx)=>`<button class="sitem" data-ep="${idx}" data-url="${esc(e.url)}" data-t="${esc(e.title)}"><img src="${esc(e.art||(curPodMeta&&curPodMeta.art)||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="sm"><div class="st">▶ ${esc(e.title)}</div><div class="ss">${e.date?new Date(e.date).toLocaleDateString("fr-CH"):""}${e.dur?" · "+e.dur+" min":""}</div></div></button>`).join("")+(total>epShow?`<button class="pbtn" id="epmore" style="width:100%;margin-top:6px">Afficher plus (${total-epShow} restants)</button>`:"");
   curProbe=null;updateEpBadges();
   if(list[0])probeUrl(list[0].url).then(r=>{curProbe=r;updateEpBadges()});
 }
@@ -1447,9 +1472,11 @@ $("psearchGo").addEventListener("click",()=>searchPodcasts($("pquery").value));
 $("pquery").addEventListener("keydown",e=>{if(e.key==="Enter")searchPodcasts($("pquery").value)});
 $("psort").addEventListener("change",renderPods);
 $("epsort").addEventListener("change",renderEps);
-$("epback").addEventListener("click",()=>{$("epbar").hidden=true;renderPods()});
+$("epback").addEventListener("click",()=>{$("epbar").hidden=true;$("epbar2").hidden=true;renderPods()});
+let epqT=null;$("epq").addEventListener("input",()=>{clearTimeout(epqT);epqT=setTimeout(()=>{epShow=60;renderEps()},250)});
 $("qchips").addEventListener("click",e=>{const b=e.target.closest(".qchip");if(!b)return;$("pquery").value=b.dataset.q;searchPodcasts(b.dataset.q)});
 $("sres").addEventListener("click",e=>{
+  if(e.target.closest("#epmore")){epShow+=100;renderEps();return}
   const b=e.target.closest(".sitem");if(!b)return;
   if(b.dataset.pid){const pod=curPods.find(x=>String(x.id)===b.dataset.pid);if(pod)openPodcast(pod)}
   else if(b.dataset.url){loadPodcastSrc(b.dataset.url,b.dataset.t,false,curPodMeta&&curPodMeta.name);$("podsearch").hidden=true}
@@ -1461,7 +1488,7 @@ let podCtx=null,podSrcNode=null,podAnalyser=null,podDest=null,podDelay=null;
 const POD_LEAD=4.0; // l'IA entend le podcast 4 s avant l'utilisateur
 let podRunning=false,podVoiceSync=true,podProxyStep=0,podOrigUrl="",podIsLocal=false;
 let podVadTimer=null,podRec=null,podSeq=0,podNextCommit=1,podResults=new Map(),podCtxWords=[];
-const speeds=[0.75,1,1.25,1.5];let spIdx=1;
+const speeds=[0.5,0.75,1,1.25,1.5];let spIdx=2;
 
 function podProject(name){
   let p=P.find(x=>x.pod===name);
@@ -3380,7 +3407,10 @@ function resRender(){
   $("hres").innerHTML=h;
 }
 $("hres").addEventListener("click",e=>{
-  if(e.target.closest("#hBack")){$("hq").value="";homeSearch("");return}
+  if(e.target.closest("#hBack")){$("hq").value="";hFilter="all";$("hpills").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.f==="all"));homeSearch("");homeRender();return}
+  const cq=e.target.closest(".kcard[data-q]");if(cq){openPodSearch(cq.dataset.q);return}
+  const cid=e.target.closest("[data-id]");if(cid&&!e.target.closest(".plrow")){const f=find(cid.dataset.id);if(f){openChat(f.c,f.p);return}}
+  const cpl=e.target.closest(".pcard[data-pl]");if(cpl){window.__vfShowPlaylist(cpl.dataset.pl);return}
   const p=e.target.closest("[data-pi]");if(p){const pod=hLast.pods[+p.dataset.pi];setView("chat");setSrcMode("pod");$("podsearch").hidden=false;$("podurl").hidden=true;curPods=hLast.pods;openPodcast(pod);return}
   const s=e.target.closest("[data-si]");if(s)openSong(hLast.songs[+s.dataset.si]);
 });
@@ -3388,7 +3418,32 @@ let hT=null;
 $("hq").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(hT);homeSearch($("hq").value)}});
 $("hq").addEventListener("input",()=>{clearTimeout(hT);const v=$("hq").value;if(!v.trim()){homeSearch("");return}if(spotId(v)||ytIdOf(v)&&/youtu/.test(v))return;hT=setTimeout(()=>homeSearch(v),650)});
 $("hpaste").addEventListener("click",async()=>{try{const t=await navigator.clipboard.readText();if(t){$("hq").value=t.trim();homeSearch(t)}else $("hq").focus()}catch(e){$("hq").focus();toast("Colle le lien dans la barre de recherche",false)}});
-$("hpills").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;hFilter=b.dataset.f;$("hpills").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));if(!$("hres").hidden)resRender()});
+$("hpills").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;hFilter=b.dataset.f;$("hpills").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+  if($("hq").value.trim()&&hFilter!=="yt"){resRender();return}
+  if(hFilter==="all"){$("hres").hidden=true;$("hshelves").hidden=false;homeRender();return}
+  catRender(hFilter)});
+// Pages par catégorie : mes podcasts, mes chansons et playlists, mes vidéos YouTube
+function catRender(f){
+  $("hshelves").hidden=true;$("hres").hidden=false;const all=allChats();let h="";
+  const grid=items=>`<div class="kgrid">${items}</div>`;
+  if(f==="pod"){
+    const cache=window.__vfArtCache?window.__vfArtCache():{};
+    const mineP=P.filter(p=>p.pod&&!NOT_POD.test(p.name));
+    h+=`<div class="rh">Mes podcasts<small>${mineP.length}</small></div>`+(mineP.length?grid(mineP.map(p=>`<button class="kcard" data-q="${esc(p.name)}">${window.__vfThumb({id:"_"+p.name,title:p.name,kind:"podcast",art:p.art||cache[p.name]||""},null,"")}<b>${esc(p.name)}</b><small>${p.chats.length} épisode${p.chats.length>1?"s":""} écouté${p.chats.length>1?"s":""}</small></button>`).join("")):'<p class="tip">Cherche un podcast dans la barre en haut.</p>');
+    h+=`<div class="rh">Suggestions</div>`+grid(PODS_SUG.map(n=>`<button class="kcard" data-q="${esc(n)}">${window.__vfThumb({id:"_"+n,title:n,kind:"podcast",art:cache[n]||""},null,"")}<b>${esc(n)}</b><small>Podcast</small></button>`).join(""));
+  }else if(f==="song"){
+    const pls=window.__vfPlaylists?window.__vfPlaylists():[];
+    if(pls.length)h+=`<div class="rh">Playlists Spotify<small>${pls.length}</small></div><div class="hrow">${pls.map(pl=>`<button class="pcard" data-pl="${esc(pl.id)}"><span class="th" style="background:linear-gradient(145deg,#1DB954,#0D110F)">${pl.img?`<img src="${esc(pl.img)}" alt="" loading="lazy">`:`<span class="thi">🎵</span>`}</span><b>${esc(pl.name)}</b><small>${pl.tracks.length} titres</small></button>`).join("")}</div>`;
+    const songs=all.filter(c=>c.song).sort((a,b)=>b.at-a.at);
+    h+=`<div class="rh">Mes chansons<small>${songs.length}</small></div>`+(songs.length?grid(songs.map(c=>`<button class="kcard" data-id="${esc(c.id)}">${window.__vfThumb(c,null,"")}<b>${esc(c.song.title)}</b><small>${esc(c.song.artist)}</small></button>`).join("")):'<p class="tip">Colle un lien Spotify (chanson ou playlist) ou cherche un titre.</p>');
+  }else if(f==="yt"){
+    const vids=all.filter(c=>c.vid&&!c.song).sort((a,b)=>b.at-a.at);
+    h+=`<div class="rh">Mes vidéos<small>${vids.length}</small></div>`+(vids.length?`<div class="rlist">${vids.map(c=>`<button class="hcard wide" style="width:100%" data-id="${esc(c.id)}">${window.__vfThumb(c,null,"")}<b>${esc(c.title)}</b><small>${fmt(c.at)} · ${(c.segs||[]).length} sous-titres${c.vdone?"":" · en cours"}</small></button>`).join("")}</div>`:'<p class="tip">Colle un lien YouTube dans la barre en haut.</p>');
+  }
+  h+='<p class="tip" style="margin-top:12px"><button class="lnk" id="hBack">← Retour à l\'accueil</button></p>';
+  $("hres").innerHTML=h;
+  if(f==="pod"){const need=[...P.filter(p=>p.pod&&!NOT_POD.test(p.name)&&!p.art).map(p=>p.name),...PODS_SUG];if(window.__vfFillArt)window.__vfFillArt(need,()=>{if(view==="home"&&hFilter==="pod"&&!$("hq").value.trim())catRender("pod")})}
+}
 // ---- Pont Spotify : oEmbed → titre → iTunes (chanson) ou recherche de podcast
 async function spotifyBridge(sp){
   if(sp.type==="playlist"||sp.type==="album"){$("hq").value="";await window.__vfSpPlaylist(sp);return}
@@ -3617,7 +3672,7 @@ $("mpBtn").addEventListener("click",()=>{if(aplayer.src){if(aplayer.paused)aplay
 // ---- Partage Android vers VoxFlow (?url= / ?text=) et démarrage sur Découvrir
 const qs=new URLSearchParams(location.search);const shared=qs.get("url")||qs.get("text")||qs.get("spotify")||"";
 setView("home");
-if(shared){const m=shared.match(/https?:\/\/\S+/);const u=m?m[0]:shared;setTimeout(()=>{$("hq").value=u;homeSearch(u)},300)}
+if(shared){const m=shared.match(/https?:\/\/\S+/);const u=m?m[0]:shared;try{history.replaceState(null,"",location.pathname)}catch(e){}setTimeout(()=>{$("hq").value=u;homeSearch(u)},300)}
 })();
 
 
@@ -3794,30 +3849,55 @@ function plSave(a){try{localStorage.setItem(PLK,JSON.stringify(a.slice(0,30)))}c
 function findKey(o,k,depth=0){if(!o||typeof o!=="object"||depth>12)return null;if(Array.isArray(o[k]))return o;for(const v of Object.values(o)){const r=findKey(v,k,depth+1);if(r)return r}return null}
 window.__vfSpPlaylist=async function(sp){
   toast("Import de la playlist Spotify…",false);
-  let html="";try{html=await fetchCors(`https://open.spotify.com/embed/${sp.type}/${sp.id}`)}catch(e){}
+  const eu=`https://open.spotify.com/embed/${sp.type}/${sp.id}`;
+  const parseHtml=html=>{try{const m=String(html||"").match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);return m?findKey(JSON.parse(m[1]),"trackList"):null}catch(e){return null}};
   let ent=null;
-  try{const m=html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);if(m)ent=findKey(JSON.parse(m[1]),"trackList")}catch(e){}
-  if(!ent||!ent.trackList.length){toast("Playlist introuvable : elle doit être publique",false);return null}
+  // 1) lecteur Spotify via le relais Jina (autorisé depuis le navigateur), 2) autres relais
+  try{const r=await fetch("https://r.jina.ai/"+eu,{headers:{"X-Return-Format":"html"}});if(r.ok)ent=parseHtml(await r.text())}catch(e){}
+  if(!ent){try{ent=parseHtml(await fetchCors(eu))}catch(e){}}
+  if(!ent){ // 3) version texte (sans identifiants Spotify)
+    try{const r=await fetch("https://r.jina.ai/"+eu);if(r.ok){const md=await r.text();const tl=[];const re=/^\s*\d+\.\s+###\s+(.+?)\s*\n+\s*####\s+(?:E\s+)?(.+?)\s*\n+\s*(\d{1,2}):(\d{2})/gm;let m;while((m=re.exec(md)))tl.push({title:m[1].trim(),subtitle:m[2].trim(),uri:"",duration:(+m[3]*60+ +m[4])*1000});
+      const tm=md.match(/^Title:\s*(.+?)(?:\s+-\s+Spotify.*)?$/m);if(tl.length)ent={name:tm?tm[1].trim():"Playlist Spotify",trackList:tl}}}catch(e){}
+  }
+  if(!ent||!ent.trackList.length){toast("Impossible de lire cette playlist pour l'instant (Spotify ou le relais ne répond pas). Réessaie dans un moment.",false);return null}
   const img=(ent.coverArt&&ent.coverArt.sources&&ent.coverArt.sources[0]&&ent.coverArt.sources[0].url)||(ent.visualIdentity&&ent.visualIdentity.image&&ent.visualIdentity.image[0]&&ent.visualIdentity.image[0].url)||"";
   const pl={id:sp.id,type:sp.type,name:ent.name||ent.title||"Playlist Spotify",img,at:Date.now(),
-    tracks:ent.trackList.map(t=>({title:t.title||"",artist:t.subtitle||"",spid:String(t.uri||"").split(":").pop(),dur:Math.round((t.duration||0)/1000)})).filter(t=>t.title&&t.spid)};
-  const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);
+    tracks:ent.trackList.map(t=>({title:t.title||"",artist:String(t.subtitle||"").replace(/,(?=\S)/g,", "),spid:String(t.uri||"").split(":").pop(),dur:Math.round((t.duration||0)/1000),preview:t.audioPreview&&t.audioPreview.url||""})).filter(t=>t.title)};
+  const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);toast(pl.tracks.length+" titres importés ✓",false);
   showPlaylist(pl);return pl;
 };
 function showPlaylist(pl){
   setView("home");$("hshelves").hidden=true;$("hres").hidden=false;
   $("hres").innerHTML=`<div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div style="margin-top:8px"><button class="pbtn spot" id="plPlay" data-pl="${esc(pl.id)}">▶ Lire</button></div></div></div>`+
-    pl.tracks.map((t,i)=>`<button class="plrow${S.song&&S.song.spotify===t.spid?" cur":""}" data-pl="${esc(pl.id)}" data-i="${i}"><span class="n">${i+1}</span><div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("")+
+    pl.tracks.map((t,i)=>`<button class="plrow${S.song&&t.spid&&S.song.spotify===t.spid?" cur":""}" data-pl="${esc(pl.id)}" data-i="${i}"><span class="n">${i+1}</span><img class="plimg" data-k="${i}" src="${esc(t.img||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("")+
     '<p class="tip" style="margin-top:12px"><button class="lnk" id="hBack">← Retour à l\'accueil</button></p>';
   window.scrollTo(0,0);
+  plFillArt(pl);
+}
+// Pochette de chaque titre : oEmbed Spotify (ou iTunes si pas d'identifiant)
+const SPA="lt-sparts";let spArt={};try{spArt=JSON.parse(localStorage.getItem(SPA)||"{}")}catch(e){}
+async function trackArt(t){
+  const k=t.spid||("q:"+t.title+"|"+t.artist);if(spArt[k]!==undefined)return spArt[k];
+  let u="";
+  if(t.spid){try{const r=await fetch("https://open.spotify.com/oembed?url="+enc("https://open.spotify.com/track/"+t.spid));if(r.ok){const j=await r.json();u=j.thumbnail_url||""}}catch(e){}}
+  if(!u){try{const u2="https://itunes.apple.com/search?media=music&entity=song&limit=1&term="+enc(t.title+" "+t.artist);let d=null;try{const r=await fetch(u2);if(r.ok)d=await r.json()}catch(e){}if(!d)try{d=await jsonp(u2)}catch(e){}const x=d&&d.results&&d.results[0];if(x)u=(x.artworkUrl100||"").replace(/\d+x\d+bb/,"300x300bb")}catch(e){}}
+  spArt[k]=u;try{localStorage.setItem(SPA,JSON.stringify(spArt))}catch(e){}
+  return u;
+}
+window.__vfTrackArt=trackArt;
+async function plFillArt(pl){
+  const todo=pl.tracks.map((t,i)=>[t,i]).filter(([t])=>!t.img);let changed=false,k=0;
+  const worker=async()=>{while(k<todo.length){const [t,i]=todo[k++];const u=await trackArt(t);if(u){t.img=u;changed=true;const im=document.querySelector(`.plimg[data-k="${i}"]`);if(im&&$("hres").contains(im)){im.src=u;im.style.visibility=""}}}};
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(changed){const all=plAll().map(x=>x.id===pl.id?pl:x);plSave(all)}
 }
 window.__vfShowPlaylist=id=>{const pl=plAll().find(x=>x.id===id);if(pl)showPlaylist(pl)};
 window.__vfPlaylists=plAll;
 function playTrack(pl,i){
   const t=pl.tracks[i];if(!t)return;
-  const r={trackId:"sp"+t.spid,trackName:t.title,artistName:t.artist,artworkUrl100:pl.img,previewUrl:"",trackTimeMillis:t.dur*1000};
-  window.__vfOpenSong(r,{spotify:t.spid,proj:"🎵 "+pl.name.slice(0,40)});
-  if(S.song){S.song.pl={id:pl.id,i};S.song.spotify=t.spid;if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();window.__vfSpOpen&&window.__vfSpOpen(S)}
+  const r={trackId:t.spid?"sp"+t.spid:"q"+(t.title+t.artist).replace(/\W+/g,"").slice(0,40),trackName:t.title,artistName:t.artist,artworkUrl100:t.img||pl.img,previewUrl:t.preview||"",trackTimeMillis:t.dur*1000};
+  window.__vfOpenSong(r,{spotify:t.spid||"",proj:"🎵 "+pl.name.slice(0,40)});
+  if(S.song){S.song.pl={id:pl.id,i};if(t.spid)S.song.spotify=t.spid;if(t.img)S.song.img=t.img;else if(!S.song.img&&pl.img)S.song.img=pl.img;save(false);window.__vfSongShow&&window.__vfSongShow();if(t.spid&&window.__vfSpOpen)window.__vfSpOpen(S)}
 }
 window.__vfPlayTrack=(id,i)=>{const pl=plAll().find(x=>x.id===id);if(pl)playTrack(pl,i)};
 $("hres").addEventListener("click",e=>{
@@ -3844,6 +3924,8 @@ if(window.__ltHasClaude){
 ensureEngines();
 const defer=window.requestIdleCallback||(fn=>setTimeout(fn,300));
 defer(()=>{
+  try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+  if(document.querySelector('link[rel="manifest"]'))return;
   try{
     const c=document.createElement("canvas");c.width=c.height=512;
     const x=c.getContext("2d");x.fillStyle="#c96442";x.fillRect(0,0,512,512);
