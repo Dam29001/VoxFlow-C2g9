@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0D110F">
+<title>VoxFlow Pro — Enfants, Tonies, Musique & 4 Langues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Source Serif 4"', 'Georgia', 'serif']
+      },
+      colors: {
+        canvas: '#0D110F',
+        surface: '#151B18',
+        elevated: '#1E2622',
+        accent: '#3B8B5E',
+        accentBright: '#4ADE80',
+        ink: '#EDF2EF',
+        sage: '#8FA396'
+      }
+    }
+  }
+};
+</script>
+<style>
+  :root {
+    --canvas: #0D110F;
+    --surface: #151B18;
+    --elevated: #1E2622;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #3B8B5E;
+    --accent-bright: #4ADE80;
+    --ink: #EDF2EF;
+    --sage: #8FA396;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; min-width: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .tabular { font-variant-numeric: tabular-nums; }
+  .hairline { border: 1px solid var(--border); }
+  .hairline-b { border-bottom: 1px solid var(--border); }
+  .hairline-t { border-top: 1px solid var(--border); }
+  .hairline-r { border-right: 1px solid var(--border); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Tactile Spring Buttons */
+  .btn-spring {
+    transition: transform 160ms var(--spring), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .btn-spring:active { transform: scale(0.95); }
+
+  /* Desktop Sidebar */
+  #desktopSidebar { width: 240px; transition: width 300ms var(--spring); }
+  #desktopSidebar.collapsed { width: 74px; }
+  #desktopSidebar.collapsed .side-text { display: none; }
+  #mainColumn { transition: padding-left 300ms var(--spring); }
+  @media (min-width: 768px) {
+    #mainColumn { padding-left: 240px; }
+    #mainColumn.side-collapsed { padding-left: 74px; }
+    #miniPlayer { left: 256px; right: 92px; }
+    #miniPlayer.side-collapsed { left: 90px; }
+  }
+
+  /* App Shell Push Effect when Player Page Opens */
+  #appShell {
+    transition: transform 420ms var(--spring), opacity 380ms var(--spring);
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+  #appShell.pushed {
+    transform: scale(0.94);
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* Dedicated Slide-In Player Page (Strictly Locked to 100dvh) */
+  #playerPage {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    z-index: 60;
+    background: var(--canvas);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(102%);
+    transition: transform 420ms var(--spring);
+    will-change: transform;
+  }
+  #playerPage.open { transform: translateX(0); }
+
+  /* Directional Page Transitions */
+  @keyframes slideFromRight {
+    from { opacity: 0; transform: translateX(24px) scale(0.98); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  @keyframes slideFromLeft {
+    from { opacity: 0; transform: translateX(-24px) scale(0.98); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  .enter-right { animation: slideFromRight 340ms var(--spring) both; }
+  .enter-left { animation: slideFromLeft 340ms var(--spring) both; }
+
+  /* Media Card */
+  .media-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: transform 220ms var(--spring), background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease;
+  }
+  .media-card:hover {
+    transform: translateY(-3px);
+    background: var(--elevated);
+    border-color: rgba(74, 222, 128, 0.3);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
+  }
+  .media-card .cover-img { transition: transform 400ms var(--spring); }
+  .media-card:hover .cover-img { transform: scale(1.05); }
+
+  /* 2:3 Audiobook Cover with Spine Lighting */
+  .book-cover {
+    aspect-ratio: 2 / 3;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 10px 0 16px -6px rgba(0,0,0,0.7), inset 2px 0 0 rgba(255,255,255,0.16), 0 8px 20px rgba(0,0,0,0.4);
+  }
+  .book-cover::before {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: 9px; width: 1px;
+    background: rgba(0,0,0,0.45);
+    box-shadow: 1px 0 0 rgba(255,255,255,0.14);
+    z-index: 3; pointer-events: none;
+  }
+
+  /* Sliding Pill */
+  .sliding-pill {
+    position: absolute;
+    transition: transform 320ms var(--spring), width 320ms var(--spring);
+    pointer-events: none;
+  }
+
+  /* 5-Bar Live Equalizer */
+  .eq-5 { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .eq-5 span {
+    width: 2.5px; border-radius: 99px; background: var(--accent-bright); height: 4px;
+    transition: height 150ms ease;
+  }
+  .eq-5.playing span:nth-child(1) { animation: eqWave 0.60s ease-in-out 0.00s infinite alternate; }
+  .eq-5.playing span:nth-child(2) { animation: eqWave 0.48s ease-in-out 0.12s infinite alternate; }
+  .eq-5.playing span:nth-child(3) { animation: eqWave 0.70s ease-in-out 0.24s infinite alternate; }
+  .eq-5.playing span:nth-child(4) { animation: eqWave 0.52s ease-in-out 0.08s infinite alternate; }
+  .eq-5.playing span:nth-child(5) { animation: eqWave 0.64s ease-in-out 0.18s infinite alternate; }
+  @keyframes eqWave {
+    0% { height: 3px; opacity: 0.6; }
+    100% { height: 14px; opacity: 1; }
+  }
+
+  /* Top-of-Player Scrubbing Bar */
+  .scrub-zone { padding: 8px 0; cursor: pointer; position: relative; touch-action: none; }
+  .scrub-track {
+    height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px;
+    position: relative; transition: height 160ms var(--spring);
+  }
+  .scrub-zone:hover .scrub-track, .scrub-zone.dragging .scrub-track { height: 8px; }
+  .scrub-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    border-radius: 99px; position: relative; transition: width 100ms linear;
+  }
+  .scrub-knob {
+    position: absolute; right: -6px; top: 50%; transform: translateY(-50%) scale(0.95);
+    width: 13px; height: 13px; border-radius: 50%; background: #EDF2EF;
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.3);
+    transition: transform 160ms var(--spring);
+  }
+  .scrub-zone:hover .scrub-knob, .scrub-zone.dragging .scrub-knob { transform: translateY(-50%) scale(1.15); }
+
+  /* Dual-Language Subtitles */
+  .t-line {
+    border-left: 3px solid transparent;
+    border-radius: 14px;
+    padding: 11px 14px;
+    cursor: pointer;
+    opacity: 1;
+    transition: opacity 220ms var(--spring), background-color 220ms var(--spring), border-color 220ms var(--spring);
+  }
+  .t-line:hover { background: rgba(255,255,255,0.035); }
+  .t-line.active {
+    background: rgba(59, 139, 94, 0.13);
+    border-left-color: var(--accent);
+  }
+  #pTranscriptList.focus-on .t-line { opacity: 0.30; }
+  #pTranscriptList.focus-on .t-line:hover { opacity: 0.70; }
+  #pTranscriptList.focus-on .t-line.active {
+    opacity: 1;
+    background: var(--elevated);
+    border-left-color: var(--accent-bright);
+  }
+  .src-word {
+    display: inline; border-radius: 4px; padding: 0 2px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .src-word:hover { background-color: rgba(59, 139, 94, 0.42); color: #FFFFFF; }
+
+  /* Persistent Mini Player */
+  #miniPlayer {
+    transform: translateY(160%);
+    transition: transform 360ms var(--spring), left 300ms var(--spring);
+  }
+  #miniPlayer.visible { transform: translateY(0); }
+
+  /* Floating Dictaphone FAB */
+  @keyframes fabPulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+    70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+  #dictaphoneFab.recording {
+    background-color: #DC2626;
+    animation: fabPulse 1.4s infinite;
+  }
+
+  /* Slide-Up Dictaphone Studio Sheet */
+  #dictaphoneSheet {
+    transition: transform 380ms var(--spring), opacity 300ms var(--spring);
+    transform: translateY(104%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #dictaphoneSheet.open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 3D Flip Flashcard */
+  .perspective { perspective: 1000px; }
+  .flip-card {
+    position: relative; width: 100%; height: 210px;
+    transform-style: preserve-3d; transition: transform 440ms var(--spring);
+  }
+  .flip-card.flipped { transform: rotateY(180deg); }
+  .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip-back { transform: rotateY(180deg); }
+
+  /* Modals & Popovers */
+  .modal-backdrop { transition: opacity 200ms var(--spring); }
+  .modal-backdrop.hidden-modal { opacity: 0; pointer-events: none; }
+  .modal-box { transition: transform 240ms var(--spring), opacity 200ms var(--spring); }
+  .modal-backdrop.hidden-modal .modal-box { transform: scale(0.95) translateY(10px); opacity: 0; }
+
+  #wordPopover { transition: opacity 160ms var(--spring), transform 200ms var(--spring); }
+  #wordPopover.pop-hidden { opacity: 0; transform: translateY(6px) scale(0.96); pointer-events: none; }
+
+  #toast { transition: opacity 180ms var(--spring), transform 240ms var(--spring); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* YouTube Container Modes */
+  #ytHostWrap.yt-hidden-mode {
+    position: fixed; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; bottom: 0; left: 0; z-index: -1;
+  }
+  #ytHostWrap.yt-visible-mode {
+    position: relative; width: 240px; height: 144px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border);
+  }
+  @media (min-width: 640px) {
+    #ytHostWrap.yt-visible-mode { width: 320px; height: 180px; }
+  }
+  #spotifyEmbedWrap {
+    width: 300px; height: 152px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: #151B18;
+  }
+  @media (min-width: 640px) {
+    #spotifyEmbedWrap { width: 340px; height: 152px; }
+  }
+</style>
+</head>
+<body class="bg-canvas text-ink selection:bg-accent/30 selection:text-white">
+
+<!-- HTML5 Audio Element for iTunes 30s Previews -->
+<audio id="previewAudio" preload="auto" crossorigin="anonymous"></audio>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="appShell" class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- Desktop Left Sidebar -->
+  <aside id="desktopSidebar" class="hidden md:flex fixed top-0 bottom-0 left-0 bg-surface hairline-r z-30 flex-col select-none">
+    <div class="h-14 px-4 flex items-center justify-between hairline-b shrink-0">
+      <div class="flex items-center gap-2.5 overflow-hidden">
+        <div class="w-8 h-8 rounded-xl bg-accent flex items-center justify-center font-extrabold text-[13px] text-canvas shrink-0">VF</div>
+        <div class="side-text truncate">
+          <div class="font-bold text-[15px] tracking-tight leading-none text-ink">VoxFlow Pro</div>
+          <div class="text-[11px] text-sage mt-0.5 font-medium">Audio, Tonies & 4 Langues</div>
+        </div>
+      </div>
+      <button id="collapseSideBtn" class="btn-spring w-7 h-7 rounded-lg bg-elevated hairline flex items-center justify-center text-sage hover:text-ink shrink-0" title="Réduire le menu">
+        <svg id="collapseIco" class="w-3.5 h-3.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+    </div>
+
+    <nav id="desktopNav" class="relative p-3 space-y-1 flex-1">
+      <div id="sidePill" class="sliding-pill left-3 right-3 h-11 rounded-xl bg-elevated hairline"></div>
+      <button data-page="home" class="nav-link btn-spring relative z-10 w-full h-11 px-3 rounded-xl flex items-center gap-3 text-[13.5px] font-semibold">
+        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="side-text">Découvrir</span>
+      </button>
+      <button data-page="kids" class="nav-link btn-spring relative z-10 w-full h-11 px-3 rounded-xl flex items-center gap-3 text-[13.5px] font-semibold">
+        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span class="side-text">Enfants & Tonies</span>
+        <span id="sideTonieBadge" class="side-text ml-auto text-[11px] tabular px-1.5 py-0.5 rounded-md bg-accent/20 text-accentBright">18</span>
+      </button>
+      <button data-page="library" class="nav-link btn-spring relative z-10 w-full h-11 px-3 rounded-xl flex items-center gap-3 text-[13.5px] font-semibold">
+        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span class="side-text">Bibliothèque</span>
+        <span id="sideCardBadge" class="side-text ml-auto text-[11px] tabular px-1.5 py-0.5 rounded-md bg-elevated text-sage">5</span>
+      </button>
+      <button data-page="settings" class="nav-link btn-spring relative z-10 w-full h-11 px-3 rounded-xl flex items-center gap-3 text-[13.5px] font-semibold">
+        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="side-text">Réglages API</span>
+        <span id="sideApiDot" class="side-text ml-auto w-2 h-2 rounded-full bg-amber-400"></span>
+      </button>
+    </nav>
+
+    <div class="p-3 hairline-t">
+      <div class="side-text text-[11px] font-semibold text-sage uppercase tracking-wider mb-1.5">Langue cible</div>
+      <div class="side-text grid grid-cols-4 gap-1 p-1 rounded-xl bg-canvas hairline">
+        <button data-tlang="fr" class="tlang-btn btn-spring py-1 rounded-lg text-[11px] font-bold">FR</button>
+        <button data-tlang="en" class="tlang-btn btn-spring py-1 rounded-lg text-[11px] font-bold">EN</button>
+        <button data-tlang="de" class="tlang-btn btn-spring py-1 rounded-lg text-[11px] font-bold">DE</button>
+        <button data-tlang="es" class="tlang-btn btn-spring py-1 rounded-lg text-[11px] font-bold">ES</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Column -->
+  <div id="mainColumn" class="flex-1 flex flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 h-14 px-4 sm:px-6 bg-canvas/90 backdrop-blur-md hairline-b flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 md:hidden">
+        <div class="w-7 h-7 rounded-lg bg-accent flex items-center justify-center font-extrabold text-[11px] text-canvas">VF</div>
+        <span class="font-bold text-[15px] tracking-tight">VoxFlow Pro</span>
+      </div>
+      <div class="hidden md:flex items-center gap-2 text-[12px] text-sage">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface hairline">
+          <span class="w-1.5 h-1.5 rounded-full bg-accentBright"></span>
+          <span>iTunes + LRCLIB</span>
+        </span>
+        <span id="headerYtPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface hairline text-sage">Aperçu 30s</span>
+        <span id="headerGemPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface hairline text-sage">Gemini : À configurer</span>
+      </div>
+      <button data-page="settings" class="btn-spring h-8 px-3 rounded-xl bg-surface hover:bg-elevated hairline text-[12px] font-semibold text-ink flex items-center gap-1.5 shrink-0">
+        <span>⚙</span>
+        <span>Réglages API</span>
+      </button>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-44 md:pb-28">
+
+      <!-- ==================== PAGE 1: DÉCOUVRIR ==================== -->
+      <section id="page-home" class="space-y-7">
+        <!-- Prominent Live Top Search Bar -->
+        <div class="space-y-3">
+          <div class="flex items-center gap-2">
+            <div class="relative group flex-1">
+              <svg class="w-5 h-5 text-sage group-focus-within:text-accentBright absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+              <input id="homeSearchInput" type="text" autocomplete="off" placeholder="Coller un lien Spotify ou chercher une chanson (iTunes), comptine, Tonie..." class="w-full h-12 pl-12 pr-24 rounded-2xl bg-surface hover:bg-elevated focus:bg-elevated hairline focus:border-accent text-[14.5px] text-ink placeholder:text-sage/70 focus:outline-none transition-all">
+              <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                <span id="homeSearchSpinner" class="hidden w-4 h-4 border-2 border-accentBright border-t-transparent rounded-full animate-spin"></span>
+                <button id="homeSearchClear" class="hidden btn-spring w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-ink flex items-center justify-center" aria-label="Effacer">✕</button>
+                <kbd class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-canvas hairline text-[11px] font-semibold text-sage">⌘K</kbd>
+              </div>
+            </div>
+            <button id="pasteSpotifyBtn" class="btn-spring h-12 px-3.5 rounded-2xl bg-surface hover:bg-elevated hairline text-[12.5px] font-semibold text-ink flex items-center gap-2 shrink-0" title="Coller un lien Spotify">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#1DB954] shrink-0"></span>
+              <span class="hidden sm:inline">Coller lien Spotify</span>
+              <span class="sm:hidden">Spotify</span>
+            </button>
+          </div>
+
+          <!-- Instant Spotify Link Detection Card -->
+          <div id="spotifyDetectCard" class="hidden p-3.5 rounded-2xl bg-[#1DB954]/10 border border-[#1DB954]/35 flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-[#1DB954] text-canvas flex items-center justify-center font-extrabold text-[13px] shrink-0">SP</div>
+              <div class="min-w-0">
+                <div class="text-[13.5px] font-bold text-ink truncate">Lien Spotify détecté</div>
+                <div id="spotifyDetectSub" class="text-[12px] text-sage truncate">Smart Bridge : oEmbed → iTunes → LRCLIB → 4 Langues</div>
+              </div>
+            </div>
+            <button id="launchSpotifyBridgeBtn" class="btn-spring h-9 px-4 rounded-xl bg-[#1DB954] hover:bg-[#1ed760] text-canvas font-bold text-[12.5px] shrink-0">
+              Ouvrir dans le lecteur synchronisé →
+            </button>
+          </div>
+
+          <!-- Quick Filter Pills -->
+          <div id="homeFilterPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button data-hfilter="all" class="hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Tout</button>
+            <button data-hfilter="kids" class="hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Enfants</button>
+            <button data-hfilter="song" class="hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Chansons</button>
+            <button data-hfilter="podcast" class="hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Podcasts</button>
+            <button data-hfilter="audiobook" class="hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Livres Audio</button>
+          </div>
+        </div>
+
+        <!-- Inline Live Search / Filtered Results -->
+        <div id="homeLiveResultsWrap" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 id="homeLiveTitle" class="text-[16px] font-bold tracking-tight text-ink">Résultats</h2>
+            <span id="homeLiveCount" class="text-[12px] text-sage tabular">0 titres</span>
+          </div>
+          <div id="homeLiveGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </div>
+
+        <!-- Default Front Page Shelves -->
+        <div id="homeDefaultShelves" class="space-y-8">
+          <!-- Quick Suggestion Chips -->
+          <div class="space-y-2">
+            <div class="text-[11.5px] font-semibold uppercase tracking-wider text-sage">Recherches rapides en direct</div>
+            <div id="suggestionChips" class="flex flex-wrap gap-2">
+              <button id="demoSpotifyChip" class="btn-spring px-3.5 py-1.5 rounded-xl bg-[#1DB954]/15 hover:bg-[#1DB954]/25 border border-[#1DB954]/35 text-[12.5px] font-semibold text-[#4ADE80] flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#1DB954]"></span>
+                <span>Tester lien Spotify : 99 Luftballons</span>
+              </button>
+              <button data-q="Simone Sommerland Aramsamsam" class="sugg-chip btn-spring px-3.5 py-1.5 rounded-xl bg-surface hover:bg-elevated hairline text-[12.5px] font-medium text-ink">Aramsamsam (DE)</button>
+              <button data-q="Henri Dès" class="sugg-chip btn-spring px-3.5 py-1.5 rounded-xl bg-surface hover:bg-elevated hairline text-[12.5px] font-medium text-ink">Henri Dès (FR)</button>
+              <button data-q="Nena 99 Luftballons" class="sugg-chip btn-spring px-3.5 py-1.5 rounded-xl bg-surface hover:bg-elevated hairline text-[12.5px] font-medium text-ink">Nena · 99 Luftballons</button>
+              <button data-q="Stromae Papaoutai" class="sugg-chip btn-spring px-3.5 py-1.5 rounded-xl bg-surface hover:bg-elevated hairline text-[12.5px] font-medium text-ink">Stromae · Papaoutai</button>
+            </div>
+          </div>
+
+          <!-- Featured Enfants & Tonies Shelf -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[16px] font-bold tracking-tight">Enfants & Tonies</h2>
+                <span class="px-2 py-0.5 rounded-md bg-accent/15 text-accentBright text-[11px] font-semibold">DE & FR</span>
+              </div>
+              <button data-page="kids" class="btn-spring text-[12.5px] font-semibold text-accentBright hover:underline">Voir les catégories →</button>
+            </div>
+            <div id="homeKidsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+          </div>
+
+          <!-- Podcasts -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[16px] font-bold tracking-tight">Podcasts</h2>
+              <span class="text-[12px] text-sage">Transcription 4 langues</span>
+            </div>
+            <div id="homePodcastGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+          </div>
+
+          <!-- Livres Audio -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[16px] font-bold tracking-tight">Livres Audio</h2>
+              <span class="text-[12px] text-sage">Éditions synchronisées</span>
+            </div>
+            <div id="homeBookGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+          </div>
+
+          <!-- Chansons -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[16px] font-bold tracking-tight">Chansons</h2>
+              <span class="text-[12px] text-sage">Paroles synchronisées</span>
+            </div>
+            <div id="homeSongGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 2: ENFANTS & TONIES ==================== -->
+      <section id="page-kids" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight text-ink">Enfants & Tonies</h1>
+            <p class="text-[13.5px] text-sage mt-1">Comptines allemandes & françaises par catégories, histoires audio et vos Projets Tonies enregistrés.</p>
+          </div>
+          <!-- Language Filter Pill -->
+          <div id="kidsLangPills" class="inline-flex bg-surface hairline rounded-xl p-0.5 self-start sm:self-auto shrink-0">
+            <button data-klang="all" class="klang-pill btn-spring px-3 py-1.5 rounded-lg text-[12px] font-bold">DE + FR</button>
+            <button data-klang="de" class="klang-pill btn-spring px-3 py-1.5 rounded-lg text-[12px] font-bold">Allemand (DE)</button>
+            <button data-klang="fr" class="klang-pill btn-spring px-3 py-1.5 rounded-lg text-[12px] font-bold">Français (FR)</button>
+          </div>
+        </div>
+
+        <!-- Category Navigation Pills -->
+        <div id="kidsCatPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-kcat="Toutes" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">Toutes</button>
+          <button data-kcat="Berceuses & Dodo" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">🌙 Berceuses & Dodo</button>
+          <button data-kcat="Animaux" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">🦊 Animaux</button>
+          <button data-kcat="Gestes & Éveil" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">🙌 Gestes & Éveil</button>
+          <button data-kcat="Danse & Fête" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">🎉 Danse & Fête</button>
+          <button data-kcat="Histoires & Tonies" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">📖 Histoires & Tonies</button>
+          <button data-kcat="Mes Projets" class="kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap">🎙️ Mes Projets</button>
+        </div>
+
+        <!-- Kids & Tonies Grid -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 id="kidsGridTitle" class="text-[15.5px] font-bold text-ink">Toutes les chansons & histoires</h2>
+            <span id="kidsGridCount" class="text-[12px] text-sage tabular">18 titres</span>
+          </div>
+          <div id="kidsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 3: BIBLIOTHÈQUE ==================== -->
+      <section id="page-library" class="hidden space-y-8">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-ink">Bibliothèque</h1>
+          <p class="text-[13.5px] text-sage mt-1">Vos Projets Tonies enregistrés au dictaphone, cartes mémoires, favoris et historique.</p>
+        </div>
+
+        <!-- Saved Tonie Projects -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[16px] font-bold tracking-tight">Mes Projets Tonies</h2>
+            <button id="libNewTonieBtn" class="btn-spring h-8 px-3 rounded-xl bg-accent hover:bg-accentBright text-canvas text-[12px] font-bold">+ Enregistrer un Tonie</button>
+          </div>
+          <div id="libTonieList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        </div>
+
+        <!-- 3D Flip Flashcards -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="perspective cursor-pointer" id="fcBox">
+              <div class="flip-card" id="fcInner">
+                <div class="flip-face bg-surface hairline rounded-2xl p-6 flex flex-col justify-between">
+                  <div class="flex items-center justify-between text-[11.5px] text-sage">
+                    <span id="fcLangBadge" class="uppercase font-bold tracking-wider text-accentBright">DE → FR</span>
+                    <span id="fcCounter" class="tabular">1 / 5</span>
+                  </div>
+                  <div class="text-center my-auto">
+                    <div id="fcFront" class="font-serif text-[30px] font-semibold text-ink">Alltag</div>
+                    <div class="text-[12px] text-sage mt-1.5">Cliquer pour retourner</div>
+                  </div>
+                  <div class="flex justify-center">
+                    <button id="fcSpeakBtn" class="btn-spring h-8 px-3.5 rounded-full bg-elevated hairline text-[12px] font-medium text-ink">🔊 Prononcer</button>
+                  </div>
+                </div>
+                <div class="flip-face flip-back bg-elevated hairline rounded-2xl p-6 flex flex-col justify-between">
+                  <div class="flex items-center justify-between text-[11.5px] text-sage">
+                    <span>TRADUCTION</span>
+                    <span id="fcSource" class="truncate max-w-[160px]">Easy German</span>
+                  </div>
+                  <div class="text-center my-auto">
+                    <div id="fcBack" class="font-serif text-[26px] font-semibold text-accentBright">le quotidien</div>
+                  </div>
+                  <div class="text-center text-[11.5px] text-sage">Cliquer pour retourner</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex gap-2.5">
+              <button id="fcPrevBtn" class="btn-spring flex-1 h-10 rounded-xl bg-surface hover:bg-elevated hairline text-[13px] font-semibold text-sage hover:text-ink">← Précédente</button>
+              <button id="fcNextBtn" class="btn-spring flex-1 h-10 rounded-xl bg-accent hover:bg-accentBright text-canvas text-[13px] font-bold">Suivante →</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-surface hairline rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between text-[13px] font-bold">
+              <span>Mots enregistrés</span>
+              <span id="fcTotalLabel" class="text-[11.5px] text-sage tabular">5 cartes</span>
+            </div>
+            <div id="fcList" class="space-y-1.5 max-h-[225px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="space-y-3">
+            <h2 class="text-[16px] font-bold tracking-tight">Favoris</h2>
+            <div id="favoritesList" class="space-y-2.5"></div>
+          </div>
+          <div class="space-y-3">
+            <h2 class="text-[16px] font-bold tracking-tight">Récemment écoutés</h2>
+            <div id="historyList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 4: RÉGLAGES API ==================== -->
+      <section id="page-settings" class="hidden max-w-2xl mx-auto space-y-6">
+        <div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[12.5px]">
+          <div class="p-3.5 rounded-2xl bg-surface hairline flex items-center justify-between">
+            <span class="text-sage">iTunes Search</span>
+            <span class="text-accentBright font-semibold">Actif</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-surface hairline flex items-center justify-between">
+            <span class="text-sage">LRCLIB Paroles</span>
+            <span class="text-accentBright font-semibold">Actif</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-surface hairline flex items-center justify-between">
+            <span class="text-sage">Spotify oEmbed</span>
+            <span class="text-accentBright font-semibold">Actif</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-surface hairline flex items-center justify-between">
+            <span class="text-sage">YouTube API v3</span>
+            <span id="stYtStatus" class="font-semibold text-amber-400">Aperçu 30s</span>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-surface hairline flex items-center justify-between">
+            <span class="text-sage">Gemini Traduction</span>
+            <span id="stGemStatus" class="font-semibold text-amber-400">À configurer</span>
+          </div>
+        </div>
+
+        <div class="bg-surface hairline rounded-2xl p-5 space-y-5">
+          <div class="space-y-1.5">
+            <label for="ytKeyInput" class="text-[13px] font-semibold text-ink block">Clé YouTube Data API v3 (lecture complète)</label>
+            <input id="ytKeyInput" type="password" placeholder="AIzaSy..." class="w-full h-11 px-3.5 rounded-xl bg-canvas hairline focus:border-accent text-[13.5px] text-ink focus:outline-none">
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="gemKeyInput" class="text-[13px] font-semibold text-ink block">Clé Gemini API (traduction FR, EN, DE, ES)</label>
+            <input id="gemKeyInput" type="password" placeholder="AIzaSy..." class="w-full h-11 px-3.5 rounded-xl bg-canvas hairline focus:border-accent text-[13.5px] text-ink focus:outline-none">
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-canvas hairline flex items-center justify-between">
+            <div class="text-[12.5px]">
+              <span class="text-sage">Titres en cache : </span>
+              <strong id="cacheCountVal" class="text-ink tabular">0</strong>
+            </div>
+            <button id="clearCacheBtn" class="btn-spring px-3 py-1.5 rounded-lg bg-elevated hover:bg-red-500/20 hairline text-[12px] font-semibold text-sage hover:text-red-300">Vider le cache</button>
+          </div>
+
+          <button id="saveApiBtn" class="btn-spring w-full h-11 rounded-xl bg-accent hover:bg-accentBright text-canvas font-bold text-[13.5px]">Enregistrer les clés API</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Pill Navigation -->
+  <nav id="mobileNav" class="md:hidden fixed bottom-2.5 left-3 right-3 h-14 bg-surface/95 backdrop-blur-lg hairline rounded-2xl z-30 grid grid-cols-4 px-1 shadow-2xl select-none">
+    <div id="mobPill" class="sliding-pill top-1.5 bottom-1.5 rounded-xl bg-elevated hairline"></div>
+    <button data-page="home" class="mnav-link relative z-10 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span>Découvrir</span>
+    </button>
+    <button data-page="kids" class="mnav-link relative z-10 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span>Enfants</span>
+    </button>
+    <button data-page="library" class="mnav-link relative z-10 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>Biblio</span>
+    </button>
+    <button data-page="settings" class="mnav-link relative z-10 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/></svg>
+      <span>API</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ==================== FLOATING DICTAPHONE FAB (BOTTOM-RIGHT) ==================== -->
+<button id="dictaphoneFab" class="btn-spring fixed bottom-[76px] md:bottom-6 right-4 md:right-6 z-40 w-14 h-14 rounded-2xl bg-accent hover:bg-accentBright text-canvas shadow-2xl hairline flex items-center justify-center" title="Dictaphone & Projet Tonie">
+  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+</button>
+
+<!-- ==================== PERSISTENT MINI PLAYER ==================== -->
+<div id="miniPlayer" class="fixed bottom-[76px] md:bottom-4 left-3 right-[76px] md:right-24 z-35 bg-surface/95 backdrop-blur-xl hairline rounded-2xl p-2.5 shadow-2xl cursor-pointer">
+  <div class="h-1 bg-white/10 rounded-full overflow-hidden mb-2">
+    <div id="miniFill" class="h-full bg-accentBright rounded-full transition-all duration-150" style="width:0%"></div>
+  </div>
+  <div class="flex items-center justify-between gap-3">
+    <div id="miniOpenArea" class="flex items-center gap-3 min-w-0 flex-1">
+      <div id="miniCover" class="w-10 h-10 rounded-xl overflow-hidden shrink-0 hairline bg-elevated flex items-center justify-center"></div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span id="miniTitle" class="text-[13px] font-bold text-ink truncate">VoxFlow</span>
+          <span id="miniRemaining" class="text-[11px] font-semibold text-accentBright tabular shrink-0">-00:00</span>
+        </div>
+        <div id="miniSubLine" class="font-serif text-[12px] text-sage truncate">Cliquez pour rouvrir le lecteur</div>
+      </div>
+    </div>
+    <button id="miniPlayBtn" class="btn-spring w-9 h-9 rounded-full bg-accent hover:bg-accentBright text-canvas flex items-center justify-center shrink-0" aria-label="Play / Pause">
+      <svg id="miniPlayIco" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+      <svg id="miniPauseIco" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ==================== SLIDE-UP DICTAPHONE & PROJET TONIE STUDIO ==================== -->
+<section id="dictaphoneSheet" class="fixed inset-0 z-[75] bg-canvas/95 backdrop-blur-xl flex flex-col">
+  <header class="h-14 px-4 sm:px-6 bg-surface hairline-b flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-accentBright" id="dictStatusDot"></span>
+      <h2 class="text-[15px] font-bold text-ink">Dictaphone & Projet Tonie</h2>
+    </div>
+    <button id="closeDictSheetBtn" class="btn-spring h-8 px-3 rounded-xl bg-elevated hairline text-[12px] font-semibold text-ink">Fermer ✕</button>
+  </header>
+
+  <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
+    <div class="max-w-3xl mx-auto space-y-4">
+      <!-- Capture Controls -->
+      <div class="bg-surface hairline rounded-2xl p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[12px] text-sage font-medium">Langue captée :</span>
+            <select id="dictLangSelect" class="h-8 px-2.5 rounded-lg bg-elevated hairline text-[12px] font-semibold text-ink focus:outline-none">
+              <option value="de">Allemand (DE)</option>
+              <option value="fr">Français (FR)</option>
+              <option value="en">Anglais (EN)</option>
+              <option value="es">Espagnol (ES)</option>
+            </select>
+          </div>
+          <span id="dictTimer" class="text-[13px] font-bold text-accentBright tabular">00:00</span>
+        </div>
+
+        <!-- Live Waveform Canvas -->
+        <div class="h-16 rounded-xl bg-canvas hairline overflow-hidden relative">
+          <canvas id="dictWaveCanvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Record / Simulate Buttons -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="dictRecordBtn" class="btn-spring flex-1 h-11 px-4 rounded-xl bg-accent hover:bg-accentBright text-canvas font-bold text-[13px] flex items-center justify-center gap-2">
+            <span id="dictRecIcon">🎙️</span>
+            <span id="dictRecLabel">Démarrer l'enregistrement</span>
+          </button>
+          <button id="dictSimBtn" class="btn-spring h-11 px-3.5 rounded-xl bg-elevated hover:bg-white/10 hairline text-[12px] font-semibold text-ink">
+            ✨ Simuler une histoire / chanson
+          </button>
+          <button id="dictClearBtn" class="btn-spring h-11 px-3 rounded-xl bg-elevated hover:bg-red-500/20 hairline text-[12px] font-semibold text-sage hover:text-red-300">
+            Effacer
+          </button>
+        </div>
+      </div>
+
+      <!-- Editable Live Transcript Area -->
+      <div class="bg-surface hairline rounded-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[12.5px] font-bold text-ink">Transcription capturée (1 ligne = 1 segment)</span>
+          <span id="dictLineCount" class="text-[11.5px] text-sage tabular">0 lignes</span>
+        </div>
+        <textarea id="dictTranscriptInput" rows="5" placeholder="Parlez au micro, cliquez sur 'Simuler une histoire' ou collez votre texte ici (une phrase par ligne)..." class="w-full p-3 rounded-xl bg-canvas hairline focus:border-accent font-serif text-[15px] leading-relaxed text-ink placeholder:text-sage/60 focus:outline-none"></textarea>
+      </div>
+
+      <!-- Save as Tonie Project Form -->
+      <div class="bg-surface hairline rounded-2xl p-4 space-y-4">
+        <div class="text-[13.5px] font-bold text-ink">Renommer & Sauvegarder en Projet (Tonie)</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="tonieNameInput" class="text-[11.5px] font-semibold text-sage">Nom du Projet Tonie</label>
+            <input id="tonieNameInput" type="text" placeholder="Ex: Tonie — Le Loup & les 7 Chevreaux" class="w-full h-10 px-3 rounded-xl bg-canvas hairline focus:border-accent text-[13px] text-ink focus:outline-none">
+          </div>
+          <div class="space-y-1">
+            <label for="tonieCatSelect" class="text-[11.5px] font-semibold text-sage">Catégorie</label>
+            <select id="tonieCatSelect" class="w-full h-10 px-3 rounded-xl bg-canvas hairline focus:border-accent text-[13px] text-ink focus:outline-none">
+              <option value="Histoires & Tonies">📖 Histoires & Tonies</option>
+              <option value="Berceuses & Dodo">🌙 Berceuses & Dodo</option>
+              <option value="Animaux">🦊 Animaux</option>
+              <option value="Gestes & Éveil">🙌 Gestes & Éveil</option>
+              <option value="Danse & Fête">🎉 Danse & Fête</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Figurine Picker -->
+        <div class="space-y-1.5">
+          <div class="text-[11.5px] font-semibold text-sage">Figurine Tonie</div>
+          <div id="figurinePicker" class="grid grid-cols-6 gap-2">
+            <button data-fig="🦁" data-color="#B45309" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">🦁</button>
+            <button data-fig="🦊" data-color="#C2410C" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">🦊</button>
+            <button data-fig="🐻" data-color="#78350F" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">🐻</button>
+            <button data-fig="⭐" data-color="#1D4ED8" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">⭐</button>
+            <button data-fig="🎵" data-color="#3B8B5E" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">🎵</button>
+            <button data-fig="📖" data-color="#6D28D9" class="fig-btn btn-spring h-11 rounded-xl bg-elevated hairline text-xl flex items-center justify-center">📖</button>
+          </div>
+        </div>
+
+        <button id="saveTonieBtn" class="btn-spring w-full h-11 rounded-xl bg-accent hover:bg-accentBright text-canvas font-bold text-[13.5px]">
+          Sauvegarder & Ouvrir le Projet Tonie
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== DEDICATED SLIDE-IN PLAYER PAGE (LOCKED 100dvh) ==================== -->
+<section id="playerPage">
+
+  <!-- 1. VERY TOP: Header Bar + Scrubber Bar -->
+  <header class="z-30 bg-surface/95 backdrop-blur-xl hairline-b px-4 sm:px-6 pt-2.5 pb-2 shrink-0">
+    <div class="max-w-4xl mx-auto space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <button id="playerBackBtn" class="btn-spring h-8 px-3 rounded-xl bg-elevated hover:bg-white/10 hairline text-[12.5px] font-semibold text-ink flex items-center gap-1.5 shrink-0">
+          <span>←</span> <span>Retour</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="pSourceBadge" class="px-2.5 py-1 rounded-lg bg-elevated hairline text-[11px] font-bold text-sage truncate">Audio Démo</span>
+          <button id="pSpotifyEmbedBtn" class="hidden btn-spring h-8 px-2.5 rounded-lg bg-[#1DB954]/15 hover:bg-[#1DB954]/25 border border-[#1DB954]/40 text-[11.5px] font-bold text-[#4ADE80] shrink-0">Lecteur Spotify</button>
+          <button id="pSearchAudioBtn" class="btn-spring h-8 px-2.5 rounded-lg bg-elevated hover:bg-white/10 hairline text-[11.5px] font-semibold text-ink shrink-0" title="Chercher l'audio sur iTunes">iTunes</button>
+          <button id="pManualYtBtn" class="btn-spring h-8 px-2.5 rounded-lg bg-elevated hover:bg-white/10 hairline text-[11.5px] font-semibold text-ink shrink-0">Lien YouTube</button>
+          <button id="pFavBtn" class="btn-spring w-8 h-8 rounded-lg bg-elevated hover:bg-white/10 hairline text-[15px] flex items-center justify-center shrink-0" title="Favori">♡</button>
+        </div>
+      </div>
+
+      <!-- Time & Scrubber Bar -->
+      <div class="flex items-center gap-3">
+        <span id="pElapsed" class="text-[12.5px] font-bold text-ink tabular w-11 text-left shrink-0">00:00</span>
+        <div id="pScrubZone" class="scrub-zone flex-1">
+          <div class="scrub-track">
+            <div id="pScrubFill" class="scrub-fill" style="width:0%">
+              <div class="scrub-knob"></div>
+            </div>
+          </div>
+        </div>
+        <span id="pRemaining" class="text-[12.5px] font-bold text-accentBright tabular w-12 text-right shrink-0">-00:36</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2 & 3. FIXED UPPER STAGE (NEVER SCROLLS) -->
+  <div class="shrink-0 hairline-b bg-canvas px-4 sm:px-6 pt-2.5 pb-3">
+    <div class="max-w-4xl mx-auto flex flex-col items-center text-center space-y-2">
+
+      <!-- Track Info & Language Badge ABOVE the Image -->
+      <div class="space-y-0.5 max-w-xl w-full">
+        <h1 id="pTitle" class="text-[16.5px] sm:text-xl font-bold tracking-tight text-ink truncate">Titre</h1>
+        <p id="pArtist" class="text-[12px] text-sage truncate">Artiste</p>
+        <div class="pt-1 flex items-center justify-center gap-1.5 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent/15 border border-accent/35 text-[11px] font-semibold text-accentBright">
+            <span class="w-1.5 h-1.5 rounded-full bg-accentBright"></span>
+            <span id="pDetectedText">Langue détectée : Allemand</span>
+          </span>
+          <button id="pRetranslateBtn" class="btn-spring px-2.5 py-0.5 rounded-full bg-surface hover:bg-elevated hairline text-[11px] font-semibold text-sage hover:text-ink">
+            Traduire
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Playback Controls + LIVE FOLLOW MODE ("Suivre le fil") ABOVE the Image -->
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <button id="pSpeedBtn" class="btn-spring h-8 px-2.5 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-bold text-sage hover:text-ink tabular">1x</button>
+        <button id="pBack10" class="btn-spring h-8 px-2.5 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-bold text-ink tabular">-10s</button>
+        <button id="pPlayBtn" class="btn-spring w-10 h-10 rounded-full bg-accent hover:bg-accentBright text-canvas flex items-center justify-center shadow-lg" aria-label="Play / Pause">
+          <svg id="pPlayIco" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          <svg id="pPauseIco" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+        <button id="pFwd10" class="btn-spring h-8 px-2.5 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-bold text-ink tabular">+10s</button>
+
+        <!-- Live Tonie / Room-Audio Follow Mode Button -->
+        <button id="pFollowBtn" class="btn-spring h-8 px-3 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-bold text-ink flex items-center gap-1.5">
+          <span id="pFollowDot" class="w-2 h-2 rounded-full bg-sage"></span>
+          <span id="pFollowLabel">Suivre le fil (Micro)</span>
+        </button>
+
+        <div id="pMediaToggleWrap" class="hidden inline-flex bg-surface hairline rounded-xl p-0.5">
+          <button id="showCoverBtn" class="btn-spring px-2 py-1 rounded-lg text-[11px] font-bold bg-accent text-canvas">Image</button>
+          <button id="showYtBtn" class="btn-spring px-2 py-1 rounded-lg text-[11px] font-bold text-sage hover:text-ink">Vidéo</button>
+        </div>
+      </div>
+
+      <!-- Active Follow Mode Bar (Visible only when Follow Mode is ON) -->
+      <div id="pFollowActiveBar" class="hidden w-full max-w-xl px-3 py-1.5 rounded-xl bg-accent/15 border border-accent/35 flex items-center justify-between gap-2 text-[11.5px]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-accentBright animate-pulse shrink-0"></span>
+          <span id="pFollowStatusText" class="text-accentBright font-semibold truncate">Écoute active — en attente de la voix...</span>
+        </div>
+        <button id="pFollowSimJumpBtn" class="btn-spring px-2.5 py-1 rounded-lg bg-accent hover:bg-accentBright text-canvas font-bold text-[11px] shrink-0">
+          Tester l'écoute (Saut)
+        </button>
+      </div>
+
+      <!-- Centered Compact Cover Image + TOP-RIGHT 4-Language Pill -->
+      <div class="relative inline-flex justify-center pt-0.5">
+        <div id="pCoverWrap" class="relative flex justify-center">
+          <div id="pCoverBox" class="relative w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden hairline shadow-2xl bg-surface flex items-center justify-center"></div>
+          <div class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-black/70 backdrop-blur-md hairline">
+            <div id="pEqBars" class="eq-5"><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+
+        <div id="ytHostWrap" class="yt-hidden-mode">
+          <div id="ytPlayerMount"></div>
+        </div>
+
+        <div id="spotifyEmbedWrap" class="hidden"></div>
+
+        <!-- 4-Language Selector Pill (FR | EN | DE | ES) in TOP-RIGHT Corner of the Image -->
+        <div id="pLangWrap" class="absolute top-2 right-2 z-20 flex items-center bg-canvas/85 backdrop-blur-md hairline rounded-xl p-0.5 shadow-xl">
+          <div id="pLangPill" class="sliding-pill top-0.5 bottom-0.5 rounded-lg bg-accent"></div>
+          <button data-plang="fr" class="plang-btn relative z-10 w-8 py-1 text-[11px] font-bold text-center">FR</button>
+          <button data-plang="en" class="plang-btn relative z-10 w-8 py-1 text-[11px] font-bold text-center">EN</button>
+          <button data-plang="de" class="plang-btn relative z-10 w-8 py-1 text-[11px] font-bold text-center">DE</button>
+          <button data-plang="es" class="plang-btn relative z-10 w-8 py-1 text-[11px] font-bold text-center">ES</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 4. INDEPENDENTLY SCROLLABLE SUBTITLES CONTAINER -->
+  <div class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto px-4 sm:px-6 pt-2 pb-2">
+    <div class="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="flex items-center gap-1 bg-surface hairline rounded-xl p-0.5" id="pLayoutModes">
+          <button data-mode="stacked" class="mode-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold">Empilé</button>
+          <button data-mode="side" class="mode-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold">Côte à côte</button>
+        </div>
+        <div class="flex items-center gap-1 bg-surface hairline rounded-xl p-0.5" id="pScrollDirWrap">
+          <button data-dir="top-down" class="dir-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold">↓ Haut → Bas</button>
+          <button data-dir="bottom-up" class="dir-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold">↑ Bas → Haut</button>
+        </div>
+      </div>
+
+      <button id="pFocusToggleBtn" class="btn-spring h-8 px-3 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-semibold text-sage flex items-center gap-1.5">
+        <span id="pFocusDot" class="w-1.5 h-1.5 rounded-full bg-sage"></span>
+        <span id="pFocusLabel">Focus : Désactivé</span>
+      </button>
+    </div>
+
+    <div id="pStatusBanner" class="hidden shrink-0 mb-2 px-3.5 py-2 rounded-xl bg-surface hairline text-[12px] text-sage flex items-center justify-between gap-3">
+      <span id="pStatusText"></span>
+      <button id="pBannerSettingsBtn" class="btn-spring px-2.5 py-1 rounded-lg bg-accent/20 text-accentBright text-[11.5px] font-semibold shrink-0">Réglages API</button>
+    </div>
+
+    <div id="pCaptionsScroll" class="flex-1 min-h-0 overflow-y-auto relative pr-1">
+      <div id="pTranscriptList" class="space-y-2 pb-[55vh]"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MANUAL YOUTUBE LINK MODAL ==================== -->
+<div id="ytLinkModal" class="modal-backdrop hidden-modal fixed inset-0 z-[85] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="modal-box w-full max-w-md bg-surface hairline rounded-3xl p-5 space-y-4 shadow-2xl">
+    <div class="flex items-center justify-between">
+      <h3 class="text-[16px] font-bold text-ink">Coller un lien YouTube</h3>
+      <button id="closeYtLinkModal" class="btn-spring w-8 h-8 rounded-xl bg-elevated hairline text-sage">✕</button>
+    </div>
+    <input id="manualYtUrlInput" type="text" placeholder="https://www.youtube.com/watch?v=..." class="w-full h-11 px-3.5 rounded-xl bg-canvas hairline focus:border-accent text-[13.5px] text-ink focus:outline-none">
+    <button id="applyYtLinkBtn" class="btn-spring w-full h-10 rounded-xl bg-accent hover:bg-accentBright text-canvas font-bold text-[13px]">Charger sur YouTube</button>
+  </div>
+</div>
+
+<!-- ==================== FLOATING WORD TRANSLATION POPOVER ==================== -->
+<div id="wordPopover" class="pop-hidden fixed z-[90] w-64 bg-elevated hairline rounded-2xl p-4 shadow-2xl">
+  <div class="flex items-start justify-between gap-2">
+    <div>
+      <div id="wpWord" class="font-serif text-[19px] font-bold text-ink leading-tight">Mot</div>
+      <div id="wpLangInfo" class="text-[11px] font-semibold uppercase tracking-wider text-accentBright mt-0.5">DE → FR</div>
+    </div>
+    <button id="wpClose" class="text-sage hover:text-ink text-[14px] px-1">✕</button>
+  </div>
+  <div id="wpTranslation" class="text-[14px] text-ink/90 font-medium mt-2 pb-3 hairline-b">...</div>
+  <div class="mt-3 flex items-center gap-2">
+    <button id="wpSpeak" class="btn-spring h-8 px-2.5 rounded-lg bg-surface hairline text-[12px]">🔊</button>
+    <button id="wpSave" class="btn-spring flex-1 h-8 px-3 rounded-lg bg-accent hover:bg-accentBright text-canvas text-[12px] font-bold">+ Carte</button>
+  </div>
+</div>
+
+<!-- ==================== TOAST ==================== -->
+<div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 translate-y-3 opacity-0 pointer-events-none z-[95] bg-elevated hairline text-ink text-[12.5px] font-semibold px-4 py-2.5 rounded-xl shadow-2xl"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+(() => {
+  // ==================== 18 CURATED GERMAN & FRENCH KIDS SONGS + STORIES ====================
+  const KIDS_ITEMS = [
+    // Berceuses & Dodo
+    {
+      id: "k-schlaf", type: "kids", category: "Berceuses & Dodo", srcLang: "de", icon: "🌙", color: "#1E3A5F",
+      title: "Schlaf, Kindlein, schlaf", artist: "Volksweise", durationSec: 28, fav: true,
+      lines: [
+        { t: 0, text: "Schlaf, Kindlein, schlaf!", fr: "Dors, petit enfant, dors !", en: "Sleep, little child, sleep!", de: "Schlaf, Kindlein, schlaf!", es: "¡Duerme, pequeño niño, duerme!" },
+        { t: 7, text: "Der Vater hüt' die Schaf.", fr: "Le père garde les moutons.", en: "Father tends the sheep.", de: "Der Vater hüt' die Schaf.", es: "El padre cuida las ovejas." },
+        { t: 14, text: "Die Mutter schüttelt's Bäumelein, da fällt herab ein Träumelein.", fr: "La mère secoue le petit arbre, et un joli rêve en tombe.", en: "Mother shakes the little tree, down falls a little dream.", de: "Die Mutter schüttelt's Bäumelein, da fällt herab ein Träumelein.", es: "La madre sacude el arbolito, y cae un pequeño sueño." },
+        { t: 21, text: "Schlaf, Kindlein, schlaf!", fr: "Dors, petit enfant, dors !", en: "Sleep, little child, sleep!", de: "Schlaf, Kindlein, schlaf!", es: "¡Duerme, pequeño niño, duerme!" }
+      ]
+    },
+    {
+      id: "k-lalelu", type: "kids", category: "Berceuses & Dodo", srcLang: "de", icon: "⭐", color: "#312E81",
+      title: "La-Le-Lu", artist: "Heinz Rühmann · Klassiker", durationSec: 28, fav: false,
+      lines: [
+        { t: 0, text: "La-Le-Lu, nur der Mann im Mond schaut zu.", fr: "La-Le-Lu, seul l'homme dans la lune regarde.", en: "La-Le-Lu, only the man in the moon is watching.", de: "La-Le-Lu, nur der Mann im Mond schaut zu.", es: "La-Le-Lu, solo el hombre en la luna mira." },
+        { t: 9, text: "Wenn die kleinen Babys schlafen, drum schlaf auch du.", fr: "Quand les petits bébés dorment, alors dors toi aussi.", en: "When the little babies sleep, so sleep you too.", de: "Wenn die kleinen Babys schlafen, drum schlaf auch du.", es: "Cuando los pequeños bebés duermen, duerme tú también." },
+        { t: 19, text: "La-Le-Lu, vor dem Bettchen stehen zwei Schuh.", fr: "La-Le-Lu, devant le petit lit se trouvent deux chaussures.", en: "La-Le-Lu, in front of the little bed stand two shoes.", de: "La-Le-Lu, vor dem Bettchen stehen zwei Schuh.", es: "La-Le-Lu, frente a la camita hay dos zapatos." }
+      ]
+    },
+    {
+      id: "k-faisdodo", type: "kids", category: "Berceuses & Dodo", srcLang: "fr", icon: "🌙", color: "#1E40AF",
+      title: "Fais dodo, Colas mon p'tit frère", artist: "Comptine traditionnelle", durationSec: 24, fav: true,
+      lines: [
+        { t: 0, text: "Fais dodo, Colas mon p'tit frère.", fr: "Fais dodo, Colas mon p'tit frère.", en: "Go to sleep, Colas my little brother.", de: "Schlaf ein, Colas mein kleiner Bruder.", es: "A dormir, Colas mi hermanito." },
+        { t: 8, text: "Fais dodo, t'auras du lolo.", fr: "Fais dodo, t'auras du lolo.", en: "Go to sleep, you'll have some milk.", de: "Schlaf ein, du bekommst Milch.", es: "A dormir, tendrás tu lechita." },
+        { t: 16, text: "Maman est en haut, qui fait du gâteau.", fr: "Maman est en haut, qui fait du gâteau.", en: "Mom is upstairs making cake.", de: "Mama ist oben und backt einen Kuchen.", es: "Mamá está arriba haciendo un pastel." }
+      ]
+    },
+    {
+      id: "k-lune", type: "kids", category: "Berceuses & Dodo", srcLang: "fr", icon: "🌕", color: "#0F172A",
+      title: "Au clair de la lune", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Au clair de la lune, mon ami Pierrot.", fr: "Au clair de la lune, mon ami Pierrot.", en: "By the light of the moon, my friend Pierrot.", de: "Im Mondschein, mein Freund Pierrot.", es: "A la luz de la luna, mi amigo Pierrot." },
+        { t: 8, text: "Prête-moi ta plume pour écrire un mot.", fr: "Prête-moi ta plume pour écrire un mot.", en: "Lend me your quill to write a word.", de: "Leih mir deine Feder, um ein Wort zu schreiben.", es: "Préstame tu pluma para escribir una palabra." },
+        { t: 16, text: "Ma chandelle est morte, je n'ai plus de feu.", fr: "Ma chandelle est morte, je n'ai plus de feu.", en: "My candle is out, I have no more fire.", de: "Meine Kerze ist aus, ich habe kein Licht mehr.", es: "Mi vela se apagó, ya no tengo fuego." }
+      ]
+    },
+
+    // Animaux
+    {
+      id: "k-entchen", type: "kids", category: "Animaux", srcLang: "de", icon: "🦆", color: "#0F766E",
+      title: "Alle meine Entchen", artist: "Kinderlieder Klassiker", durationSec: 24, fav: true,
+      lines: [
+        { t: 0, text: "Alle meine Entchen schwimmen auf dem See.", fr: "Tous mes petits canards nagent sur le lac.", en: "All my little ducklings are swimming on the lake.", de: "Alle meine Entchen schwimmen auf dem See.", es: "Todos mis patitos nadan en el lago." },
+        { t: 8, text: "Köpfchen in das Wasser, Schwänzchen in die Höh!", fr: "La petite tête dans l'eau, la petite queue en l'air !", en: "Little heads in the water, little tails up high!", de: "Köpfchen in das Wasser, Schwänzchen in die Höh!", es: "¡Cabecitas en el agua, colitas hacia arriba!" },
+        { t: 16, text: "Alle meine Täubchen gurren auf dem Dach.", fr: "Toutes mes petites colombes roucoulent sur le toit.", en: "All my little doves are cooing on the roof.", de: "Alle meine Täubchen gurren auf dem Dach.", es: "Todas mis palomitas arrullan en el tejado." }
+      ]
+    },
+    {
+      id: "k-fuchs", type: "kids", category: "Animaux", srcLang: "de", icon: "🦊", color: "#C2410C",
+      title: "Fuchs, du hast die Gans gestohlen", artist: "Kinderlieder", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Fuchs, du hast die Gans gestohlen, gib sie wieder her!", fr: "Renard, tu as volé l'oie, rends-la tout de suite !", en: "Fox, you stole the goose, give it back!", de: "Fuchs, du hast die Gans gestohlen, gib sie wieder her!", es: "¡Zorro, te robaste el ganso, devuélvelo!" },
+        { t: 12, text: "Sonst wird dich der Jäger holen mit dem Schießgewehr.", fr: "Sinon le chasseur viendra te chercher avec son fusil.", en: "Otherwise the hunter will come get you with his rifle.", de: "Sonst wird dich der Jäger holen mit dem Schießgewehr.", es: "Si no, el cazador vendrá por ti con su escopeta." }
+      ]
+    },
+    {
+      id: "k-souris", type: "kids", category: "Animaux", srcLang: "fr", icon: "🐭", color: "#15803D",
+      title: "Une souris verte", artist: "Comptine traditionnelle", durationSec: 28, fav: true,
+      lines: [
+        { t: 0, text: "Une souris verte, qui courait dans l'herbe.", fr: "Une souris verte, qui courait dans l'herbe.", en: "A green mouse running in the grass.", de: "Eine grüne Maus, die durch das Gras lief.", es: "Un ratón verde que corría por la hierba." },
+        { t: 7, text: "Je l'attrape par la queue, je la montre à ces messieurs.", fr: "Je l'attrape par la queue, je la montre à ces messieurs.", en: "I catch it by the tail, I show it to these gentlemen.", de: "Ich fange sie am Schwanz und zeige sie diesen Herren.", es: "Lo atrapo por la cola y se lo muestro a estos señores." },
+        { t: 14, text: "Ces messieurs me disent : trempez-la dans l'huile, trempez-la dans l'eau.", fr: "Ces messieurs me disent : trempez-la dans l'huile, trempez-la dans l'eau.", en: "These gentlemen tell me: dip it in oil, dip it in water.", de: "Diese Herren sagen mir: tauche sie in Öl, tauche sie in Wasser.", es: "Estos señores me dicen: mójalo en aceite, mójalo en agua." },
+        { t: 21, text: "Ça fera un escargot tout chaud !", fr: "Ça fera un escargot tout chaud !", en: "It will make a nice warm snail!", de: "Das ergibt eine ganz warme Schnecke!", es: "¡Hará un caracol bien calentito!" }
+      ]
+    },
+    {
+      id: "k-elephant", type: "kids", category: "Animaux", srcLang: "fr", icon: "🐘", color: "#475569",
+      title: "Un éléphant qui se balançait", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Un éléphant qui se balançait sur une toile d'araignée.", fr: "Un éléphant qui se balançait sur une toile d'araignée.", en: "An elephant swinging on a spider's web.", de: "Ein Elefant, der auf einem Spinnennetz schaukelte.", es: "Un elefante se balanceaba sobre la tela de una araña." },
+        { t: 12, text: "Il trouvait ce jeu tellement amusant qu'il alla chercher un deuxième éléphant.", fr: "Il trouvait ce jeu tellement amusant qu'il alla chercher un deuxième éléphant.", en: "He found this game so fun that he went to call a second elephant.", de: "Er fand dieses Spiel so lustig, dass er einen zweiten Elefanten holte.", es: "Le pareció tan divertido que fue a llamar a otro elefante." }
+      ]
+    },
+
+    // Gestes & Éveil
+    {
+      id: "k-backe", type: "kids", category: "Gestes & Éveil", srcLang: "de", icon: "🧁", color: "#B45309",
+      title: "Backe, backe Kuchen", artist: "Kinderlieder", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Backe, backe Kuchen, der Bäcker hat gerufen.", fr: "Faisons un gâteau, le boulanger a appelé.", en: "Bake, bake a cake, the baker has called.", de: "Backe, backe Kuchen, der Bäcker hat gerufen.", es: "Hornea un pastel, el panadero ha llamado." },
+        { t: 8, text: "Wer will guten Kuchen backen, der muss haben sieben Sachen.", fr: "Qui veut faire un bon gâteau doit avoir sept ingrédients.", en: "Whoever wants to bake a good cake must have seven things.", de: "Wer will guten Kuchen backen, der muss haben sieben Sachen.", es: "Quien quiera hornear un buen pastel debe tener siete cosas." },
+        { t: 16, text: "Eier und Schmalz, Zucker und Salz, Milch und Mehl, Safran macht den Kuchen gehl!", fr: "Œufs et beurre, sucre et sel, lait et farine, le safran rend le gâteau doré !", en: "Eggs and butter, sugar and salt, milk and flour, saffron makes the cake yellow!", de: "Eier und Schmalz, Zucker und Salz, Milch und Mehl, Safran macht den Kuchen gehl!", es: "¡Huevos y manteca, azúcar y sal, leche y harina, el azafrán hace amarillo el pastel!" }
+      ]
+    },
+    {
+      id: "k-jakob", type: "kids", category: "Gestes & Éveil", srcLang: "de", icon: "🔔", color: "#0369A1",
+      title: "Bruder Jakob", artist: "Kinderlieder", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Bruder Jakob, Bruder Jakob, schläfst du noch?", fr: "Frère Jacques, Frère Jacques, dormez-vous ?", en: "Brother John, Brother John, are you sleeping?", de: "Bruder Jakob, Bruder Jakob, schläfst du noch?", es: "Fray Santiago, Fray Santiago, ¿duermes aún?" },
+        { t: 8, text: "Hörst du nicht die Glocken?", fr: "N'entends-tu pas les cloches ?", en: "Don't you hear the bells?", de: "Hörst du nicht die Glocken?", es: "¿No oyes las campanas?" },
+        { t: 16, text: "Ding, dang, dong! Ding, dang, dong!", fr: "Ding, dang, dong ! Ding, dang, dong !", en: "Ding, dang, dong! Ding, dang, dong!", de: "Ding, dang, dong! Ding, dang, dong!", es: "¡Din, dan, don! ¡Din, dan, don!" }
+      ]
+    },
+    {
+      id: "k-ainsifont", type: "kids", category: "Gestes & Éveil", srcLang: "fr", icon: "🙌", color: "#7C3AED",
+      title: "Ainsi font, font, font", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Ainsi font, font, font, les petites marionnettes.", fr: "Ainsi font, font, font, les petites marionnettes.", en: "So go, go, go the little puppets.", de: "So machen, machen, machen es die kleinen Marionetten.", es: "Así hacen, hacen, hacen las pequeñas marionetas." },
+        { t: 12, text: "Trois p'tits tours et puis s'en vont !", fr: "Trois p'tits tours et puis s'en vont !", en: "Three little turns and then they're gone!", de: "Drei kleine Runden und dann sind sie weg!", es: "¡Tres vueltitas y luego se van!" }
+      ]
+    },
+    {
+      id: "k-jeanpetit", type: "kids", category: "Gestes & Éveil", srcLang: "fr", icon: "💃", color: "#BE185D",
+      title: "Jean Petit qui danse", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Jean Petit qui danse, de son doigt il danse.", fr: "Jean Petit qui danse, de son doigt il danse.", en: "Little John who dances, with his finger he dances.", de: "Der kleine Jean tanzt, mit seinem Finger tanzt er.", es: "Juanito que baila, con su dedo baila." },
+        { t: 12, text: "De son doigt, doigt, doigt, ainsi danse Jean Petit !", fr: "De son doigt, doigt, doigt, ainsi danse Jean Petit !", en: "With his finger, finger, finger, so dances Little John!", de: "Mit seinem Finger, Finger, Finger, so tanzt der kleine Jean!", es: "¡Con su dedo, dedo, dedo, así baila Juanito!" }
+      ]
+    },
+
+    // Danse & Fête
+    {
+      id: "k-aramsamsam", type: "kids", category: "Danse & Fête", srcLang: "de", icon: "🎉", color: "#D97706",
+      title: "Aramsamsam", artist: "Simone Sommerland", durationSec: 24, fav: true,
+      lines: [
+        { t: 0, text: "A ram sam sam, a ram sam sam, guli guli guli ram sam sam.", fr: "A ram sam sam, a ram sam sam, guli guli guli ram sam sam.", en: "A ram sam sam, a ram sam sam, guli guli guli ram sam sam.", de: "A ram sam sam, a ram sam sam, guli guli guli ram sam sam.", es: "A ram sam sam, a ram sam sam, guli guli guli ram sam sam." },
+        { t: 12, text: "A rafiq, a rafiq, guli guli guli guli ram sam sam!", fr: "A rafiq, a rafiq, guli guli guli guli ram sam sam !", en: "A rafiq, a rafiq, guli guli guli guli ram sam sam!", de: "A rafiq, a rafiq, guli guli guli guli ram sam sam!", es: "¡A rafiq, a rafiq, guli guli guli guli ram sam sam!" }
+      ]
+    },
+    {
+      id: "k-fliegerlied", type: "kids", category: "Danse & Fête", srcLang: "de", icon: "✈️", color: "#0284C7",
+      title: "Das Fliegerlied (So ein schöner Tag)", artist: "Tim Toupet · Kinderhits", durationSec: 28, fav: true,
+      lines: [
+        { t: 0, text: "Und ich flieg, flieg, flieg wie ein Flieger!", fr: "Et je vole, vole, vole comme un avion !", en: "And I fly, fly, fly like an airplane!", de: "Und ich flieg, flieg, flieg wie ein Flieger!", es: "¡Y vuelo, vuelo, vuelo como un avión!" },
+        { t: 9, text: "Bin so stark, stark, stark wie ein Tiger.", fr: "Je suis aussi fort, fort, fort qu'un tigre.", en: "I'm as strong, strong, strong as a tiger.", de: "Bin so stark, stark, stark wie ein Tiger.", es: "Soy tan fuerte, fuerte, fuerte como un tigre." },
+        { t: 18, text: "Und so groß, groß, groß wie 'ne Giraffe, so hoch!", fr: "Et aussi grand, grand, grand qu'une girafe, si haut !", en: "And as tall, tall, tall as a giraffe, so high!", de: "Und so groß, groß, groß wie 'ne Giraffe, so hoch!", es: "¡Y tan alto, alto, alto como una jirafa, tan alto!" }
+      ]
+    },
+    {
+      id: "k-pirouette", type: "kids", category: "Danse & Fête", srcLang: "fr", icon: "🥜", color: "#9333EA",
+      title: "Pirouette, Cacahuète", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Il était un petit homme, pirouette, cacahuète.", fr: "Il était un petit homme, pirouette, cacahuète.", en: "There was a little man, pirouette, peanut.", de: "Es war einmal ein kleiner Mann, Pirouette, Erdnuss.", es: "Había un hombrecito, pirueta, cacahuete." },
+        { t: 12, text: "Il avait une drôle de maison, sa maison est en carton.", fr: "Il avait une drôle de maison, sa maison est en carton.", en: "He had a funny house, his house is made of cardboard.", de: "Er hatte ein lustiges Haus, sein Haus ist aus Pappe.", es: "Tenía una casa graciosa, su casa es de cartón." }
+      ]
+    },
+    {
+      id: "k-choux", type: "kids", category: "Danse & Fête", srcLang: "fr", icon: "🥬", color: "#16A34A",
+      title: "Savez-vous planter les choux ?", artist: "Comptine traditionnelle", durationSec: 24, fav: false,
+      lines: [
+        { t: 0, text: "Savez-vous planter les choux, à la mode, à la mode ?", fr: "Savez-vous planter les choux, à la mode, à la mode ?", en: "Do you know how to plant cabbages, in the style of our home?", de: "Wisst ihr, wie man Kohl pflanzt, nach unserer Art?", es: "¿Saben plantar coles, a la moda de nuestra tierra?" },
+        { t: 12, text: "On les plante avec le doigt, à la mode de chez nous !", fr: "On les plante avec le doigt, à la mode de chez nous !", en: "We plant them with our finger, in the style of our home!", de: "Man pflanzt sie mit dem Finger, nach unserer Art!", es: "¡Se plantan con el dedo, a la moda de nuestra tierra!" }
+      ]
+    },
+
+    // Histoires & Tonies
+    {
+      id: "k-raupe", type: "kids", category: "Histoires & Tonies", srcLang: "de", icon: "🐛", color: "#15803D",
+      title: "Die kleine Raupe Nimmersatt (Extrait)", artist: "Histoire audio Tonie", durationSec: 32, fav: true,
+      lines: [
+        { t: 0, text: "Nachts im Mondschein lag auf einem Blatt ein kleines Ei.", fr: "La nuit, au clair de lune, un petit œuf reposait sur une feuille.", en: "In the light of the moon a little egg lay on a leaf.", de: "Nachts im Mondschein lag auf einem Blatt ein kleines Ei.", es: "De noche, a la luz de la luna, había un huevecito sobre una hoja." },
+        { t: 8, text: "Am Sonntagmorgen ging die warme Sonne auf und knack, schlüpfte eine winzige Raupe.", fr: "Le dimanche matin, le soleil chaud se leva et crac, une minuscule chenille sortit.", en: "One Sunday morning the warm sun came up and pop, out came a tiny caterpillar.", de: "Am Sonntagmorgen ging die warme Sonne auf und knack, schlüpfte eine winzige Raupe.", es: "Un domingo por la mañana salió el sol cálido y crac, nació una oruga diminuta." },
+        { t: 16, text: "Am Montag fraß sie sich durch einen Apfel, aber satt war sie noch immer nicht.", fr: "Le lundi, elle croqua dans une pomme, mais elle avait encore faim.", en: "On Monday she ate through one apple, but she was still hungry.", de: "Am Montag fraß sie sich durch einen Apfel, aber satt war sie noch immer nicht.", es: "El lunes atravesó una manzana, pero todavía tenía hambre." },
+        { t: 24, text: "Am Ende wurde aus der kleinen Raupe ein wunderschöner Schmetterling.", fr: "À la fin, la petite chenille devint un magnifique papillon.", en: "In the end, the little caterpillar became a beautiful butterfly.", de: "Am Ende wurde aus der kleinen Raupe ein wunderschöner Schmetterling.", es: "Al final, la pequeña oruga se convirtió en una hermosa mariposa." }
+      ]
+    },
+    {
+      id: "k-renard", type: "kids", category: "Histoires & Tonies", srcLang: "fr", icon: "🦊", color: "#B45309",
+      title: "Le Petit Prince — Le Renard (Extrait)", artist: "Histoire audio Tonie", durationSec: 32, fav: true,
+      lines: [
+        { t: 0, text: "Bonjour, dit le renard. Viens jouer avec moi, proposa le petit prince.", fr: "Bonjour, dit le renard. Viens jouer avec moi, proposa le petit prince.", en: "Good morning, said the fox. Come and play with me, proposed the little prince.", de: "Guten Tag, sagte der Fuchs. Komm spiel mit mir, schlug der kleine Prinz vor.", es: "Buenos días, dijo el zorro. Ven a jugar conmigo, propuso el principito." },
+        { t: 8, text: "Je ne puis pas jouer avec toi, dit le renard. Je ne suis pas apprivoisé.", fr: "Je ne puis pas jouer avec toi, dit le renard. Je ne suis pas apprivoisé.", en: "I cannot play with you, said the fox. I am not tamed.", de: "Ich kann nicht mit dir spielen, sagte der Fuchs. Ich bin nicht gezähmt.", es: "No puedo jugar contigo, dijo el zorro. No estoy domesticado." },
+        { t: 16, text: "Voici mon secret. Il est très simple : on ne voit bien qu'avec le cœur.", fr: "Voici mon secret. Il est très simple : on ne voit bien qu'avec le cœur.", en: "Here is my secret. It is very simple: one sees rightly only with the heart.", de: "Hier ist mein Geheimnis. Es ist ganz einfach: Man sieht nur mit dem Herzen gut.", es: "He aquí mi secreto. Es muy sencillo: solo se ve bien con el corazón." },
+        { t: 24, text: "L'essentiel est invisible pour les yeux.", fr: "L'essentiel est invisible pour les yeux.", en: "What is essential is invisible to the eye.", de: "Das Wesentliche ist für die Augen unsichtbar.", es: "Lo esencial es invisible a los ojos." }
+      ]
+    }
+  ];
+
+  // ==================== CURATED PODCASTS, AUDIOBOOKS & SONGS ====================
+  const GENERAL_ITEMS = [
+    {
+      id: "pod-easygerman", type: "podcast", srcLang: "de", level: "A2",
+      title: "Easy German: Alltag in der Schweiz", artist: "Cari & Janusz", durationSec: 32, fav: true,
+      img: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Willkommen zu einer neuen Folge vom Easy German Podcast!", fr: "Bienvenue dans un nouvel épisode du podcast Easy German !", en: "Welcome to a new episode of the Easy German Podcast!", de: "Willkommen zu einer neuen Folge vom Easy German Podcast!", es: "¡Bienvenidos a un nuevo episodio del podcast Easy German!" },
+        { t: 8, text: "Heute sprechen wir über den Alltag zwischen Deutschland und der Schweiz.", fr: "Aujourd'hui, nous parlons du quotidien entre l'Allemagne et la Suisse.", en: "Today we talk about everyday life between Germany and Switzerland.", de: "Heute sprechen wir über den Alltag zwischen Deutschland und der Schweiz.", es: "Hoy hablamos de la vida cotidiana entre Alemania y Suiza." },
+        { t: 16, text: "Viele Wörter klingen ähnlich, haben aber eine ganz andere Bedeutung.", fr: "Beaucoup de mots se ressemblent, mais ont un sens tout à fait différent.", en: "Many words sound similar, but have a completely different meaning.", de: "Viele Wörter klingen ähnlich, haben aber eine ganz andere Bedeutung.", es: "Muchas palabras suenan parecido, pero tienen un significado muy distinto." },
+        { t: 24, text: "Das macht das Lernen lebendig und motiviert jeden Tag.", fr: "Cela rend l'apprentissage vivant et motive chaque jour.", en: "That makes learning lively and motivating every day.", de: "Das macht das Lernen lebendig und motiviert jeden Tag.", es: "Eso hace que aprender sea vivo y motive cada día." }
+      ]
+    },
+    {
+      id: "pod-coffeebreak", type: "podcast", srcLang: "de", level: "A1",
+      title: "Coffee Break German: Im Café", artist: "Radio Lingua", durationSec: 24, fav: false,
+      img: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Guten Morgen! Ich hätte gern einen Kaffee mit Milch.", fr: "Bonjour ! Je voudrais volontiers un café au lait.", en: "Good morning! I would like a coffee with milk.", de: "Guten Morgen! Ich hätte gern einen Kaffee mit Milch.", es: "¡Buenos días! Quisiera un café con leche." },
+        { t: 12, text: "Möchten Sie auch ein frisches Croissant dazu?", fr: "Voulez-vous aussi un croissant frais avec cela ?", en: "Would you also like a fresh croissant with that?", de: "Möchten Sie auch ein frisches Croissant dazu?", es: "¿Desea también un cruasán fresco con eso?" }
+      ]
+    },
+    {
+      id: "book-berlin", type: "audiobook", srcLang: "de", level: "A2", chapters: 8,
+      title: "Café in Berlin", artist: "André Klein", durationSec: 24, fav: false,
+      img: "https://images.unsplash.com/photo-1560969184-10fe8719e047?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Mein Zug kommt pünktlich am Berliner Hauptbahnhof an.", fr: "Mon train arrive à l'heure à la gare centrale de Berlin.", en: "My train arrives on time at Berlin Central Station.", de: "Mein Zug kommt pünktlich am Berliner Hauptbahnhof an.", es: "Mi tren llega puntualmente a la estación central de Berlín." },
+        { t: 12, text: "Ich suche zuerst einen guten Kaffee und meine neue Wohnung.", fr: "Je cherche d'abord un bon café et mon nouvel appartement.", en: "First I look for a good coffee and my new apartment.", de: "Ich suche zuerst einen guten Kaffee und meine neue Wohnung.", es: "Primero busco un buen café y mi nuevo apartamento." }
+      ]
+    },
+    {
+      id: "book-momo", type: "audiobook", srcLang: "de", level: "B1", chapters: 10,
+      title: "Momo", artist: "Michael Ende", durationSec: 24, fav: false,
+      img: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Am Rand einer großen Stadt lebte ein kleines Mädchen namens Momo.", fr: "En bordure d'une grande ville vivait une petite fille nommée Momo.", en: "At the edge of a big city lived a little girl named Momo.", de: "Am Rand einer großen Stadt lebte ein kleines Mädchen namens Momo.", es: "En las afueras de una gran ciudad vivía una niña llamada Momo." },
+        { t: 12, text: "Sie hatte eine besondere Gabe: Sie konnte wirklich zuhören.", fr: "Elle avait un don particulier : elle savait vraiment écouter.", en: "She had a special gift: she could truly listen.", de: "Sie hatte eine besondere Gabe: Sie konnte wirklich zuhören.", es: "Tenía un don especial: sabía escuchar de verdad." }
+      ]
+    },
+    {
+      id: "song-99", type: "song", srcLang: "de", level: "A2",
+      title: "99 Luftballons", artist: "Nena", durationSec: 24, fav: true,
+      img: "https://images.unsplash.com/photo-1507608616759-54f48f0af0ee?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Hast du etwas Zeit für mich? Dann singe ich ein Lied für dich.", fr: "As-tu un peu de temps pour moi ? Alors je chante une chanson pour toi.", en: "Do you have some time for me? Then I will sing a song for you.", de: "Hast du etwas Zeit für mich? Dann singe ich ein Lied für dich.", es: "¿Tienes un poco de tiempo para mí? Entonces cantaré una canción para ti." },
+        { t: 12, text: "Von neunundneunzig Luftballons auf ihrem Weg zum Horizont.", fr: "De quatre-vingt-dix-neuf ballons en route vers l'horizon.", en: "About ninety-nine balloons on their way to the horizon.", de: "Von neunundneunzig Luftballons auf ihrem Weg zum Horizont.", es: "Sobre noventa y nueve globos camino al horizonte." }
+      ]
+    },
+    {
+      id: "song-vieenrose", type: "song", srcLang: "fr", level: "A2",
+      title: "La Vie en Rose", artist: "Édith Piaf", durationSec: 24, fav: false,
+      img: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=80",
+      lines: [
+        { t: 0, text: "Des yeux qui font baisser les miens.", fr: "Des yeux qui font baisser les miens.", en: "Eyes that make mine look down.", de: "Augen, die meine senken lassen.", es: "Unos ojos que hacen bajar los míos." },
+        { t: 12, text: "Je vois la vie en rose.", fr: "Je vois la vie en rose.", en: "I see life through rose-colored glasses.", de: "Ich sehe das Leben in Rosa.", es: "Veo la vida de color de rosa." }
+      ]
+    }
+  ];
+
+  const LANG_NAMES = { de: "Allemand", fr: "Français", en: "Anglais", es: "Espagnol" };
+  const SPEECH_CODES = { de: "de-DE", fr: "fr-FR", en: "en-US", es: "es-ES" };
+  const PAGE_ORDER = { home: 0, kids: 1, library: 2, settings: 3 };
+
+  // ==================== STORAGE & CACHES ====================
+  const getYtKey = () => localStorage.getItem("voxflow_yt_key") || "";
+  const getGemKey = () => localStorage.getItem("voxflow_gemini_key") || "";
+  const readJson = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || "null") || def; } catch { return def; } };
+  const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  let ytCache = readJson("voxflow_yt_cache", {});
+  let transCache = readJson("voxflow_trans_cache", {});
+  let tonieProjects = readJson("voxflow_tonie_projects", []);
+  let flashcards = readJson("voxflow_flashcards", [
+    { word: "Entchen", srcLang: "de", tgtLang: "fr", trans: "petits canards", source: "Alle meine Entchen" },
+    { word: "Schmetterling", srcLang: "de", tgtLang: "fr", trans: "papillon", source: "Die kleine Raupe" },
+    { word: "Alltag", srcLang: "de", tgtLang: "fr", trans: "le quotidien", source: "Easy German" },
+    { word: "Flieger", srcLang: "de", tgtLang: "fr", trans: "avion", source: "Das Fliegerlied" },
+    { word: "Apprivoisé", srcLang: "fr", tgtLang: "de", trans: "gezähmt", source: "Le Petit Prince" }
+  ]);
+  let recentHistory = readJson("voxflow_history", []);
+
+  // ==================== APP STATE ====================
+  let currentPage = "home";
+  let targetLang = "fr";
+  let homeFilter = "all";
+  let homeQuery = "";
+  let liveResults = [];
+  let kidsCat = "Toutes";
+  let kidsLang = "all";
+  let fcIdx = 0;
+
+  // Player State
+  let activeItem = KIDS_ITEMS[0];
+  let playbackEngine = "demo";
+  let playerOpen = false;
+  let hasStarted = false;
+  let isPlaying = false;
+  let curSec = 0;
+  let durationSec = 28;
+  let activeLineIdx = 0;
+  let speeds = [0.75, 1, 1.25];
+  let speedIdx = 1;
+  let layoutMode = "stacked";
+  let scrollDir = localStorage.getItem("voxflow_scroll_dir") || "top-down";
+  let captionFocus = false;
+  let pollTimer = null;
+  let isDragging = false;
+  let ytPlayer = null;
+  let ytReady = false;
+  let pendingYtId = null;
+
+  // Follow Mode ("Retrouver le fil de l'histoire") State
+  let followActive = false;
+  let followRecognition = null;
+
+  // Dictaphone Studio State
+  let dictRecording = false;
+  let dictRecognition = null;
+  let dictSec = 0;
+  let dictTimerInt = null;
+  let dictWaveAnim = null;
+  let selectedFigurine = { icon: "🦊", color: "#C2410C" };
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtMMSS = sec => {
+    const s = Math.max(0, Math.floor(sec || 0));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+  const trackCacheKey = it => `${(it.artist || "").toLowerCase().trim()}__${(it.title || "").toLowerCase().trim()}`;
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function speakText(text, langCode = "de", rate = 1) {
+    if (!("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = SPEECH_CODES[langCode] || "de-DE";
+      u.rate = rate;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function allLocalItems() {
+    return [...tonieProjects, ...KIDS_ITEMS, ...GENERAL_ITEMS];
+  }
+
+  // ==================== YOUTUBE IFRAME PLAYER ====================
+  window.onYouTubeIframeAPIReady = function() {
+    ytPlayer = new YT.Player("ytPlayerMount", {
+      height: "100%", width: "100%",
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          if (pendingYtId) { ytPlayer.loadVideoById(pendingYtId); pendingYtId = null; }
+        },
+        onStateChange: ev => {
+          if (playbackEngine !== "youtube") return;
+          if (ev.data === YT.PlayerState.PLAYING) {
+            isPlaying = true;
+            const d = ytPlayer.getDuration();
+            if (d > 0) durationSec = d;
+            syncTimeUI();
+          } else if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
+            isPlaying = false;
+            syncTimeUI();
+          }
+        }
+      }
+    });
+  };
+
+  function loadYouTubeVideo(videoId) {
+    stopAllEngines();
+    playbackEngine = "youtube";
+    $("pSourceBadge").textContent = "YouTube Complet";
+    $("pSourceBadge").className = "px-2.5 py-1 rounded-lg bg-accent/20 border border-accent/40 text-[11px] font-bold text-accentBright truncate";
+    $("pMediaToggleWrap").classList.remove("hidden");
+    if (ytReady && ytPlayer?.loadVideoById) {
+      ytPlayer.loadVideoById(videoId);
+      ytPlayer.setPlaybackRate(speeds[speedIdx]);
+      isPlaying = true;
+    } else { pendingYtId = videoId; }
+    startPollLoop();
+    syncTimeUI();
+  }
+
+  // ==================== API SETTINGS ====================
+  function updateApiStatusUI() {
+    const hasYt = Boolean(getYtKey());
+    const hasGem = Boolean(getGemKey());
+    $("stYtStatus").textContent = hasYt ? "Configuré" : "Aperçu 30s";
+    $("stYtStatus").className = `font-semibold ${hasYt ? "text-accentBright" : "text-amber-400"}`;
+    $("stGemStatus").textContent = hasGem ? "Configuré" : "À configurer";
+    $("stGemStatus").className = `font-semibold ${hasGem ? "text-accentBright" : "text-amber-400"}`;
+    $("headerYtPill").textContent = hasYt ? "YouTube API : Actif" : "Aperçu 30s";
+    $("headerGemPill").textContent = hasGem ? "Gemini : Actif" : "Gemini : À configurer";
+    $("sideApiDot").className = `side-text ml-auto w-2 h-2 rounded-full ${(hasYt && hasGem) ? "bg-accentBright" : "bg-amber-400"}`;
+    $("ytKeyInput").value = getYtKey();
+    $("gemKeyInput").value = getGemKey();
+    $("cacheCountVal").textContent = new Set([...Object.keys(ytCache), ...Object.keys(transCache)]).size;
+  }
+
+  $("saveApiBtn").addEventListener("click", () => {
+    localStorage.setItem("voxflow_yt_key", $("ytKeyInput").value.trim());
+    localStorage.setItem("voxflow_gemini_key", $("gemKeyInput").value.trim());
+    updateApiStatusUI();
+    showToast("Clés API enregistrées ✓");
+  });
+  $("clearCacheBtn").addEventListener("click", () => {
+    ytCache = {}; transCache = {};
+    localStorage.removeItem("voxflow_yt_cache");
+    localStorage.removeItem("voxflow_trans_cache");
+    updateApiStatusUI();
+    showToast("Cache vidé");
+  });
+  $("pBannerSettingsBtn").addEventListener("click", () => { closePlayerPage(); navigateTo("settings"); });
+
+  // ==================== 4-API LIVE FUNCTIONS ====================
+  function extractSpotifyTrackId(input) {
+    const s = (input || "").trim();
+    const m = s.match(/(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/|spotify:track:)([a-zA-Z0-9]{22})/i);
+    return m ? m[1] : null;
+  }
+
+  async function resolveSpotifyOembed(trackId) {
+    try {
+      const url = `https://open.spotify.com/oembed?url=${encodeURIComponent("https://open.spotify.com/track/" + trackId)}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  let detectedSpotifyUrl = "";
+  let spotifyEmbedActive = false;
+
+  async function openSpotifyLink(rawInput) {
+    const trackId = extractSpotifyTrackId(rawInput);
+    if (!trackId) { showToast("Lien Spotify invalide"); return; }
+
+    $("spotifyDetectCard").classList.add("hidden");
+    $("homeSearchSpinner").classList.remove("hidden");
+    showToast("Smart Bridge Spotify : résolution du titre...");
+
+    let title = "";
+    let artist = "";
+    let coverImg = "";
+
+    // Step 1: Spotify public oEmbed
+    const oembed = await resolveSpotifyOembed(trackId);
+    if (oembed && oembed.title) {
+      title = oembed.title;
+      coverImg = oembed.thumbnail_url || "";
+    } else if (trackId === "62PaSCarryNGFqTa5n7V9K") {
+      title = "99 Luftballons";
+      artist = "Nena";
+    } else {
+      // Fallback: extract any readable text outside the URL
+      const cleaned = rawInput.replace(/https?:\/\/\S+/g, "").replace(/spotify:track:\S+/g, "").trim();
+      title = cleaned || "Spotify Track";
+    }
+
+    // Step 2: Enrich via iTunes Search API (HD cover + exact artist + 30s preview)
+    let matched = null;
+    if (title && title !== "Spotify Track") {
+      try {
+        const res = await searchItunesLive(artist ? `${title} ${artist}` : title);
+        if (res.length) matched = res[0];
+      } catch {}
+    }
+
+    $("homeSearchSpinner").classList.add("hidden");
+
+    const bridgedItem = {
+      id: "spotify-" + trackId,
+      spotifyTrackId: trackId,
+      type: "song",
+      isLiveItunes: true,
+      srcLang: "auto",
+      level: "SPOTIFY",
+      title: matched?.title || title,
+      artist: matched?.artist || artist || "Spotify",
+      durationSec: matched?.durationSec || 180,
+      previewUrl: matched?.previewUrl || "",
+      img: matched?.img || coverImg || "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80",
+      lines: []
+    };
+
+    // If it's our demo track and LRCLIB/offline needs instant lyrics, keep fallback ready
+    if (trackId === "62PaSCarryNGFqTa5n7V9K") {
+      bridgedItem.fallbackLines = GENERAL_ITEMS.find(x => x.id === "song-99")?.lines || [];
+    }
+
+    openTrackInPlayer(bridgedItem);
+  }
+
+  async function searchItunesLive(term) {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&limit=12`);
+    if (!res.ok) throw new Error("iTunes error");
+    const data = await res.json();
+    return (data.results || []).filter(r => r.trackName && r.artistName).map(r => ({
+      id: "itunes-" + r.trackId, type: "song", isLiveItunes: true, srcLang: "auto", level: "LIVE",
+      title: r.trackName, artist: r.artistName,
+      durationSec: Math.round((r.trackTimeMillis || 180000) / 1000),
+      previewUrl: r.previewUrl || "",
+      img: (r.artworkUrl100 || "").replace("100x100bb", "600x600bb"),
+      lines: []
+    }));
+  }
+
+  function parseLrcText(lrcStr) {
+    const out = [];
+    for (const raw of lrcStr.split(/\r?\n/)) {
+      const m = raw.match(/^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/);
+      if (m) {
+        const t = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (m[3] ? parseInt(m[3].padEnd(3, "0"), 10) / 1000 : 0);
+        const text = m[4].trim();
+        if (text) out.push({ t, text });
+      }
+    }
+    return out;
+  }
+
+  async function fetchLrclibLyrics(artist, title, durSec) {
+    try {
+      let data = null;
+      const r1 = await fetch(`https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(title)}`);
+      if (r1.ok) data = await r1.json();
+      if (!data || (!data.syncedLyrics && !data.plainLyrics)) {
+        const r2 = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(artist + " " + title)}`);
+        if (r2.ok) {
+          const arr = await r2.json();
+          if (Array.isArray(arr) && arr.length) data = arr.find(x => x.syncedLyrics) || arr[0];
+        }
+      }
+      if (!data) return [];
+      if (data.syncedLyrics) return parseLrcText(data.syncedLyrics);
+      if (data.plainLyrics) {
+        const rawLines = data.plainLyrics.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const step = Math.max(2, (durSec || 180) / Math.max(1, rawLines.length));
+        return rawLines.map((text, i) => ({ t: Math.round(i * step), text }));
+      }
+    } catch {}
+    return [];
+  }
+
+  async function findYoutubeVideoId(artist, title) {
+    const key = getYtKey();
+    if (!key) return null;
+    try {
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=${encodeURIComponent(artist + " " + title + " official audio")}&key=${encodeURIComponent(key)}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.items?.[0]?.id?.videoId || null;
+    } catch { return null; }
+  }
+
+  async function translateLinesWithGemini(lines) {
+    const apiKey = getGemKey();
+    if (!apiKey || !lines.length) return null;
+    const texts = lines.slice(0, 60).map(l => l.text);
+    const prompt = `Detect the source language code ("fr", "en", "de", or "es") of these lines and translate each line accurately into all 4 languages (fr, en, de, es). Return ONLY valid JSON: {"detectedLang":"de","fr":[...],"en":[...],"de":[...],"es":[...]}. Each array MUST have exactly ${texts.length} strings.\nLines:\n${JSON.stringify(texts)}`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } })
+    });
+    if (!res.ok) throw new Error("Gemini API error");
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return rawText ? JSON.parse(rawText) : null;
+  }
+
+  // ==================== NAVIGATION ====================
+  let sideCollapsed = false;
+  $("collapseSideBtn").addEventListener("click", () => {
+    sideCollapsed = !sideCollapsed;
+    $("desktopSidebar").classList.toggle("collapsed", sideCollapsed);
+    $("mainColumn").classList.toggle("side-collapsed", sideCollapsed);
+    $("miniPlayer").classList.toggle("side-collapsed", sideCollapsed);
+    $("collapseIco").style.transform = sideCollapsed ? "rotate(180deg)" : "rotate(0deg)";
+  });
+
+  function updateNavPills() {
+    const dBtn = document.querySelector(`#desktopNav .nav-link[data-page="${currentPage}"]`);
+    if (dBtn) $("sidePill").style.transform = `translateY(${dBtn.offsetTop - 12}px)`;
+    const mBtn = document.querySelector(`#mobileNav .mnav-link[data-page="${currentPage}"]`);
+    if (mBtn) {
+      $("mobPill").style.width = mBtn.offsetWidth + "px";
+      $("mobPill").style.transform = `translateX(${mBtn.offsetLeft - 4}px)`;
+    }
+  }
+
+  function navigateTo(page) {
+    const dir = (PAGE_ORDER[page] ?? 0) >= (PAGE_ORDER[currentPage] ?? 0) ? "enter-right" : "enter-left";
+    currentPage = page;
+    ["home", "kids", "library", "settings"].forEach(p => {
+      const el = $("page-" + p);
+      el.classList.remove("enter-right", "enter-left");
+      if (p === page) {
+        el.classList.remove("hidden");
+        void el.offsetWidth;
+        el.classList.add(dir);
+      } else {
+        el.classList.add("hidden");
+      }
+    });
+    document.querySelectorAll("#desktopNav .nav-link").forEach(b => {
+      const on = b.dataset.page === page;
+      b.classList.toggle("text-ink", on);
+      b.classList.toggle("text-sage", !on);
+    });
+    document.querySelectorAll("#mobileNav .mnav-link").forEach(b => {
+      const on = b.dataset.page === page;
+      b.classList.toggle("text-accentBright", on);
+      b.classList.toggle("text-sage", !on);
+    });
+    updateNavPills();
+    if (page === "home") renderHome();
+    if (page === "kids") renderKidsHub();
+    if (page === "library") renderLibrary();
+    if (page === "settings") updateApiStatusUI();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => navigateTo(b.dataset.page)));
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (currentPage !== "home") navigateTo("home");
+      $("homeSearchInput").focus();
+    }
+  });
+
+  // ==================== TARGET LANGUAGE ====================
+  function setTargetLang(lang) {
+    targetLang = lang;
+    document.querySelectorAll(".tlang-btn").forEach(b => {
+      const on = b.dataset.tlang === lang;
+      b.className = `tlang-btn btn-spring py-1 rounded-lg text-[11px] font-bold ${on ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+    });
+    const pBtn = document.querySelector(`#pLangWrap .plang-btn[data-plang="${lang}"]`);
+    if (pBtn) {
+      $("pLangPill").style.width = pBtn.offsetWidth + "px";
+      $("pLangPill").style.transform = `translateX(${pBtn.offsetLeft - 2}px)`;
+    }
+    document.querySelectorAll(".plang-btn").forEach(b => {
+      const on = b.dataset.plang === lang;
+      b.classList.toggle("text-canvas", on);
+      b.classList.toggle("text-sage", !on);
+    });
+    renderPlayerTranscript();
+    syncMiniPlayer();
+  }
+
+  document.querySelectorAll(".tlang-btn").forEach(b => b.addEventListener("click", () => setTargetLang(b.dataset.tlang)));
+  document.querySelectorAll(".plang-btn").forEach(b => b.addEventListener("click", () => setTargetLang(b.dataset.plang)));
+
+  // ==================== CARD HTML ====================
+  function coverVisualHtml(it) {
+    if (it.img) {
+      return `<img src="${esc(it.img)}" alt="${esc(it.title)}" class="cover-img w-full h-full object-cover" loading="lazy" onerror="this.style.display='none'">`;
+    }
+    const bg = it.color || "#1E2622";
+    const ico = it.icon || "🎵";
+    return `<div class="w-full h-full flex flex-col items-center justify-center relative" style="background: linear-gradient(145deg, ${bg}, #0D110F)">
+      <span class="text-4xl sm:text-5xl drop-shadow">${ico}</span>
+    </div>`;
+  }
+
+  function mediaCardHtml(it) {
+    const isBook = it.type === "audiobook";
+    const ratio = isBook ? "book-cover" : "aspect-square";
+    const langTag = (it.srcLang || "DE").toUpperCase();
+    const badge = it.isTonieProject ? "Tonie" : (it.isLiveItunes ? "iTunes" : langTag);
+    return `
+      <div data-play-id="${esc(it.id)}" class="media-card rounded-2xl p-2.5 cursor-pointer space-y-2">
+        <div class="${ratio} rounded-xl relative overflow-hidden hairline bg-elevated">
+          ${coverVisualHtml(it)}
+          <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+          <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-accent text-[10px] font-bold text-canvas">${esc(badge)}</span>
+          ${it.category ? `<span class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-[10px] font-semibold text-white truncate max-w-[85%]">${esc(it.category)}</span>` : ""}
+        </div>
+        <div class="px-0.5">
+          <div class="text-[13px] font-bold text-ink truncate">${esc(it.title)}</div>
+          <div class="text-[11.5px] text-sage truncate">${esc(it.artist)}</div>
+        </div>
+      </div>`;
+  }
+
+  // ==================== PAGE 1: DÉCOUVRIR ====================
+  let searchDebounce = null;
+  async function runHomeLiveSearch(q) {
+    homeQuery = q.trim();
+    $("homeSearchClear").classList.toggle("hidden", !homeQuery);
+
+    // Check for Spotify Track Link first
+    const spId = extractSpotifyTrackId(homeQuery);
+    if (spId) {
+      detectedSpotifyUrl = homeQuery;
+      $("spotifyDetectCard").classList.remove("hidden");
+      $("spotifyDetectSub").textContent = `ID Spotify : ${spId} · Smart Bridge prêt`;
+      return;
+    } else {
+      detectedSpotifyUrl = "";
+      $("spotifyDetectCard").classList.add("hidden");
+    }
+
+    if (!homeQuery) { liveResults = []; renderHome(); return; }
+    $("homeSearchSpinner").classList.remove("hidden");
+    try { liveResults = await searchItunesLive(homeQuery); }
+    catch { liveResults = []; showToast("Erreur réseau iTunes"); }
+    finally { $("homeSearchSpinner").classList.add("hidden"); renderHome(); }
+  }
+
+  function renderHome() {
+    document.querySelectorAll(".hfilter-pill").forEach(b => {
+      const on = b.dataset.hfilter === homeFilter;
+      b.className = `hfilter-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${on ? "bg-accent text-canvas" : "bg-surface text-sage hover:text-ink hairline"}`;
+    });
+
+    const isSearching = Boolean(homeQuery) || homeFilter !== "all";
+    $("homeLiveResultsWrap").classList.toggle("hidden", !isSearching);
+    $("homeDefaultShelves").classList.toggle("hidden", isSearching);
+
+    if (isSearching) {
+      const qLow = homeQuery.toLowerCase();
+      const localMatches = allLocalItems().filter(it => !qLow || (it.title + " " + it.artist + " " + (it.category || "")).toLowerCase().includes(qLow));
+      let combined = [];
+      if (homeFilter === "kids") combined = localMatches.filter(i => i.type === "kids" || i.isTonieProject);
+      else if (homeFilter === "song") combined = [...liveResults, ...localMatches.filter(i => i.type === "song")];
+      else if (homeFilter === "podcast") combined = localMatches.filter(i => i.type === "podcast");
+      else if (homeFilter === "audiobook") combined = localMatches.filter(i => i.type === "audiobook");
+      else combined = [...liveResults, ...localMatches];
+
+      $("homeLiveTitle").textContent = homeQuery ? `Résultats pour « ${homeQuery} »` : "Catalogue filtré";
+      $("homeLiveCount").textContent = `${combined.length} titres`;
+      $("homeLiveGrid").innerHTML = combined.length
+        ? combined.map(mediaCardHtml).join("")
+        : `<div class="col-span-full py-12 text-center text-sage text-[14px]">Aucun résultat trouvé.</div>`;
+      return;
+    }
+
+    $("homeKidsGrid").innerHTML = [...tonieProjects.slice(0, 2), ...KIDS_ITEMS.slice(0, 4)].slice(0, 4).map(mediaCardHtml).join("");
+    $("homePodcastGrid").innerHTML = GENERAL_ITEMS.filter(i => i.type === "podcast").map(mediaCardHtml).join("");
+    $("homeBookGrid").innerHTML = GENERAL_ITEMS.filter(i => i.type === "audiobook").map(mediaCardHtml).join("");
+    $("homeSongGrid").innerHTML = GENERAL_ITEMS.filter(i => i.type === "song").map(mediaCardHtml).join("");
+  }
+
+  $("homeSearchInput").addEventListener("input", e => {
+    clearTimeout(searchDebounce);
+    const val = e.target.value;
+    $("homeSearchClear").classList.toggle("hidden", !val.trim());
+    if (extractSpotifyTrackId(val)) {
+      runHomeLiveSearch(val);
+      return;
+    }
+    searchDebounce = setTimeout(() => runHomeLiveSearch(val), 400);
+  });
+  $("homeSearchInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      clearTimeout(searchDebounce);
+      if (extractSpotifyTrackId(e.target.value)) openSpotifyLink(e.target.value);
+      else runHomeLiveSearch(e.target.value);
+    }
+  });
+  $("homeSearchClear").addEventListener("click", () => {
+    $("homeSearchInput").value = "";
+    homeQuery = "";
+    liveResults = [];
+    detectedSpotifyUrl = "";
+    $("spotifyDetectCard").classList.add("hidden");
+    renderHome();
+  });
+  $("launchSpotifyBridgeBtn").addEventListener("click", () => {
+    if (detectedSpotifyUrl) openSpotifyLink(detectedSpotifyUrl);
+  });
+  $("pasteSpotifyBtn").addEventListener("click", async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const txt = await navigator.clipboard.readText();
+        if (txt && extractSpotifyTrackId(txt)) {
+          $("homeSearchInput").value = txt;
+          openSpotifyLink(txt);
+          return;
+        } else if (txt) {
+          $("homeSearchInput").value = txt;
+          runHomeLiveSearch(txt);
+          return;
+        }
+      }
+    } catch {}
+    $("homeSearchInput").focus();
+    showToast("Collez votre lien Spotify dans la barre de recherche");
+  });
+  $("demoSpotifyChip").addEventListener("click", () => {
+    const demoUrl = "https://open.spotify.com/track/62PaSCarryNGFqTa5n7V9K";
+    $("homeSearchInput").value = demoUrl;
+    openSpotifyLink(demoUrl);
+  });
+  $("homeFilterPills").addEventListener("click", e => { const b = e.target.closest(".hfilter-pill"); if (b) { homeFilter = b.dataset.hfilter; renderHome(); } });
+  $("suggestionChips").addEventListener("click", e => {
+    const b = e.target.closest(".sugg-chip");
+    if (!b) return;
+    $("homeSearchInput").value = b.dataset.q;
+    homeFilter = "all";
+    runHomeLiveSearch(b.dataset.q);
+  });
+
+  // ==================== PAGE 2: ENFANTS & TONIES ====================
+  function renderKidsHub() {
+    $("sideTonieBadge").textContent = KIDS_ITEMS.length + tonieProjects.length;
+    document.querySelectorAll(".klang-pill").forEach(b => {
+      const on = b.dataset.klang === kidsLang;
+      b.className = `klang-pill btn-spring px-3 py-1.5 rounded-lg text-[12px] font-bold ${on ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+    });
+    document.querySelectorAll(".kcat-pill").forEach(b => {
+      const on = b.dataset.kcat === kidsCat;
+      b.className = `kcat-pill btn-spring px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${on ? "bg-accent text-canvas" : "bg-surface text-sage hover:text-ink hairline"}`;
+    });
+
+    let list = kidsCat === "Mes Projets" ? [...tonieProjects] : [...tonieProjects, ...KIDS_ITEMS];
+    if (kidsCat !== "Toutes" && kidsCat !== "Mes Projets") list = list.filter(x => x.category === kidsCat);
+    if (kidsLang !== "all") list = list.filter(x => x.srcLang === kidsLang);
+
+    $("kidsGridTitle").textContent = kidsCat === "Toutes" ? "Toutes les chansons & histoires" : kidsCat;
+    $("kidsGridCount").textContent = `${list.length} titres`;
+    $("kidsGrid").innerHTML = list.length
+      ? list.map(mediaCardHtml).join("")
+      : `<div class="col-span-full py-12 text-center text-sage text-[13.5px]">Aucun projet ici pour le moment. Utilisez le bouton Dictaphone 🎙️ en bas à droite pour créer un Projet Tonie !</div>`;
+  }
+
+  $("kidsLangPills").addEventListener("click", e => { const b = e.target.closest(".klang-pill"); if (b) { kidsLang = b.dataset.klang; renderKidsHub(); } });
+  $("kidsCatPills").addEventListener("click", e => { const b = e.target.closest(".kcat-pill"); if (b) { kidsCat = b.dataset.kcat; renderKidsHub(); } });
+
+  // ==================== DICTAPHONE STUDIO & PROJETS TONIES ====================
+  function openDictaphoneSheet() {
+    $("dictaphoneSheet").classList.add("open");
+    document.body.style.overflow = "hidden";
+    drawIdleWave();
+  }
+  function closeDictaphoneSheet() {
+    stopDictaphoneRec();
+    $("dictaphoneSheet").classList.remove("open");
+    if (!playerOpen) document.body.style.overflow = "";
+  }
+
+  $("dictaphoneFab").addEventListener("click", openDictaphoneSheet);
+  $("libNewTonieBtn").addEventListener("click", openDictaphoneSheet);
+  $("closeDictSheetBtn").addEventListener("click", closeDictaphoneSheet);
+
+  function updateFigurineUI() {
+    document.querySelectorAll(".fig-btn").forEach(b => {
+      const on = b.dataset.fig === selectedFigurine.icon;
+      b.className = `fig-btn btn-spring h-11 rounded-xl text-xl flex items-center justify-center ${on ? "bg-accent/25 border-2 border-accentBright" : "bg-elevated hairline"}`;
+    });
+  }
+  $("figurinePicker").addEventListener("click", e => {
+    const b = e.target.closest(".fig-btn");
+    if (b) { selectedFigurine = { icon: b.dataset.fig, color: b.dataset.color }; updateFigurineUI(); }
+  });
+
+  function drawIdleWave() {
+    const c = $("dictWaveCanvas");
+    const ctx = c.getContext("2d");
+    c.width = c.parentElement.clientWidth || 400;
+    c.height = c.parentElement.clientHeight || 64;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, c.height / 2);
+    ctx.lineTo(c.width, c.height / 2);
+    ctx.stroke();
+  }
+
+  function animateRecWave(t) {
+    if (!dictRecording) return;
+    const c = $("dictWaveCanvas");
+    const ctx = c.getContext("2d");
+    c.width = c.parentElement.clientWidth || 400;
+    c.height = c.parentElement.clientHeight || 64;
+    ctx.clearRect(0, 0, c.width, c.height);
+    const bars = 40;
+    const bw = c.width / bars;
+    for (let i = 0; i < bars; i++) {
+      const h = 6 + Math.abs(Math.sin(t * 0.008 + i * 0.45)) * (c.height * 0.65);
+      ctx.fillStyle = "#4ADE80";
+      ctx.fillRect(i * bw + 2, (c.height - h) / 2, Math.max(2, bw - 4), h);
+    }
+    dictWaveAnim = requestAnimationFrame(animateRecWave);
+  }
+
+  function updateDictLineCount() {
+    const lines = $("dictTranscriptInput").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    $("dictLineCount").textContent = `${lines.length} lignes`;
+  }
+  $("dictTranscriptInput").addEventListener("input", updateDictLineCount);
+
+  function startDictaphoneRec() {
+    dictRecording = true;
+    $("dictaphoneFab").classList.add("recording");
+    $("dictStatusDot").className = "w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse";
+    $("dictRecordBtn").className = "btn-spring flex-1 h-11 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-[13px] flex items-center justify-center gap-2";
+    $("dictRecIcon").textContent = "⏹";
+    $("dictRecLabel").textContent = "Arrêter l'enregistrement";
+
+    dictTimerInt = setInterval(() => { dictSec++; $("dictTimer").textContent = fmtMMSS(dictSec); }, 1000);
+    dictWaveAnim = requestAnimationFrame(animateRecWave);
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      try {
+        dictRecognition = new SR();
+        dictRecognition.continuous = true;
+        dictRecognition.interimResults = false;
+        dictRecognition.lang = SPEECH_CODES[$("dictLangSelect").value] || "de-DE";
+        dictRecognition.onresult = ev => {
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const txt = ev.results[i][0].transcript.trim();
+            if (txt) {
+              const ta = $("dictTranscriptInput");
+              ta.value = (ta.value ? ta.value + "\n" : "") + txt;
+              updateDictLineCount();
+            }
+          }
+        };
+        dictRecognition.start();
+      } catch {
+        showToast("Micro bloqué — utilisez 'Simuler une histoire'");
+      }
+    } else {
+      showToast("Micro non supporté ici — utilisez 'Simuler une histoire'");
+    }
+  }
+
+  function stopDictaphoneRec() {
+    dictRecording = false;
+    clearInterval(dictTimerInt);
+    cancelAnimationFrame(dictWaveAnim);
+    if (dictRecognition) { try { dictRecognition.stop(); } catch {} dictRecognition = null; }
+    $("dictaphoneFab").classList.remove("recording");
+    $("dictStatusDot").className = "w-2.5 h-2.5 rounded-full bg-accentBright";
+    $("dictRecordBtn").className = "btn-spring flex-1 h-11 px-4 rounded-xl bg-accent hover:bg-accentBright text-canvas font-bold text-[13px] flex items-center justify-center gap-2";
+    $("dictRecIcon").textContent = "🎙️";
+    $("dictRecLabel").textContent = "Démarrer l'enregistrement";
+    drawIdleWave();
+  }
+
+  $("dictRecordBtn").addEventListener("click", () => dictRecording ? stopDictaphoneRec() : startDictaphoneRec());
+  $("dictClearBtn").addEventListener("click", () => { $("dictTranscriptInput").value = ""; dictSec = 0; $("dictTimer").textContent = "00:00"; updateDictLineCount(); });
+
+  $("dictSimBtn").addEventListener("click", () => {
+    const lang = $("dictLangSelect").value;
+    const sample = lang === "fr"
+      ? "Il était une fois un petit loup qui voulait voir la mer.\nIl marcha longtemps à travers la forêt verte.\nEn chemin, il rencontra un renard très malin.\nEnsemble, ils écoutèrent le chant des vagues sous les étoiles."
+      : "Es war einmal ein kleiner Bär im tiefen grünen Wald.\nEr suchte am Morgen nach süßen Beeren am Fluss.\nPlötzlich traf er einen freundlichen kleinen Fuchs.\nGemeinsam sangen sie ein lustiges Lied bis zum Abend.";
+    $("dictTranscriptInput").value = sample;
+    if (!$("tonieNameInput").value.trim()) $("tonieNameInput").value = lang === "fr" ? "Tonie — Le Petit Loup" : "Tonie — Der kleine Bär";
+    updateDictLineCount();
+    showToast("Histoire simulée prête à sauvegarder ✓");
+  });
+
+  $("saveTonieBtn").addEventListener("click", async () => {
+    const rawLines = $("dictTranscriptInput").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!rawLines.length) { showToast("Enregistrez ou collez d'abord du texte"); return; }
+
+    stopDictaphoneRec();
+    const title = $("tonieNameInput").value.trim() || `Projet Tonie · ${new Date().toLocaleDateString("fr-FR")}`;
+    const srcLang = $("dictLangSelect").value;
+    const category = $("tonieCatSelect").value;
+    const lines = rawLines.map((text, i) => ({ t: i * 6, text }));
+
+    const newProj = {
+      id: "tonie-" + Date.now(),
+      type: "kids",
+      isTonieProject: true,
+      category,
+      srcLang,
+      icon: selectedFigurine.icon,
+      color: selectedFigurine.color,
+      title,
+      artist: "Mon Projet Tonie",
+      durationSec: Math.max(18, rawLines.length * 6),
+      fav: true,
+      lines
+    };
+
+    tonieProjects.unshift(newProj);
+    writeJson("voxflow_tonie_projects", tonieProjects);
+    $("dictTranscriptInput").value = "";
+    $("tonieNameInput").value = "";
+    dictSec = 0;
+    $("dictTimer").textContent = "00:00";
+    updateDictLineCount();
+
+    closeDictaphoneSheet();
+    renderKidsHub();
+    renderLibrary();
+    showToast(`Projet « ${title} » sauvegardé ✓`);
+    openTrackInPlayer(newProj);
+  });
+
+  // ==================== LIVE TONIE / ROOM-AUDIO FOLLOW MODE ====================
+  function normalizeWords(str) {
+    return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
+  }
+
+  function matchHeardTextToLine(heard) {
+    const heardWords = normalizeWords(heard);
+    if (!heardWords.length || !activeItem.lines?.length) return -1;
+    let bestIdx = -1;
+    let bestScore = 0;
+    activeItem.lines.forEach((line, idx) => {
+      const lineWords = new Set(normalizeWords(line.text));
+      let score = 0;
+      heardWords.forEach(w => { if (lineWords.has(w)) score++; });
+      if (score > bestScore) { bestScore = score; bestIdx = idx; }
+    });
+    return bestScore >= 1 ? bestIdx : -1;
+  }
+
+  function jumpFollowToLine(idx, heardLabel = "") {
+    if (idx < 0 || !activeItem.lines?.[idx]) return;
+    activeLineIdx = idx;
+    curSec = activeItem.lines[idx].t;
+    document.querySelectorAll("#pTranscriptList .t-line").forEach(el => {
+      el.classList.toggle("active", Number(el.dataset.lidx) === activeLineIdx);
+    });
+    scrollActiveCaption(true);
+    syncTimeUI();
+    $("pFollowStatusText").textContent = `Fil retrouvé · Ligne ${idx + 1}${heardLabel ? " (« " + heardLabel + " »)" : ""}`;
+    showToast(`Fil retrouvé · Ligne ${idx + 1} ✓`);
+  }
+
+  function startFollowMode() {
+    followActive = true;
+    $("pFollowBtn").className = "btn-spring h-8 px-3 rounded-xl bg-accent/20 border border-accent/40 text-[11.5px] font-bold text-accentBright flex items-center gap-1.5";
+    $("pFollowDot").className = "w-2 h-2 rounded-full bg-accentBright animate-pulse";
+    $("pFollowLabel").textContent = "Suivi actif";
+    $("pFollowActiveBar").classList.remove("hidden");
+    $("pFollowStatusText").textContent = "Écoute de la pièce (Tonie / Musique)...";
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      try {
+        followRecognition = new SR();
+        followRecognition.continuous = true;
+        followRecognition.interimResults = true;
+        followRecognition.lang = SPEECH_CODES[activeItem.srcLang] || "de-DE";
+        followRecognition.onresult = ev => {
+          const res = ev.results[ev.results.length - 1];
+          const heard = res[0].transcript.trim();
+          const matched = matchHeardTextToLine(heard);
+          if (matched !== -1 && matched !== activeLineIdx) {
+            jumpFollowToLine(matched, heard.slice(0, 26));
+          }
+        };
+        followRecognition.start();
+      } catch {
+        $("pFollowStatusText").textContent = "Micro indisponible — cliquez sur « Tester l'écoute »";
+      }
+    } else {
+      $("pFollowStatusText").textContent = "Utilisez « Tester l'écoute » pour simuler le suivi";
+    }
+  }
+
+  function stopFollowMode() {
+    followActive = false;
+    if (followRecognition) { try { followRecognition.stop(); } catch {} followRecognition = null; }
+    $("pFollowBtn").className = "btn-spring h-8 px-3 rounded-xl bg-surface hover:bg-elevated hairline text-[11.5px] font-bold text-ink flex items-center gap-1.5";
+    $("pFollowDot").className = "w-2 h-2 rounded-full bg-sage";
+    $("pFollowLabel").textContent = "Suivre le fil (Micro)";
+    $("pFollowActiveBar").classList.add("hidden");
+  }
+
+  $("pFollowBtn").addEventListener("click", () => followActive ? stopFollowMode() : startFollowMode());
+  $("pFollowSimJumpBtn").addEventListener("click", () => {
+    const lines = activeItem.lines || [];
+    if (lines.length < 2) return;
+    let next = Math.floor(Math.random() * lines.length);
+    if (next === activeLineIdx) next = (activeLineIdx + 1) % lines.length;
+    const sampleSnippet = lines[next].text.split(" ").slice(0, 4).join(" ");
+    jumpFollowToLine(next, sampleSnippet);
+  });
+
+  // ==================== OPEN TRACK IN PLAYER ====================
+  function findItemById(id) {
+    return liveResults.find(x => x.id === id)
+      || allLocalItems().find(x => x.id === id)
+      || recentHistory.find(x => x.id === id);
+  }
+
+  document.addEventListener("click", e => {
+    const card = e.target.closest("[data-play-id]");
+    if (card) {
+      const it = findItemById(card.dataset.playId);
+      if (it) openTrackInPlayer(it);
+    }
+  });
+
+  async function openTrackInPlayer(item) {
+    stopAllEngines();
+    stopFollowMode();
+    activeItem = JSON.parse(JSON.stringify(item));
+    curSec = 0;
+    activeLineIdx = 0;
+    durationSec = activeItem.durationSec || 28;
+    hasStarted = true;
+
+    recentHistory = [activeItem, ...recentHistory.filter(x => x.id !== activeItem.id)].slice(0, 10);
+    writeJson("voxflow_history", recentHistory);
+
+    openPlayerPage();
+    $("pTitle").textContent = activeItem.title;
+    $("pArtist").textContent = activeItem.category ? `${activeItem.artist} · ${activeItem.category}` : activeItem.artist;
+    $("pCoverBox").innerHTML = coverVisualHtml(activeItem);
+    $("pFavBtn").textContent = activeItem.fav ? "♥" : "♡";
+    $("pFavBtn").classList.toggle("text-accentBright", Boolean(activeItem.fav));
+    $("pMediaToggleWrap").classList.add("hidden");
+    setYtViewMode("cover");
+    setSpotifyEmbedMode(false);
+    $("pSpotifyEmbedBtn").classList.toggle("hidden", !activeItem.spotifyTrackId);
+    setStatusBanner("");
+    syncTimeUI();
+
+    const key = trackCacheKey(activeItem);
+
+    // Pre-loaded or Tonie Project
+    if (!activeItem.isLiveItunes && activeItem.lines?.length) {
+      $("pDetectedText").textContent = `Langue détectée : ${LANG_NAMES[activeItem.srcLang] || "Allemand"}`;
+      $("pSourceBadge").textContent = activeItem.isTonieProject ? "Projet Tonie" : "Audio Démo";
+      $("pSourceBadge").className = "px-2.5 py-1 rounded-lg bg-elevated hairline text-[11px] font-bold text-sage truncate";
+      playbackEngine = "demo";
+      renderPlayerTranscript();
+      if (activeItem.isTonieProject && !activeItem.lines[0].fr && getGemKey()) {
+        runGeminiTranslationForActive(false);
+      }
+      startPlayback();
+      return;
+    }
+
+    // Live iTunes Song Pipeline
+    $("pDetectedText").textContent = "Chargement LRCLIB + Audio...";
+    $("pTranscriptList").innerHTML = `<div class="py-10 text-center text-sage text-[14px]">Recherche des paroles synchronisées sur LRCLIB...</div>`;
+
+    const cachedYtId = ytCache[key];
+    if (cachedYtId) {
+      loadYouTubeVideo(cachedYtId);
+    } else if (getYtKey()) {
+      findYoutubeVideoId(activeItem.artist, activeItem.title).then(vid => {
+        if (activeItem.id !== item.id) return;
+        if (vid) { ytCache[key] = vid; writeJson("voxflow_yt_cache", ytCache); updateApiStatusUI(); loadYouTubeVideo(vid); }
+        else startItunesPreview(activeItem);
+      });
+    } else {
+      startItunesPreview(activeItem);
+    }
+
+    const lrcLines = await fetchLrclibLyrics(activeItem.artist, activeItem.title, activeItem.durationSec);
+    if (activeItem.id !== item.id) return;
+    if (!lrcLines.length) {
+      if (activeItem.fallbackLines?.length) {
+        activeItem.lines = activeItem.fallbackLines;
+        activeItem.srcLang = "de";
+        $("pDetectedText").textContent = "Langue détectée : Allemand";
+        renderPlayerTranscript();
+        return;
+      }
+      activeItem.lines = [];
+      $("pDetectedText").textContent = "Paroles indisponibles";
+      $("pTranscriptList").innerHTML = `<div class="py-10 text-center text-sage text-[14px]">Paroles synchronisées introuvables sur LRCLIB pour ce titre.</div>`;
+      return;
+    }
+    activeItem.lines = lrcLines;
+    await runGeminiTranslationForActive(false);
+  }
+
+  $("pSearchAudioBtn").addEventListener("click", async () => {
+    showToast(`Recherche audio iTunes pour « ${activeItem.title} »...`);
+    try {
+      const res = await searchItunesLive(`${activeItem.title} ${activeItem.artist}`);
+      const match = res.find(x => x.previewUrl);
+      if (match) {
+        activeItem.previewUrl = match.previewUrl;
+        startItunesPreview(activeItem);
+        showToast("Extrait iTunes 30s chargé ✓");
+      } else {
+        showToast("Aucun extrait trouvé sur iTunes");
+      }
+    } catch { showToast("Erreur réseau iTunes"); }
+  });
+
+  function startItunesPreview(item) {
+    const audio = $("previewAudio");
+    if (item.previewUrl) {
+      playbackEngine = "itunes";
+      audio.src = item.previewUrl;
+      audio.playbackRate = speeds[speedIdx];
+      durationSec = 30;
+      $("pSourceBadge").textContent = "Extrait iTunes 30s";
+      $("pSourceBadge").className = "px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-[11px] font-bold text-amber-300 truncate";
+      audio.play().then(() => { isPlaying = true; syncTimeUI(); }).catch(() => { isPlaying = false; syncTimeUI(); });
+      startPollLoop();
+    } else {
+      playbackEngine = "demo";
+      $("pSourceBadge").textContent = "Audio Démo";
+      startPlayback();
+    }
+  }
+
+  async function runGeminiTranslationForActive(forceRefresh = false) {
+    const key = trackCacheKey(activeItem);
+    if (!forceRefresh && transCache[key]) { applyTranslationsToActive(transCache[key]); return; }
+    if (!getGemKey()) {
+      setStatusBanner("Ajoutez votre clé Gemini dans Réglages API pour traduire automatiquement en 4 langues.", true);
+      renderPlayerTranscript();
+      return;
+    }
+    setStatusBanner("Traduction automatique via Gemini...", false);
+    renderPlayerTranscript();
+    try {
+      const res = await translateLinesWithGemini(activeItem.lines);
+      if (res && res.fr) {
+        transCache[key] = res;
+        writeJson("voxflow_trans_cache", transCache);
+        updateApiStatusUI();
+        applyTranslationsToActive(res);
+        setStatusBanner("");
+      }
+    } catch { setStatusBanner("Erreur Gemini API. Vérifiez votre clé.", true); }
+  }
+
+  function applyTranslationsToActive(res) {
+    activeItem.srcLang = res.detectedLang || activeItem.srcLang || "de";
+    $("pDetectedText").textContent = `Langue détectée : ${LANG_NAMES[activeItem.srcLang] || activeItem.srcLang.toUpperCase()}`;
+    activeItem.lines.forEach((l, i) => {
+      if (res.fr?.[i]) l.fr = res.fr[i];
+      if (res.en?.[i]) l.en = res.en[i];
+      if (res.de?.[i]) l.de = res.de[i];
+      if (res.es?.[i]) l.es = res.es[i];
+    });
+    renderPlayerTranscript();
+  }
+
+  function setStatusBanner(msg, showBtn = false) {
+    if (!msg) { $("pStatusBanner").classList.add("hidden"); return; }
+    $("pStatusText").textContent = msg;
+    $("pBannerSettingsBtn").classList.toggle("hidden", !showBtn);
+    $("pStatusBanner").classList.remove("hidden");
+  }
+
+  $("pRetranslateBtn").addEventListener("click", () => { if (activeItem.lines?.length) runGeminiTranslationForActive(true); });
+
+  // ==================== PLAYER PAGE OPEN / CLOSE & SCROLL ====================
+  function openPlayerPage() {
+    playerOpen = true;
+    document.body.style.overflow = "hidden";
+    $("appShell").classList.add("pushed");
+    $("playerPage").classList.add("open");
+    $("miniPlayer").classList.remove("visible");
+    setTimeout(() => { setTargetLang(targetLang); scrollActiveCaption(false); }, 60);
+  }
+  function closePlayerPage() {
+    playerOpen = false;
+    stopFollowMode();
+    document.body.style.overflow = "";
+    $("playerPage").classList.remove("open");
+    $("appShell").classList.remove("pushed");
+    $("wordPopover").classList.add("pop-hidden");
+    if (hasStarted) { syncMiniPlayer(); $("miniPlayer").classList.add("visible"); }
+  }
+  $("playerBackBtn").addEventListener("click", closePlayerPage);
+  $("miniOpenArea").addEventListener("click", openPlayerPage);
+
+  function setYtViewMode(mode) {
+    const showYt = mode === "yt";
+    if (showYt) setSpotifyEmbedMode(false);
+    $("pCoverWrap").classList.toggle("hidden", showYt);
+    $("ytHostWrap").className = showYt ? "yt-visible-mode" : "yt-hidden-mode";
+    $("showCoverBtn").className = `btn-spring px-2 py-1 rounded-lg text-[11px] font-bold ${!showYt ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+    $("showYtBtn").className = `btn-spring px-2 py-1 rounded-lg text-[11px] font-bold ${showYt ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+  }
+  $("showCoverBtn").addEventListener("click", () => setYtViewMode("cover"));
+  $("showYtBtn").addEventListener("click", () => setYtViewMode("yt"));
+
+  function setSpotifyEmbedMode(on) {
+    spotifyEmbedActive = Boolean(on && activeItem.spotifyTrackId);
+    const wrap = $("spotifyEmbedWrap");
+    if (spotifyEmbedActive) {
+      $("pCoverWrap").classList.add("hidden");
+      $("ytHostWrap").className = "yt-hidden-mode";
+      wrap.classList.remove("hidden");
+      wrap.innerHTML = `<iframe style="border-radius:12px" src="https://open.spotify.com/embed/track/${encodeURIComponent(activeItem.spotifyTrackId)}?utm_source=generator&theme=0" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+      $("pSpotifyEmbedBtn").textContent = "Smart Bridge";
+    } else {
+      wrap.classList.add("hidden");
+      wrap.innerHTML = "";
+      $("pCoverWrap").classList.remove("hidden");
+      $("pSpotifyEmbedBtn").textContent = "Lecteur Spotify";
+    }
+  }
+  $("pSpotifyEmbedBtn").addEventListener("click", () => setSpotifyEmbedMode(!spotifyEmbedActive));
+
+  /* [Claude] Fonctions manquantes dans la version Gemini (le fichier ne démarrait pas sans elles) */
+  function scrollActiveCaption(smooth) {
+    const box = $("pCaptionsScroll");
+    const el = box && box.querySelector(`.t-line[data-lidx="${activeLineIdx}"]`);
+    if (!el) return;
+    const top = el.offsetTop - box.clientHeight * 0.3;
+    box.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+  }
+
+  function updateActiveLineFromTime() {
+    const lines = activeItem.lines || [];
+    if (!lines.length) return;
+    let idx = 0;
+    for (let i = 0; i < lines.length; i++) { if (lines[i].t <= curSec + 0.1) idx = i; else break; }
+    if (idx !== activeLineIdx) {
+      activeLineIdx = idx;
+      document.querySelectorAll("#pTranscriptList .t-line").forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.lidx) === activeLineIdx);
+      });
+      if (playerOpen) scrollActiveCaption(true);
+    }
+  }
+
+  function stopAllEngines() {
+    clearInterval(pollTimer);
+    isPlaying = false;
+    $("previewAudio").pause();
+    if (ytReady && ytPlayer?.pauseVideo) { try { ytPlayer.pauseVideo(); } catch {} }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  function startPollLoop() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (isDragging) return;
+      if (playbackEngine === "youtube" && ytReady && ytPlayer?.getCurrentTime) {
+        curSec = ytPlayer.getCurrentTime() || 0;
+        const d = ytPlayer.getDuration();
+        if (d > 0) durationSec = d;
+      } else if (playbackEngine === "itunes") {
+        const audio = $("previewAudio");
+        curSec = audio.currentTime || 0;
+        if (audio.duration && !isNaN(audio.duration)) durationSec = audio.duration;
+        isPlaying = !audio.paused;
+      } else if (playbackEngine === "demo" && isPlaying) {
+        curSec += 0.15 * speeds[speedIdx];
+        if (curSec >= durationSec) curSec = 0;
+      }
+      updateActiveLineFromTime();
+      syncTimeUI();
+    }, 150);
+  }
+
+  function startPlayback() {
+    if (playbackEngine === "youtube" && ytReady && ytPlayer?.playVideo) { ytPlayer.playVideo(); isPlaying = true; }
+    else if (playbackEngine === "itunes") { $("previewAudio").play().catch(() => {}); isPlaying = true; }
+    else { isPlaying = true; }
+    startPollLoop();
+    syncTimeUI();
+  }
+  function pausePlayback() {
+    isPlaying = false;
+    if (playbackEngine === "youtube" && ytReady && ytPlayer?.pauseVideo) ytPlayer.pauseVideo();
+    else if (playbackEngine === "itunes") $("previewAudio").pause();
+    syncTimeUI();
+  }
+  function togglePlayback() { isPlaying ? pausePlayback() : startPlayback(); }
+  function seekTo(sec) {
+    curSec = Math.max(0, Math.min(durationSec, sec));
+    if (playbackEngine === "youtube" && ytReady && ytPlayer?.seekTo) ytPlayer.seekTo(curSec, true);
+    else if (playbackEngine === "itunes") $("previewAudio").currentTime = curSec;
+    updateActiveLineFromTime();
+    syncTimeUI();
+  }
+
+  $("pPlayBtn").addEventListener("click", togglePlayback);
+  $("miniPlayBtn").addEventListener("click", e => { e.stopPropagation(); togglePlayback(); });
+  $("pBack10").addEventListener("click", () => seekTo(curSec - 10));
+  $("pFwd10").addEventListener("click", () => seekTo(curSec + 10));
+  $("pSpeedBtn").addEventListener("click", () => {
+    speedIdx = (speedIdx + 1) % speeds.length;
+    const sp = speeds[speedIdx];
+    $("pSpeedBtn").textContent = sp + "x";
+    if (playbackEngine === "youtube" && ytReady && ytPlayer?.setPlaybackRate) ytPlayer.setPlaybackRate(sp);
+    else if (playbackEngine === "itunes") $("previewAudio").playbackRate = sp;
+  });
+  $("pFavBtn").addEventListener("click", () => {
+    activeItem.fav = !activeItem.fav;
+    $("pFavBtn").textContent = activeItem.fav ? "♥" : "♡";
+    $("pFavBtn").classList.toggle("text-accentBright", Boolean(activeItem.fav));
+    const found = allLocalItems().find(x => x.id === activeItem.id);
+    if (found) found.fav = activeItem.fav;
+    showToast(activeItem.fav ? "Ajouté aux favoris ♥" : "Retiré des favoris");
+  });
+
+  // Scrubber Drag
+  function seekFromPointer(clientX) {
+    const r = $("pScrubZone").getBoundingClientRect();
+    seekTo(Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * durationSec);
+  }
+  $("pScrubZone").addEventListener("pointerdown", e => { isDragging = true; $("pScrubZone").classList.add("dragging"); $("pScrubZone").setPointerCapture(e.pointerId); seekFromPointer(e.clientX); });
+  $("pScrubZone").addEventListener("pointermove", e => { if (isDragging) seekFromPointer(e.clientX); });
+  $("pScrubZone").addEventListener("pointerup", () => { isDragging = false; $("pScrubZone").classList.remove("dragging"); });
+
+  function syncTimeUI() {
+    const pct = durationSec > 0 ? Math.min(100, (curSec / durationSec) * 100) : 0;
+    $("pScrubFill").style.width = pct + "%";
+    $("pElapsed").textContent = fmtMMSS(curSec);
+    $("pRemaining").textContent = "-" + fmtMMSS(Math.max(0, durationSec - curSec));
+    $("pPlayIco").classList.toggle("hidden", isPlaying);
+    $("pPauseIco").classList.toggle("hidden", !isPlaying);
+    $("miniPlayIco").classList.toggle("hidden", isPlaying);
+    $("miniPauseIco").classList.toggle("hidden", !isPlaying);
+    $("pEqBars").classList.toggle("playing", isPlaying);
+    syncMiniPlayer();
+  }
+
+  function syncMiniPlayer() {
+    const line = activeItem.lines?.[activeLineIdx];
+    $("miniCover").innerHTML = coverVisualHtml(activeItem);
+    $("miniTitle").textContent = activeItem.title;
+    $("miniRemaining").textContent = "-" + fmtMMSS(Math.max(0, durationSec - curSec));
+    $("miniSubLine").textContent = line ? (line[targetLang] || line.text) : activeItem.artist;
+    $("miniFill").style.width = `${durationSec > 0 ? Math.min(100, (curSec / durationSec) * 100) : 0}%`;
+  }
+
+  // ==================== SUBTITLES RENDERING ====================
+  function updateFocusButtonUI() {
+    $("pTranscriptList").classList.toggle("focus-on", captionFocus);
+    $("pFocusLabel").textContent = captionFocus ? "Focus : Activé" : "Focus : Désactivé";
+    $("pFocusDot").className = `w-1.5 h-1.5 rounded-full ${captionFocus ? "bg-accentBright" : "bg-sage"}`;
+    $("pFocusToggleBtn").className = `btn-spring h-8 px-3 rounded-xl hairline text-[11.5px] font-semibold flex items-center gap-1.5 ${captionFocus ? "bg-accent/20 border-accent/40 text-accentBright" : "bg-surface hover:bg-elevated text-sage"}`;
+  }
+
+  function renderPlayerTranscript() {
+    document.querySelectorAll(".mode-btn").forEach(b => {
+      const on = b.dataset.mode === layoutMode;
+      b.className = `mode-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold ${on ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+    });
+    document.querySelectorAll(".dir-btn").forEach(b => {
+      const on = b.dataset.dir === scrollDir;
+      b.className = `dir-btn btn-spring px-2.5 py-1 rounded-lg text-[11.5px] font-semibold ${on ? "bg-accent text-canvas" : "text-sage hover:text-ink"}`;
+    });
+    updateFocusButtonUI();
+
+    const lines = activeItem.lines || [];
+    if (!lines.length) return;
+    const isSide = layoutMode === "side";
+    const ordered = lines.map((line, idx) => ({ line, idx }));
+    if (scrollDir === "top-down") ordered.reverse();
+
+    $("pTranscriptList").innerHTML = ordered.map(({ line, idx }) => {
+      const on = idx === activeLineIdx;
+      const wordsHtml = (line.text || "").split(" ").map(w => `<span class="src-word" data-word="${esc(w)}">${esc(w)}</span>`).join(" ");
+      const transText = line[targetLang] || "";
+      return `
+        <div data-lidx="${idx}" class="t-line ${on ? "active" : ""} ${isSide ? "grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-6 items-start" : "space-y-1"}">
+          <div class="flex items-start gap-2.5">
+            <span class="text-[11px] font-semibold text-sage tabular pt-1 shrink-0">${fmtMMSS(line.t)}</span>
+            <div class="font-serif text-[17px] sm:text-[18px] leading-[1.55] text-ink">${wordsHtml}</div>
+          </div>
+          ${transText ? `<div class="font-sans text-[14.5px] leading-[1.5] text-sage ${isSide ? "" : "pl-11"}">${esc(transText)}</div>` : ""}
+        </div>`;
+    }).join("");
+
+    if (playerOpen) scrollActiveCaption(false);
+  }
+
+  $("pLayoutModes").addEventListener("click", e => { const b = e.target.closest(".mode-btn"); if (b) { layoutMode = b.dataset.mode; renderPlayerTranscript(); } });
+  $("pScrollDirWrap").addEventListener("click", e => {
+    const b = e.target.closest(".dir-btn");
+    if (!b) return;
+    scrollDir = b.dataset.dir;
+    localStorage.setItem("voxflow_scroll_dir", scrollDir);
+    renderPlayerTranscript();
+    showToast(scrollDir === "top-down" ? "Défilement : ↓ Haut → Bas" : "Défilement : ↑ Bas → Haut");
+  });
+  $("pFocusToggleBtn").addEventListener("click", () => { captionFocus = !captionFocus; updateFocusButtonUI(); });
+
+  // Manual YouTube Link Modal
+  function extractYoutubeId(input) {
+    const s = (input || "").trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+    const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  $("pManualYtBtn").addEventListener("click", () => { $("manualYtUrlInput").value = ""; $("ytLinkModal").classList.remove("hidden-modal"); $("manualYtUrlInput").focus(); });
+  $("closeYtLinkModal").addEventListener("click", () => $("ytLinkModal").classList.add("hidden-modal"));
+  $("ytLinkModal").addEventListener("click", e => { if (e.target === $("ytLinkModal")) $("ytLinkModal").classList.add("hidden-modal"); });
+  $("applyYtLinkBtn").addEventListener("click", () => {
+    const vid = extractYoutubeId($("manualYtUrlInput").value);
+    if (!vid) { showToast("Lien ou ID YouTube invalide"); return; }
+    ytCache[trackCacheKey(activeItem)] = vid;
+    writeJson("voxflow_yt_cache", ytCache);
+    updateApiStatusUI();
+    $("ytLinkModal").classList.add("hidden-modal");
+    loadYouTubeVideo(vid);
+    showToast("Vidéo YouTube chargée ✓");
+  });
+
+  // Word Translation Popover
+  let selectedWordObj = null;
+  $("pTranscriptList").addEventListener("click", async e => {
+    const wEl = e.target.closest(".src-word");
+    if (wEl) {
+      e.stopPropagation();
+      const clean = wEl.dataset.word.replace(/[.,!?;:«»"¿¡()]/g, "");
+      selectedWordObj = { word: clean, srcLang: activeItem.srcLang || "de", tgtLang: targetLang, trans: "...", source: activeItem.title };
+      $("wpWord").textContent = clean;
+      $("wpLangInfo").textContent = `${(activeItem.srcLang || "AUTO").toUpperCase()} → ${targetLang.toUpperCase()}`;
+      $("wpTranslation").textContent = getGemKey() ? "Traduction..." : "Ajoutez clé Gemini pour traduire";
+
+      const pop = $("wordPopover");
+      pop.classList.remove("pop-hidden");
+      const r = wEl.getBoundingClientRect();
+      pop.style.left = `${Math.min(window.innerWidth - 270, Math.max(12, r.left))}px`;
+      pop.style.top = `${r.bottom + 150 > window.innerHeight ? Math.max(12, r.top - 150) : r.bottom + 8}px`;
+
+      if (getGemKey()) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(getGemKey())}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: `Translate the single word "${clean}" into ${LANG_NAMES[targetLang]}. Reply with ONLY the concise translation.` }] }] })
+          });
+          const d = await res.json();
+          const tr = d?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (tr) { selectedWordObj.trans = tr; $("wpTranslation").textContent = tr; }
+        } catch {}
+      }
+      return;
+    }
+
+    const lineEl = e.target.closest(".t-line");
+    if (lineEl) {
+      $("wordPopover").classList.add("pop-hidden");
+      const idx = Number(lineEl.dataset.lidx);
+      const line = activeItem.lines[idx];
+      if (line) { seekTo(line.t); if (!isPlaying) startPlayback(); }
+    }
+  });
+
+  $("wpClose").addEventListener("click", () => $("wordPopover").classList.add("pop-hidden"));
+  $("wpSpeak").addEventListener("click", () => { if (selectedWordObj) speakText(selectedWordObj.word, selectedWordObj.srcLang, 0.9); });
+  $("wpSave").addEventListener("click", () => {
+    if (!selectedWordObj) return;
+    flashcards.unshift({ ...selectedWordObj });
+    writeJson("voxflow_flashcards", flashcards);
+    $("sideCardBadge").textContent = flashcards.length;
+    $("wordPopover").classList.add("pop-hidden");
+    showToast(`« ${selectedWordObj.word} » ajouté aux cartes ✓`);
+  });
+
+  // ==================== PAGE 3: BIBLIOTHÈQUE ====================
+  function renderLibrary() {
+    $("sideCardBadge").textContent = flashcards.length;
+    $("fcTotalLabel").textContent = `${flashcards.length} cartes`;
+
+    $("libTonieList").innerHTML = tonieProjects.length
+      ? tonieProjects.map(p => `
+          <div data-play-id="${esc(p.id)}" class="media-card rounded-2xl p-3.5 flex items-center gap-3 cursor-pointer">
+            <div class="w-12 h-12 rounded-xl shrink-0 hairline flex items-center justify-center text-2xl" style="background:${p.color || '#1E2622'}">${p.icon || '🦊'}</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13.5px] font-bold text-ink truncate">${esc(p.title)}</div>
+              <div class="text-[11.5px] text-sage truncate">${esc(p.category)} · ${p.lines.length} lignes</div>
+            </div>
+            <span class="text-accentBright text-[13px]">▶</span>
+          </div>`).join("")
+      : `<div class="col-span-full p-5 rounded-2xl bg-surface hairline text-center text-[13px] text-sage">Aucun Projet Tonie enregistré. Cliquez sur le micro 🎙️ en bas à droite pour enregistrer une histoire !</div>`;
+
+    const c = flashcards[fcIdx % flashcards.length];
+    $("fcInner").classList.remove("flipped");
+    $("fcLangBadge").textContent = `${(c.srcLang || "DE").toUpperCase()} → ${(c.tgtLang || "FR").toUpperCase()}`;
+    $("fcCounter").textContent = `${(fcIdx % flashcards.length) + 1} / ${flashcards.length}`;
+    $("fcFront").textContent = c.word;
+    $("fcBack").textContent = c.trans;
+    $("fcSource").textContent = c.source;
+
+    $("fcList").innerHTML = flashcards.map((f, i) => `
+      <button data-fcjump="${i}" class="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-[12.5px] ${i === (fcIdx % flashcards.length) ? "bg-elevated hairline text-ink" : "text-sage hover:bg-elevated/50"}">
+        <span class="font-semibold text-ink truncate">${esc(f.word)}</span>
+        <span class="text-accentBright truncate">${esc(f.trans)}</span>
+      </button>`).join("");
+
+    const rowHtml = it => `
+      <div data-play-id="${esc(it.id)}" class="media-card rounded-2xl p-3 flex items-center gap-3 cursor-pointer">
+        <div class="w-11 h-11 rounded-xl overflow-hidden shrink-0 hairline bg-elevated flex items-center justify-center">${coverVisualHtml(it)}</div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[13px] font-bold text-ink truncate">${esc(it.title)}</div>
+          <div class="text-[11.5px] text-sage truncate">${esc(it.artist)}</div>
+        </div>
+        <span class="text-accentBright text-[13px]">▶</span>
+      </div>`;
+
+    const favs = allLocalItems().filter(i => i.fav);
+    $("favoritesList").innerHTML = favs.length ? favs.slice(0, 6).map(rowHtml).join("") : `<div class="text-sage text-[13px]">Aucun favori.</div>`;
+    $("historyList").innerHTML = recentHistory.length ? recentHistory.slice(0, 6).map(rowHtml).join("") : `<div class="text-sage text-[13px]">Aucune écoute récente.</div>`;
+  }
+
+  $("fcBox").addEventListener("click", e => { if (!e.target.closest("#fcSpeakBtn")) $("fcInner").classList.toggle("flipped"); });
+  $("fcSpeakBtn").addEventListener("click", e => { e.stopPropagation(); const c = flashcards[fcIdx % flashcards.length]; speakText(c.word, c.srcLang, 0.9); });
+  $("fcNextBtn").addEventListener("click", () => { fcIdx = (fcIdx + 1) % flashcards.length; renderLibrary(); });
+  $("fcPrevBtn").addEventListener("click", () => { fcIdx = (fcIdx - 1 + flashcards.length) % flashcards.length; renderLibrary(); });
+  $("fcList").addEventListener("click", e => { const b = e.target.closest("[data-fcjump]"); if (b) { fcIdx = Number(b.dataset.fcjump); renderLibrary(); } });
+
+  // ==================== INIT ====================
+  updateFigurineUI();
+  updateApiStatusUI();
+  setTargetLang("fr");
+  navigateTo("home");
+
+  // Web Share Target support (?spotify=, ?url=, ?text=)
+  const urlParams = new URLSearchParams(window.location.search);
+  const sharedCandidate = urlParams.get("spotify") || urlParams.get("url") || urlParams.get("text") || "";
+  if (sharedCandidate && extractSpotifyTrackId(sharedCandidate)) {
+    $("homeSearchInput").value = sharedCandidate;
+    setTimeout(() => openSpotifyLink(sharedCandidate), 250);
+  }
+
+  window.addEventListener("resize", () => {
+    updateNavPills();
+    if (playerOpen) setTargetLang(targetLang);
+  });
+})();
+</script>
+</body>
+</html>
