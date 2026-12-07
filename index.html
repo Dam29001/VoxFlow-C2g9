@@ -3954,7 +3954,7 @@ $("hres").addEventListener("click",e=>{
 (function(){
 const enc=encodeURIComponent;
 const REDIR=new URL("./",location.href).href;
-const SCOPES="user-read-playback-state user-modify-playback-state user-read-currently-playing";
+const SCOPES="streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing";
 const TK="lt-sp-token",CID="lt-sp-client";
 const getCid=()=>{try{return localStorage.getItem(CID)||""}catch(e){return ""}};
 let tok=null;try{tok=JSON.parse(localStorage.getItem(TK)||"null")}catch(e){}
@@ -3988,6 +3988,7 @@ async function api(path,opt={}){
   if(!r.ok){const e=new Error((j&&j.error&&j.error.message)||("HTTP "+r.status));e.status=r.status;e.reason=j&&j.error&&j.error.reason;throw e}
   return j;
 }
+window.__vfSpCore={access,api,connected:()=>!!tok};
 // Retour de Spotify après la connexion
 (async()=>{
   const q=new URLSearchParams(location.search);const code=q.get("code"),stt=q.get("state");
@@ -4006,7 +4007,7 @@ async function api(path,opt={}){
 (function(){
   const sec=document.createElement("div");
   sec.innerHTML=`<h4 class="psec">● Spotify (chansons en entier)</h4>
-  <p class="knote" style="margin:0 2px 8px">Sur téléphone, le lecteur Spotify intégré ne joue que 30 s. En reliant VoxFlow à ton compte, la chanson se joue en entier <b>dans l'app Spotify</b> et VoxFlow affiche les paroles traduites en même temps.</p>
+  <p class="knote" style="margin:0 2px 8px">Relie ton compte Spotify (Premium) : la chanson exacte de Spotify se joue en entier <b>dans VoxFlow</b>, sans quitter l'app, avec les paroles traduites. Déjà connecté avant ? Touche <b>Reconnecter</b> une fois pour autoriser la lecture dans VoxFlow.</p>
   <div class="kfield"><input id="spCid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID Spotify" aria-label="Client ID Spotify"><button class="keye" id="spCidSave" type="button" aria-label="Enregistrer">✓</button></div>
   <div class="kst" id="spSt"></div>
   <div class="kacts"><button class="pbtn spot" id="spLogin">Se connecter à Spotify</button><button class="pbtn" id="spLogout" hidden>Se déconnecter</button><button class="pbtn" id="spHelp">Comment obtenir le Client ID ?</button></div>
@@ -4014,7 +4015,7 @@ async function api(path,opt={}){
     <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> et connecte-toi avec ton compte Spotify (accepte les conditions si demandé).</li>
     <li>Touche <b>Create app</b>. Nom : <b>VoxFlow</b>. Description : <b>Paroles traduites</b>.</li>
     <li>Redirect URI : colle exactement <code id="spRedir"></code> <button class="mini" id="spCopyRedir">Copier</button> puis touche <b>Add</b>.</li>
-    <li>Coche <b>Web API</b>, accepte les conditions, touche <b>Save</b>.</li>
+    <li>Coche <b>Web API</b> et <b>Web Playback SDK</b>, accepte les conditions, touche <b>Save</b>.</li>
     <li>Ouvre l'app créée → <b>Settings</b> → copie le <b>Client ID</b> (pas le « Client secret ») et colle-le ici, puis touche ✓.</li>
     <li>Touche <b>Se connecter à Spotify</b> et accepte.</li></ol></div>`;
   $("pkeySec").parentNode.insertBefore(sec,[...$("pane9").querySelectorAll(".psec")].find(h=>/Sauvegarde/.test(h.textContent)));
@@ -4208,12 +4209,13 @@ $("sgApp").before(sgPlay);$("sgFull").textContent="🎬 Vidéo";$("sgFull").clas
 
 // ---- Moteur : YouTube (chanson complète) ou extrait iTunes
 const E={c:null,kind:"",yt:null,ytP:null,au:null,ids:[],k:0,state:-1,want:false,started:false,err:""};
+const SP={player:null,p:null,ok:null,why:"",dev:"",mode:"",id:"",t:0,at:0,paused:true,dur:0,near:false,poll:null};
 let tab="ly",shuffle=localStorage.getItem("lt-np-shuf")==="1",repeat=+(localStorage.getItem("lt-np-rep")||0),seeking=false,txUser=0,lastSig="",lastCur=-2,menuOpen=false;
 async function getJson(u){try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}}
 function npStat(h){$("npStat").innerHTML=h||""}
-function time(){if(E.kind==="yt"&&E.yt&&E.yt.getCurrentTime){try{return E.yt.getCurrentTime()||0}catch(e){return 0}}if(E.kind==="au"&&E.au)return E.au.currentTime||0;return 0}
-function dur(){let d=0;if(E.kind==="yt"&&E.yt&&E.yt.getDuration){try{d=E.yt.getDuration()||0}catch(e){}}else if(E.kind==="au"&&E.au)d=E.au.duration||0;if(!isFinite(d)||!d)d=(E.c&&E.c.song&&E.c.song.dur)||0;return d}
-function paused(){if(E.kind==="yt")return E.state!==1&&E.state!==3;if(E.kind==="au")return !E.au||E.au.paused;return true}
+function time(){if(E.kind==="sp"){const t=SP.paused?SP.t:SP.t+(performance.now()-SP.at)/1000;return SP.dur?Math.min(t,SP.dur):t}if(E.kind==="yt"&&E.yt&&E.yt.getCurrentTime){try{return E.yt.getCurrentTime()||0}catch(e){return 0}}if(E.kind==="au"&&E.au)return E.au.currentTime||0;return 0}
+function dur(){let d=0;if(E.kind==="sp")d=SP.dur;else if(E.kind==="yt"&&E.yt&&E.yt.getDuration){try{d=E.yt.getDuration()||0}catch(e){}}else if(E.kind==="au"&&E.au)d=E.au.duration||0;if(!isFinite(d)||!d)d=(E.c&&E.c.song&&E.c.song.dur)||0;return d}
+function paused(){if(E.kind==="sp")return SP.paused;if(E.kind==="yt")return E.state!==1&&E.state!==3;if(E.kind==="au")return !E.au||E.au.paused;return true}
 function off(){const c=E.c;return c&&c.song&&+c.song.lyOff||0}
 function pausePod(){try{if(aplayer&&!aplayer.paused)aplayer.pause()}catch(e){}}
 async function findIds(c){
@@ -4241,7 +4243,7 @@ function ytLoad(id){
   E.ytP=ytApi().then(YT=>new Promise(res=>{
     E.yt=new YT.Player("npYt",{videoId:id,width:"100%",height:"100%",playerVars:{playsinline:1,autoplay:1,controls:0,rel:0,modestbranding:1,fs:0,iv_load_policy:3,disablekb:1},
       events:{onReady:e=>{try{e.target.setVolume(100);if(E.want)e.target.playVideo()}catch(_){}res()},
-        onStateChange:e=>{E.state=e.data;if(e.data===1){E.started=true;E.err="";pausePod();npStat(E.c&&E.c.song&&E.c.song.yts&&E.c.song.yts.length>1?'Version complète · <button id="npAlt">mauvaise version ?</button>':"Version complète");media()}
+        onStateChange:e=>{E.state=e.data;if(E.kind!=="yt"){if(e.data===1)try{e.target.pauseVideo()}catch(_){}return}if(e.data===1){E.started=true;E.err="";pausePod();npStat(E.c&&E.c.song&&E.c.song.yts&&E.c.song.yts.length>1?'Version complète · <button id="npAlt">mauvaise version ?</button>':"Version complète");media()}
           if(e.data===0)ended();ui(true)},
         onError:()=>{E.k++;const ids=E.c&&E.c.song&&E.c.song.yts||[];if(E.k<ids.length){npStat("Version suivante…");ytLoad(ids[E.k])}else fallback("La vidéo YouTube ne peut pas être lue ici.")}}});
   })).catch(()=>{E.ytP=null;fallback("YouTube ne se charge pas (connexion ?).")});
@@ -4250,27 +4252,116 @@ function fallback(why){
   const c=E.c;if(!c||!c.song)return;
   try{E.yt&&E.yt.stopVideo&&E.yt.stopVideo()}catch(e){}
   if(c.song.preview){E.kind="au";if(!E.au){E.au=new Audio();E.au.preload="auto";E.au.addEventListener("ended",ended);E.au.addEventListener("play",()=>{pausePod();ui(true)});E.au.addEventListener("pause",()=>ui(true))}
-    E.au.src=c.song.preview;E.au.play().catch(()=>{});npStat(esc(why)+' Extrait de 30 s. <button id="npLink">Coller un lien YouTube</button>')}
-  else{E.kind="";npStat(esc(why)+' <button id="npLink">Coller un lien YouTube</button>')}
+    E.au.src=c.song.preview;E.au.play().catch(()=>{});if(why)npStat(esc(why)+' Extrait de 30 s.')}
+  else{E.kind="";if(why)npStat(esc(why))}
+  ui(true);
+}
+
+// ---- Spotify : lecteur « VoxFlow » dans la page (Web Playback SDK), sinon l'app Spotify en arrière-plan (sans l'ouvrir)
+const core=()=>window.__vfSpCore&&window.__vfSpCore.connected()?window.__vfSpCore:null;
+function spSet(st){if(!st)return;const tr=st.track_window&&st.track_window.current_track;const ids=tr?[tr.id,tr.linked_from&&tr.linked_from.id]:[];
+  SP.t=(st.position||0)/1000;SP.at=performance.now();SP.paused=!!st.paused;SP.dur=(st.duration||0)/1000||SP.dur;
+  if(E.kind!=="sp")return;
+  if(!SP.paused){E.started=true;pausePod()}
+  if(SP.dur&&SP.t>SP.dur-4)SP.near=true;
+  if(SP.near&&((SP.paused&&SP.t<1)||(tr&&!ids.includes(SP.id)))){SP.near=false;ended()}
+  ui(true);
+}
+function sdk(){
+  if(SP.p)return SP.p;
+  const c=core();if(!c)return Promise.resolve(false);
+  SP.p=new Promise(res=>{
+    const done=(ok,why)=>{if(SP.ok===null){SP.ok=ok;SP.why=why||""}res(ok)};
+    const mk=()=>{try{
+      const pl=new Spotify.Player({name:"VoxFlow",volume:1,getOAuthToken:cb=>{const k=core();k?k.access().then(t=>cb(t)):cb("")}});
+      SP.player=pl;
+      pl.addListener("ready",({device_id})=>{SP.dev=device_id;done(true)});
+      pl.addListener("not_ready",()=>{SP.dev=""});
+      pl.addListener("initialization_error",e=>done(false,"init:"+e.message));
+      pl.addListener("authentication_error",e=>done(false,"auth"));
+      pl.addListener("account_error",e=>done(false,"premium"));
+      pl.addListener("playback_error",e=>{if(E.kind==="sp"&&SP.mode==="sdk")npStat("⚠️ Spotify : "+esc(e.message||"lecture impossible"))});
+      pl.addListener("player_state_changed",st=>{if(SP.mode==="sdk")spSet(st)});
+      pl.addListener("autoplay_failed",()=>{if(E.kind==="sp")npStat("Appuie sur ▶ pour lancer la lecture.")});
+      pl.connect().then(ok=>{if(!ok)done(false,"init")});
+    }catch(e){done(false,"init")}};
+    if(window.Spotify&&window.Spotify.Player)mk();
+    else{window.onSpotifyWebPlaybackSDKReady=mk;const sc=document.createElement("script");sc.src="https://sdk.scdn.co/spotify-player.js";sc.onerror=()=>done(false,"init");document.head.append(sc)}
+    setTimeout(()=>done(false,"timeout"),10000);
+  });
+  return SP.p;
+}
+function activate(){try{SP.player&&SP.player.activateElement&&SP.player.activateElement()}catch(e){}}
+setTimeout(()=>{if(core())sdk()},2500);
+async function spFind(c){
+  const s=c.song;if(s.spotify)return s.spotify;
+  const k=core();if(!k)return "";
+  for(const q of [`track:${s.title} artist:${s.artist}`,`${s.title} ${s.artist}`]){
+    try{const j=await k.api("/search?type=track&limit=1&q="+enc(q));const it=j&&j.tracks&&j.tracks.items&&j.tracks.items[0];if(it){s.spotify=it.id;if(!s.img&&it.album&&it.album.images&&it.album.images[0])s.img=it.album.images[0].url;save(false);return it.id}}catch(e){if(e.code==="auth")return ""}
+  }
+  return "";
+}
+function spPollStart(){clearInterval(SP.poll);SP.poll=setInterval(async()=>{
+  if(E.kind!=="sp"||SP.mode!=="app"||document.hidden)return;const k=core();if(!k)return;
+  try{const j=await k.api("/me/player/currently-playing");if(!j||!j.item){SP.paused=true;return}
+    spSet({position:j.progress_ms,duration:j.item.duration_ms,paused:!j.is_playing,track_window:{current_track:j.item}})}catch(e){}
+},1500)}
+async function startSp(c){
+  const k=core();if(!k)return "nocon";
+  npStat("Spotify…");
+  const id=await spFind(c);if(E.c!==c)return "stale";if(!id)return "notfound";
+  const ok=await sdk();if(E.c!==c)return "stale";
+  const body=JSON.stringify({uris:["spotify:track:"+id]});
+  const play=dev=>k.api("/me/player/play"+(dev?"?device_id="+enc(dev):""),{method:"PUT",body});
+  SP.id=id;SP.near=false;SP.t=0;SP.at=performance.now();SP.paused=true;SP.dur=(c.song.dur||0);
+  if(ok&&SP.dev){
+    try{await play(SP.dev);SP.mode="sdk";E.kind="sp";SP.paused=false;SP.at=performance.now();npStat("● Spotify · dans VoxFlow");media();return "ok"}
+    catch(e){if(e.status===403)return "premium"}
+  }
+  // l'app Spotify du téléphone joue en arrière-plan, VoxFlow reste affiché
+  try{await play("")}
+  catch(e){
+    if(e.status===403)return "premium";
+    let dev=null;try{const d=await k.api("/me/player/devices");const L=(d&&d.devices)||[];dev=L.find(x=>/smartphone/i.test(x.type))||L.find(x=>x.is_active)||L[0]||null}catch(_){}
+    if(!dev)return "nodev";
+    try{await play(dev.id)}catch(e2){return e2.status===403?"premium":"err"}
+  }
+  SP.mode="app";E.kind="sp";SP.paused=false;SP.at=performance.now();E.started=true;spPollStart();media();
+  npStat("● Spotify (en arrière-plan) · VoxFlow reste ouvert");return "ok";
+}
+async function spCmd(a,arg){
+  if(SP.mode==="sdk"&&SP.player){try{if(a==="pause")await SP.player.pause();else if(a==="play"){activate();await SP.player.resume()}else if(a==="seek")await SP.player.seek(Math.round(arg*1000))}catch(e){}return}
+  const k=core();if(!k)return;
+  try{if(a==="pause"){await k.api("/me/player/pause",{method:"PUT"});SP.t=time();SP.paused=true}
+    else if(a==="play"){await k.api("/me/player/play",{method:"PUT"});SP.paused=false;SP.at=performance.now()}
+    else if(a==="seek"){await k.api("/me/player/seek?position_ms="+Math.round(arg*1000),{method:"PUT"});SP.t=arg;SP.at=performance.now()}}catch(e){toast("Spotify : "+e.message,false)}
   ui(true);
 }
 async function start(c,o){o=o||{};
   if(!c||!c.song)return;
   if(E.c===c&&E.kind&&!o.reload){E.want=true;resume();return}
-  stopEngine();E.c=c;E.want=true;E.k=0;E.err="";
+  stopEngine(!!o.yt||E.c===c);E.c=c;E.want=true;E.k=0;E.err="";
   window.__vfSpClose&&window.__vfSpClose();pausePod();
-  ui(true);npStat("Recherche de la chanson complète…");
-  const ids=await findIds(c);
-  if(E.c!==c)return;
-  if(!ids.length){fallback("Version complète introuvable.");return}
-  E.kind="yt";ytLoad(ids[0]);
+  ui(true);
+  if(o.yt){npStat("Recherche sur YouTube…");const ids=await findIds(c);if(E.c!==c)return;if(!ids.length){fallback("Rien trouvé sur YouTube.");return}E.kind="yt";ytLoad(ids[0]);return}
+  const r=await startSp(c);if(E.c!==c||r==="stale")return;
+  if(r==="ok"){ui(true);return}
+  const go='<button id="npGoSp">Réglages → Spotify</button>';
+  const msg={nocon:"Relie ton compte Spotify pour écouter la vraie version en entier : "+go,
+    notfound:"Chanson introuvable sur Spotify.",
+    premium:"Spotify refuse la lecture (compte Premium nécessaire, ou reconnecte-toi : "+go+").",
+    nodev:"Ouvre l'app Spotify une fois en arrière-plan (sans rien lancer), puis touche ▶.",
+    err:"Spotify ne répond pas, réessaie."}[r]||"Lecture Spotify impossible.";
+  E.kind="";
+  if(c.song.preview){fallback("");npStat(msg+" · Extrait 30 s en attendant.")}else npStat(msg);
+  if(SP.why==="auth"&&r!=="ok")npStat("Reconnecte Spotify pour autoriser la lecture dans VoxFlow : "+go);
   setTimeout(()=>{if(E.c===c&&E.kind==="yt"&&!E.started&&E.want)npStat('Appuie sur ▶ pour lancer la lecture.')},6000);
 }
-function stopEngine(){try{E.yt&&E.yt.stopVideo&&E.yt.stopVideo()}catch(e){}try{E.au&&E.au.pause()}catch(e){}E.kind="";E.state=-1;E.started=false}
-function resume(){E.want=true;pausePod();if(E.kind==="yt"&&E.yt&&E.yt.playVideo){try{E.yt.playVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.play().catch(()=>{});setTimeout(()=>ui(true),150)}
-function pause(){E.want=false;if(E.kind==="yt"&&E.yt&&E.yt.pauseVideo){try{E.yt.pauseVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.pause();setTimeout(()=>ui(true),150)}
-function seek(t){t=Math.max(0,t);if(E.kind==="yt"&&E.yt&&E.yt.seekTo){try{E.yt.seekTo(t,true)}catch(e){}}else if(E.kind==="au"&&E.au){try{E.au.currentTime=t}catch(e){}}setTimeout(()=>ui(true),120)}
-function toggle(){const c=S&&S.song?S:E.c;if(!c)return;if(E.c!==c||!E.kind){start(c);return}if(paused())resume();else pause()}
+function stopEngine(p){if(E.kind==="sp"){if(p)spCmd("pause");clearInterval(SP.poll)}try{E.yt&&E.yt.stopVideo&&E.yt.stopVideo()}catch(e){}try{E.au&&E.au.pause()}catch(e){}E.kind="";E.state=-1;E.started=false}
+function resume(){E.want=true;pausePod();if(E.kind==="sp"){spCmd("play");return}if(E.kind==="yt"&&E.yt&&E.yt.playVideo){try{E.yt.playVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.play().catch(()=>{});setTimeout(()=>ui(true),150)}
+function pause(){E.want=false;if(E.kind==="sp"){spCmd("pause");return}if(E.kind==="yt"&&E.yt&&E.yt.pauseVideo){try{E.yt.pauseVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.pause();setTimeout(()=>ui(true),150)}
+function seek(t){t=Math.max(0,t);if(E.kind==="sp"){SP.near=false;spCmd("seek",t);return}if(E.kind==="yt"&&E.yt&&E.yt.seekTo){try{E.yt.seekTo(t,true)}catch(e){}}else if(E.kind==="au"&&E.au){try{E.au.currentTime=t}catch(e){}}setTimeout(()=>ui(true),120)}
+function toggle(){activate();const c=S&&S.song?S:E.c;if(!c)return;if(E.c!==c||!E.kind){start(c);return}if(paused())resume();else pause()}
 // ---- Playlist : suivant / précédent / aléatoire / répéter
 function plOf(c){if(!c||!c.song||!c.song.pl||!window.__vfPlaylists)return null;const pl=window.__vfPlaylists().find(x=>x.id===c.song.pl.id);return pl?{pl,i:c.song.pl.i}:null}
 function go(d,auto){
@@ -4339,7 +4430,7 @@ function openMenu(){
   const c=view_();if(!c||!c.song)return;menuOpen=true;const m=$("npMenu");m.hidden=false;
   const o=off();
   m.innerHTML=`<button data-a="vid">${np.classList.contains("vid")?"🖼️ Afficher la pochette":"🎬 Afficher la vidéo"}</button>
-  <button data-a="alt">🔁 Autre version de la chanson</button>
+  <button data-a="yt">▶️ Version YouTube (sans Spotify)</button>${E.kind==="yt"?'<button data-a="alt">🔁 Autre version YouTube</button>':""}
   <button data-a="tr">↻ Retraduire les paroles</button>
   <small>Décalage des paroles : ${o>0?"+":""}${o.toFixed(1)} s</small>
   <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
@@ -4350,12 +4441,13 @@ $("npMenu").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;const c=view_();if(!c||!c.song)return;const a=b.dataset.a;
   if(a==="vid"){np.classList.toggle("vid");closeMenu();return}
   if(a==="alt"){alt();closeMenu();return}
+  if(a==="yt"){closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}$("sgTr").click();closeMenu();npStat("Traduction en cours…");return}
   if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
-  if(a==="lnk"){const id=ytIdOf($("npLnk").value);if(!id){toast("Lien YouTube non reconnu",false);return}c.song.yts=[id];save(false);closeMenu();start(c,{reload:true});return}
+  if(a==="lnk"){const id=ytIdOf($("npLnk").value);if(!id){toast("Lien YouTube non reconnu",false);return}c.song.yts=[id];save(false);closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="pl"){const id=c.song.pl.id;close();window.__vfShowPlaylist&&window.__vfShowPlaylist(id);return}
 });
-function alt(){const c=E.c;if(!c||!c.song||!c.song.yts||c.song.yts.length<2){toast("Pas d'autre version trouvée : colle un lien YouTube (menu ⋮)",false);return}
+function alt(){const c=E.c;if(E.kind==="sp")spCmd("pause");if(!c||!c.song||!c.song.yts||c.song.yts.length<2){toast("Pas d'autre version trouvée : colle un lien YouTube (menu ⋮)",false);return}
   const ids=c.song.yts;ids.push(ids.shift());save(false);E.k=0;E.kind="yt";E.want=true;npStat("Autre version…");ytLoad(ids[0])}
 // ---- Événements
 np.querySelector(".nptabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b)setTab(b.dataset.t)});
@@ -4378,15 +4470,15 @@ $("npTx").addEventListener("click",e=>{
 });
 $("npMain").addEventListener("scroll",()=>{if(tab==="tx")txUser=Date.now()},{passive:true});
 $("npMain").addEventListener("touchmove",()=>{txUser=Date.now()},{passive:true});
-$("npStat").addEventListener("click",e=>{if(e.target.closest("#npAlt"))alt();if(e.target.closest("#npLink"))openMenu()});
-mini.addEventListener("click",e=>{if(e.target.closest("#npmBtn")){if(paused())resume();else pause();return}if(E.c&&S!==E.c){const f=typeof find==="function"?find(E.c.id):null;if(f)openChat(f.c,f.p)}open()});
-sgPlay.addEventListener("click",()=>{if(!S||!S.song)return;open();if(E.c!==S||!E.kind||paused())start(S)});
+$("npStat").addEventListener("click",e=>{if(e.target.closest("#npGoSp")){close();setView("settings");setTimeout(()=>{const g=$("spGuide");if(g&&!core())g.hidden=false;$("spLogin")&&$("spLogin").scrollIntoView({block:"center",behavior:"smooth"})},250);return}if(e.target.closest("#npAlt"))alt();if(e.target.closest("#npLink"))openMenu()});
+mini.addEventListener("click",e=>{if(e.target.closest("#npmBtn")){activate();if(paused())resume();else pause();return}if(E.c&&S!==E.c){const f=typeof find==="function"?find(E.c.id):null;if(f)openChat(f.c,f.p)}open()});
+sgPlay.addEventListener("click",()=>{if(!S||!S.song)return;activate();open();if(E.c!==S||!E.kind||paused())start(S)});
 // un podcast ou une vidéo qui démarre met la chanson en pause
 aplayer.addEventListener("play",()=>{if(E.kind&&!paused())pause()});
 // ---- Branchements : toute demande de lecture d'une chanson passe ici (playlists, Enfants, liens partagés)
-window.__vfSpAuto=c=>{if(!c||!c.song)return;if(S===c)open();start(c)};
+window.__vfSpAuto=c=>{if(!c||!c.song)return;activate();if(S===c)open();start(c)};
 window.__vfSpApp={play:c=>start(c),toggle:async()=>toggle(),state:()=>({id:"",playing:false}),polling:()=>false};
-window.__vfSpConnected=()=>false;
+window.__vfSpConnected=()=>false;window.__vfSpOpen=()=>{};
 const prevExt=window.__vfExtTime;
 window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:time()+off(),paused:paused()};return prevExt?prevExt():null};
 window.__vfNP={open,close,start,toggle,state:()=>({kind:E.kind,t:time(),d:dur(),paused:paused(),ids:E.c&&E.c.song&&E.c.song.yts})};
