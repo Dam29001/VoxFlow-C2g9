@@ -1218,7 +1218,7 @@ function draw(){
   src.value=S.src;dst.value=S.dst;
   if(view==="chat"||view==="text"){$("pname").textContent=CP.name;if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
   else if(view==="talk"){$("pname").textContent=CP.name+" · Talk";if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
-  else{$("pname").textContent="";ct.value=view==="history"?d.tab_hist:view==="transcribe"?"Transcrire":view==="home"?"Découvrir":view==="kids"?"Enfants":view==="settings"?"Réglages":view==="dicta"?"Dictaphone":d.tab_less;ct.readOnly=true}
+  else{$("pname").textContent="";ct.value=view==="history"?d.tab_hist:view==="transcribe"?"Transcrire":view==="home"?"Découvrir":view==="kids"?"Playlists":view==="settings"?"Réglages":view==="dicta"?"Dictaphone":d.tab_less;ct.readOnly=true}
   const sm=$("sum");if(S.sum)sm.textContent=S.sum;else sm.innerHTML=`<span class="ph">${esc(d.ph_sum)}</span>`;
 }
 
@@ -3528,7 +3528,7 @@ function songShow(){
   if(window.__vfSpOwner&&window.__vfSpOwner!==c.id&&!$("sgSpWrap").hidden){try{window.__vfSpClose()}catch(e){}}
   if(!c.segs||!c.segs.length)songStat("");else songStat(`✓ ${c.segs.length} lignes de paroles${c.vid?" · version complète disponible":""}`);
 }
-window.__vfSongShow=songShow;window.__vfSongStat=songStat;
+window.__vfSongShow=songShow;window.__vfSongStat=songStat;window.__vfSongTr=c=>songTranslate(c);
 $("sgApp").addEventListener("click",async()=>{
   if(window.__vfSpConnected&&window.__vfSpConnected()&&!S.song.spotify){window.__vfSpAuto(S);return}
   if(!(window.__vfSpConnected&&window.__vfSpConnected())){setView("settings");setTimeout(()=>{const g=$("spGuide");if(g)g.hidden=false;$("spCid")&&$("spCid").scrollIntoView({block:"center",behavior:"smooth"})},200);return}
@@ -4179,13 +4179,26 @@ st.textContent=`
 .npmenu small{display:block;padding:6px 12px 0;color:rgba(255,255,255,.6);font-size:12px}
 .npmenu input{width:100%;box-sizing:border-box;margin:4px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#181818;color:#fff;font:inherit;font-size:13px}
 #npMini{cursor:pointer}
+.nptabs .trm{background:transparent;border:1px solid rgba(255,255,255,.35)}
+.np.m-orig .npsub .t,.np.m-orig .npl .t{display:none}
+.np.m-tr .npsub .o,.np.m-tr .npl .o{display:none}
+.np.m-tr .npsub .t{margin:0;font:700 19px/1.35 inherit;color:#fff}
+.np.m-tr .npl .t{margin:0;font:700 17px/1.35 inherit;color:rgba(255,255,255,.55)}.np.m-tr .npl.cur .t{color:#fff}
+.npmenu select{width:100%;margin:4px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#181818;color:#fff;font:inherit;font-size:13px}
+.vpl .plist{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.vpl .prow{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:6px 4px;border-radius:10px}
+.vpl .prow:active{background:var(--g2)}
+.vpl .prow img,.vpl .prow .ph{width:64px;height:64px;border-radius:6px;object-fit:cover;background:var(--g2);flex:none;display:grid;place-items:center;font-size:26px}
+.vpl .prow div{flex:1;min-width:0}.vpl .prow b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vpl .prow small{color:var(--mut);font-size:12.5px}
+.vpl .imp{display:flex;gap:6px;margin:4px 0 10px}.vpl .imp input{flex:1;min-width:0;height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.vpl .bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 #npMini .mpimg img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 body.npopen{overflow:hidden}
 `;
 document.head.append(st);
 const np=document.createElement("div");np.className="np";np.id="np";np.hidden=true;np.setAttribute("role","dialog");np.setAttribute("aria-label","En lecture");
 np.innerHTML=`<div class="nph"><button id="npDown" aria-label="Réduire">${IC.down}</button><div class="npctx"><small id="npFrom">Lecture en cours</small><b id="npCtx"></b></div><button id="npMore" aria-label="Plus d'options">${IC.more}</button></div>
-<div class="nptabs" role="tablist"><button data-t="ly" class="on" role="tab">Paroles</button><button data-t="tx" role="tab">Texte complet</button></div>
+<div class="nptabs" role="tablist"><button data-t="ly" class="on" role="tab">Paroles</button><button data-t="tx" role="tab">Texte complet</button><button class="trm" id="npTrm" aria-label="Affichage de la traduction"></button></div>
 <div class="npmain" id="npMain">
   <div id="npLy"><div class="npart"><img id="npImg" alt=""><div class="npyt"><div id="npYt"></div></div></div>
   <div class="npsub" id="npSub"><p class="o"></p><p class="t"></p><p class="nx"></p></div></div>
@@ -4210,6 +4223,7 @@ $("sgApp").before(sgPlay);$("sgFull").textContent="🎬 Vidéo";$("sgFull").clas
 // ---- Moteur : YouTube (chanson complète) ou extrait iTunes
 const E={c:null,kind:"",yt:null,ytP:null,au:null,ids:[],k:0,state:-1,want:false,started:false,err:""};
 const SP={player:null,p:null,ok:null,why:"",dev:"",mode:"",id:"",t:0,at:0,paused:true,dur:0,near:false,poll:null};
+let trm=localStorage.getItem("lt-np-trm")||"both";const TRM={both:"🌐 VO + trad.",orig:"VO seule",tr:"Trad. seule"};
 let tab="ly",shuffle=localStorage.getItem("lt-np-shuf")==="1",repeat=+(localStorage.getItem("lt-np-rep")||0),seeking=false,txUser=0,lastSig="",lastCur=-2,menuOpen=false;
 async function getJson(u){try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}}
 function npStat(h){$("npStat").innerHTML=h||""}
@@ -4396,9 +4410,10 @@ function ui(force){
   // Paroles : phrase en cours + traduction
   const sub=$("npSub");
   if(!segs.length){sub.querySelector(".o").textContent="";sub.querySelector(".nx").textContent="";sub.querySelector(".t").textContent=S===c&&/introuvable/i.test($("sgStat").textContent)?"Paroles introuvables pour ce titre.":"Recherche des paroles…"}
-  else if(force||i!==lastCur){const g=segs[Math.max(0,i)],nx=segs[i+1];
-    sub.querySelector(".o").textContent=i<0?"♪":g.o;sub.querySelector(".t").textContent=i<0?"":(g.tr||"");
-    sub.querySelector(".nx").textContent=i<0?segs[0].o:(nx?nx.o:"")}
+  else if(force||i!==lastCur){const g=segs[Math.max(0,i)],nx=segs[i+1],h=trHint(c),only=trm==="tr";
+    sub.querySelector(".o").textContent=i<0?"♪":g.o;
+    sub.querySelector(".t").textContent=i<0?(only?"♪":""):(g.tr||(only?g.o:h));
+    const n=i<0?segs[0]:nx;sub.querySelector(".nx").textContent=n?(only?(n.tr||n.o):n.o):""}
   // Texte complet
   const sig=c.id+"|"+segs.length+"|"+(c.trans||"").length;
   if(sig!==lastSig&&tab==="tx"){lastSig=sig;renderTx(c)}
@@ -4409,7 +4424,7 @@ function ui(force){
 }
 function renderTx(c){
   const segs=c.segs||[];
-  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier l'original</button><button id="npCpT">Copier la traduction</button><button id="npCpB">Copier les deux</button></div>`+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr?`<p class="t">${esc(g.tr)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">Les paroles arrivent…</span></p>';
+  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier l'original</button><button id="npCpT">Copier la traduction</button><button id="npCpB">Copier les deux</button></div>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">Les paroles arrivent…</span></p>';
 }
 function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
@@ -4431,11 +4446,12 @@ function openMenu(){
   const o=off();
   m.innerHTML=`<button data-a="vid">${np.classList.contains("vid")?"🖼️ Afficher la pochette":"🎬 Afficher la vidéo"}</button>
   <button data-a="yt">▶️ Version YouTube (sans Spotify)</button>${E.kind==="yt"?'<button data-a="alt">🔁 Autre version YouTube</button>':""}
-  <button data-a="tr">↻ Retraduire les paroles</button>
+  <small>Traduire en</small><div style="padding:0 6px"><select id="npLang">${$("dst").innerHTML}</select></div><button data-a="tr">↻ Retraduire les paroles</button>
   <small>Décalage des paroles : ${o>0?"+":""}${o.toFixed(1)} s</small>
   <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
   <small>Lien YouTube de la chanson</small><div class="row" style="padding:0 6px"><input id="npLnk" type="url" inputmode="url" placeholder="https://youtu.be/…"><button data-a="lnk" style="flex:none;padding:0 12px">OK</button></div>
   ${c.song.pl?'<button data-a="pl">📃 Voir la playlist</button>':""}`;
+  const sl=$("npLang");sl.value=c.dst||$("dst").value;sl.addEventListener("change",()=>{if(S!==c){toast("Ouvre d'abord la chanson",false);return}$("dst").value=sl.value;$("dst").dispatchEvent(new Event("change"));if(trm==="orig")trMode("both");closeMenu();npStat("Traduction en cours…")});
 }
 $("npMenu").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;const c=view_();if(!c||!c.song)return;const a=b.dataset.a;
@@ -4445,7 +4461,7 @@ $("npMenu").addEventListener("click",e=>{
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}$("sgTr").click();closeMenu();npStat("Traduction en cours…");return}
   if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
   if(a==="lnk"){const id=ytIdOf($("npLnk").value);if(!id){toast("Lien YouTube non reconnu",false);return}c.song.yts=[id];save(false);closeMenu();start(c,{reload:true,yt:true});return}
-  if(a==="pl"){const id=c.song.pl.id;close();window.__vfShowPlaylist&&window.__vfShowPlaylist(id);return}
+  if(a==="pl"){plCur=c.song.pl.id;close();setView("kids");return}
 });
 function alt(){const c=E.c;if(E.kind==="sp")spCmd("pause");if(!c||!c.song||!c.song.yts||c.song.yts.length<2){toast("Pas d'autre version trouvée : colle un lien YouTube (menu ⋮)",false);return}
   const ids=c.song.yts;ids.push(ids.shift());save(false);E.k=0;E.kind="yt";E.want=true;npStat("Autre version…");ytLoad(ids[0])}
@@ -4475,6 +4491,48 @@ mini.addEventListener("click",e=>{if(e.target.closest("#npmBtn")){activate();if(
 sgPlay.addEventListener("click",()=>{if(!S||!S.song)return;activate();open();if(E.c!==S||!E.kind||paused())start(S)});
 // un podcast ou une vidéo qui démarre met la chanson en pause
 aplayer.addEventListener("play",()=>{if(E.kind&&!paused())pause()});
+
+// ---- Traduction des paroles : affichage au choix + lancement automatique si elle manque
+const hasTr=c=>!!(c&&c.segs&&c.segs.some(x=>x.tr));
+const trTried=new Set();
+function trHint(c){if(!c||trm==="orig"||hasTr(c))return "";const t=S===c?$("sgStat").textContent:"";
+  if(/clé Gemini/i.test(t))return "Traduction : ajoute ta clé Gemini (menu ☰ → Clé API Gemini).";
+  if(/Traduction impossible/i.test(t))return "Traduction impossible pour l'instant (menu ⋮ → Retraduire).";
+  return "Traduction en cours…"}
+function trMode(m){trm=m;localStorage.setItem("lt-np-trm",m);np.classList.toggle("m-orig",m==="orig");np.classList.toggle("m-tr",m==="tr");$("npTrm").textContent=TRM[m];lastSig="";lastCur=-2;if(tab==="tx"){const c=view_();if(c)renderTx(c)}ui(true);trEnsure(view_())}
+function trEnsure(c){if(!c||!c.song||trm==="orig"||!c.segs||!c.segs.length||hasTr(c)||trTried.has(c.id)||S!==c)return;
+  setTimeout(()=>{if(S!==c||hasTr(c)||trTried.has(c.id)||/Traduction des paroles/i.test($("sgStat").textContent))return;trTried.add(c.id);window.__vfSongTr&&window.__vfSongTr(c)},2500)}
+$("npTrm").addEventListener("click",()=>trMode(trm==="both"?"orig":trm==="orig"?"tr":"both"));
+setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c)},3000);
+// ---- Onglet « Playlists » (à la place d'Enfants) : mes playlists importées de Spotify
+const nk=$("nKids");if(nk){const sp=nk.querySelector("span");if(sp)sp.textContent="Playlists";nk.setAttribute("aria-label","Playlists")}
+const p8=$("pane8");const old=document.createElement("div");old.hidden=true;while(p8.firstChild)old.append(p8.firstChild);p8.append(old);
+const vp=document.createElement("div");vp.className="vpl";p8.append(vp);let plCur="";
+const PLK="lt-playlists",plAll=()=>window.__vfPlaylists?window.__vfPlaylists():[];
+function plRender(){
+  const all=plAll();const pl=plCur&&all.find(x=>x.id===plCur);
+  if(pl){vp.innerHTML=`<p style="margin:4px 0"><button class="lnk" id="vpBack">← Mes playlists</button></p><div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div class="bar"><button class="pbtn spot" id="vpPlay">▶ Lire</button><button class="pbtn" id="vpShuf">🔀 Aléatoire</button><button class="pbtn" id="vpUpd">↻ Mettre à jour</button><button class="pbtn" id="vpDel">🗑</button></div></div></div>`+
+    pl.tracks.map((t,i)=>`<button class="plrow${S&&S.song&&t.spid&&S.song.spotify===t.spid?" cur":""}" data-i="${i}"><span class="n">${i+1}</span><img class="plimg" src="${esc(t.img||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("");return}
+  vp.innerHTML=`<div class="khead"><h2>Playlists</h2></div><div class="imp"><input id="vpUrl" type="url" inputmode="url" placeholder="Colle un lien de playlist Spotify…" aria-label="Lien de playlist Spotify"><button class="pbtn pri" id="vpImp">Importer</button></div>`+
+    (all.length?`<div class="plist">${all.map(p=>`<button class="prow" data-pl="${esc(p.id)}">${p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span class="ph">🎵</span>'}<div><b>${esc(p.name)}</b><small>Playlist · ${p.tracks.length} titres</small></div></button>`).join("")}</div>`:'<p class="tip">Aucune playlist pour l\'instant. Dans Spotify : Partager → VoxFlow, ou colle le lien ici.</p>');
+}
+async function plImport(u){const m=String(u||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})/i);if(!m){toast("Lien de playlist Spotify non reconnu",false);return}
+  toast("Import de la playlist…",false);const pl=await window.__vfSpPlaylist({type:m[1].toLowerCase(),id:m[2]},{silent:true});
+  if(!pl){toast("Impossible de lire cette playlist pour l'instant, réessaie.",false);return}toast(pl.tracks.length+" titres importés ✓",false);plCur=pl.id;plRender()}
+vp.addEventListener("click",async e=>{
+  if(e.target.closest("#vpBack")){plCur="";plRender();return}
+  if(e.target.closest("#vpImp")){plImport($("vpUrl").value);return}
+  const p=e.target.closest(".prow[data-pl]");if(p){plCur=p.dataset.pl;plRender();window.scrollTo(0,0);return}
+  const pl=plAll().find(x=>x.id===plCur);if(!pl)return;
+  if(e.target.closest("#vpPlay")){activate();window.__vfPlayTrack(pl.id,0);return}
+  if(e.target.closest("#vpShuf")){activate();shuffle=true;localStorage.setItem("lt-np-shuf","1");window.__vfPlayTrack(pl.id,Math.floor(Math.random()*pl.tracks.length));return}
+  if(e.target.closest("#vpUpd")){toast("Mise à jour…",false);const r=await window.__vfSpPlaylist({type:pl.type||"playlist",id:pl.id},{silent:true,kids:pl.kids});toast(r?"Playlist à jour ✓ ("+r.tracks.length+" titres)":"Mise à jour impossible pour l'instant",false);plRender();return}
+  if(e.target.closest("#vpDel")){if(!confirm("Retirer « "+pl.name+" » de VoxFlow ?"))return;try{localStorage.setItem(PLK,JSON.stringify(plAll().filter(x=>x.id!==pl.id)))}catch(_){}plCur="";plRender();return}
+  const r=e.target.closest(".plrow[data-i]");if(r){activate();window.__vfPlayTrack(pl.id,+r.dataset.i)}
+});
+vp.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="vpUrl")plImport(e.target.value)});
+trMode(trm);
+new MutationObserver(()=>{if(!p8.hidden)plRender()}).observe(p8,{attributes:true,attributeFilter:["hidden"]});
 // ---- Branchements : toute demande de lecture d'une chanson passe ici (playlists, Enfants, liens partagés)
 window.__vfSpAuto=c=>{if(!c||!c.song)return;activate();if(S===c)open();start(c)};
 window.__vfSpApp={play:c=>start(c),toggle:async()=>toggle(),state:()=>({id:"",playing:false}),polling:()=>false};
