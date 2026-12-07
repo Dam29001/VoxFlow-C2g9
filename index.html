@@ -638,7 +638,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
     <div class="khead"><h2>Enfants</h2><div class="kpills" id="klang"><button data-l="all" class="on">DE + FR</button><button data-l="de">DE</button><button data-l="fr">FR</button></div></div>
     <div class="kcats" id="kcats"><button data-c="all" class="on">Toutes</button><button data-c="Berceuses">🌙 Berceuses</button><button data-c="Animaux">🦊 Animaux</button><button data-c="Gestes">🙌 Gestes</button><button data-c="Danse">🎉 Danse</button><button data-c="Histoires">📖 Histoires</button><button data-c="Tonies">🎙️ Mes Tonies</button></div>
     <div id="kpls"></div>
-    <p class="tip" id="ktip">Touche une chanson : VoxFlow la cherche (extrait 30 s), trouve les paroles synchronisées et les traduit.</p>
+    <p class="tip" id="ktip">Touche une chanson : VoxFlow la joue en entier, avec les paroles synchronisées et traduites.</p>
     <div class="kgrid" id="kgrid"></div>
   </div>
   <div id="pane9" hidden></div>
@@ -883,7 +883,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <p class="knote">Historique, projets, leçons et préférences. La clé API reste uniquement dans ce navigateur : elle n'est jamais mise dans la sauvegarde.</p>
 </div></div>
 <div class="modal" id="diagModal"><div class="mbox"><h3>🤖 Agent de vérification</h3><p id="diagSub">Vérification des moteurs de l'application…</p><div id="diagList"></div><div id="agRep" class="agrep" hidden></div><div class="macts agacts"><button class="pri" id="diagRun">▶ Moteurs</button><button class="pri" id="agBtns">🧪 Tous les boutons</button><button id="agAi">🧠 Analyse IA</button><button id="agCopy">📋 Copier rapport</button><button id="diagFix">🔧 Réparer</button><button id="diagClose">Fermer</button></div></div></div>
-<div class="modal" id="instModal"><div class="mbox"><h3>📲 Installer VoxFlow</h3><p id="instText">Sur Android (Chrome) : menu ⋮ → « Ajouter à l'écran d'accueil ». Sur iPhone (Safari) : bouton Partager ⎋ → « Sur l'écran d'accueil ». Dans Claude : importez ce fichier HTML directement comme artefact ou projet.</p><div class="macts"><button class="pri" id="instNow" hidden>Installer maintenant</button><button id="instClose">Fermer</button></div></div></div>
+<div class="modal" id="instModal"><div class="mbox"><h3>📲 Installer VoxFlow</h3><p id="instText">Sur Android (Chrome) : menu ⋮ → « Installer l'application » (ou « Ajouter à l'écran d'accueil » → Installer). Une fois installée, VoxFlow apparaît dans le menu Partager de Spotify : Partager → VoxFlow ouvre directement la playlist ou la chanson. Sur iPhone (Safari) : bouton Partager ⎋ → « Sur l'écran d'accueil ». Dans Claude : importez ce fichier HTML directement comme artefact ou projet.</p><div class="macts"><button class="pri" id="instNow" hidden>Installer maintenant</button><button id="instClose">Fermer</button></div></div></div>
 
 <script>
 /* ===== Journal d'erreurs (dès le lancement) ===== */
@@ -3497,7 +3497,7 @@ function kidsRender(){
     $("kgrid").innerHTML=cs.length?cs.map(c=>`<button class="kcard" data-id="${esc(c.id)}"><div class="hcov">🎙️</div><b>${esc(c.title)}</b><small>${fmt(c.at)} · ${words(c.text||"")} mots</small></button>`).join(""):'<p class="tip" style="grid-column:1/-1">Aucun enregistrement pour l\'instant. Touche le bouton micro en bas à droite.</p>';
     return;
   }
-  $("ktip").textContent="Touche une chanson : VoxFlow la cherche (extrait 30 s), trouve les paroles synchronisées et les traduit.";
+  $("ktip").textContent="Touche une chanson : VoxFlow la joue en entier, avec les paroles synchronisées et traduites.";
   const list=KIDS.filter(k=>(kCat==="all"||k.c===kCat)&&(kLang==="all"||k.l===kLang));
   $("kgrid").innerHTML=list.map(kidCard).join("")||'<p class="tip">Rien ici.</p>';
 }
@@ -4101,6 +4101,301 @@ window.__vfSpAuto=async function(c){
   await playInApp(c);
 };
 window.__vfSpApp={play:playInApp,toggle:async()=>{try{if(cur.playing){await api("/me/player/pause",{method:"PUT"});cur.playing=false}else{await api("/me/player/play",{method:"PUT"});cur.playing=true;cur.at=performance.now()}}catch(e){toast("Spotify : "+e.message,false)}},state:()=>cur,polling:()=>!!poll};
+})();
+
+// ===================== Écran « En lecture » façon Spotify : chanson complète dans VoxFlow + paroles traduites =====================
+(function(){
+const enc=encodeURIComponent;
+const IC={
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  shuf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+  prev:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
+  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>'
+};
+const st=document.createElement("style");
+st.textContent=`
+#sgApp,#sgSpot{display:none!important}
+.np{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;color:#fff;background:linear-gradient(180deg,var(--npc,#3a3a3a) 0%,#121212 78%);padding:calc(8px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom));animation:npIn .34s var(--spring,ease) both;overscroll-behavior:contain}
+@keyframes npIn{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.np[hidden]{display:none}
+.nph{display:flex;align-items:center;gap:8px;min-height:52px}
+.nph button{width:42px;height:42px;border:0;background:transparent;color:#fff;display:grid;place-items:center;border-radius:50%;flex:none}
+.nph button svg{width:28px;height:28px}
+.npctx{flex:1;text-align:center;min-width:0;line-height:1.25}
+.npctx small{display:block;font-size:12px;opacity:.85}.npctx b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nptabs{display:flex;gap:6px;justify-content:center;margin:2px 0 8px}
+.nptabs button{border:0;border-radius:99px;padding:7px 14px;background:rgba(255,255,255,.1);color:#fff;font:600 13px/1 inherit}
+.nptabs button.on{background:#fff;color:#121212}
+.npmain{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;-webkit-overflow-scrolling:touch}
+.npart{position:relative;width:min(100%,40svh,520px);aspect-ratio:1;margin:6px auto 0;border-radius:8px;overflow:hidden;background:#282828;box-shadow:0 18px 40px rgba(0,0,0,.5);flex:none}
+.npart img{width:100%;height:100%;object-fit:cover;display:block}
+.npyt{position:absolute;inset:0;opacity:0;pointer-events:none}
+.npyt iframe{width:100%;height:100%;border:0}
+.np.vid .npyt{opacity:1;pointer-events:auto}.np.vid .npart{aspect-ratio:16/9;width:100%}
+.npsub{margin:14px 2px 4px;text-align:center;min-height:92px}
+.npsub .o{margin:0;font:700 19px/1.35 inherit;color:#fff;transition:opacity .2s}
+.npsub .t{margin:6px 0 0;font-size:15.5px;line-height:1.4;color:rgba(255,255,255,.72)}
+.npsub .nx{margin:10px 0 0;font-size:13px;color:rgba(255,255,255,.38)}
+.nptx{padding:4px 2px 12px}
+.nptx .acts{display:flex;gap:6px;justify-content:flex-end;margin-bottom:6px}
+.nptx .acts button{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:99px;padding:5px 10px;font-size:12px;white-space:nowrap}
+.npl{padding:8px 6px;border-radius:10px;cursor:pointer}
+.npl .o{margin:0;font:700 17px/1.35 inherit;color:rgba(255,255,255,.55)}
+.npl .t{margin:2px 0 0;font-size:14.5px;line-height:1.4;color:rgba(255,255,255,.42)}
+.npl.cur .o{color:#fff}.npl.cur .t{color:rgba(255,255,255,.85)}
+.npl.past .o{color:rgba(255,255,255,.75)}
+.npl:active{background:rgba(255,255,255,.08)}
+.npfoot{flex:none;padding-top:10px}
+.npinfo{display:flex;align-items:center;gap:10px}
+.npinfo div{flex:1;min-width:0}
+.npinfo b{display:block;font-size:22px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.npinfo span{display:block;font-size:16px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.npinfo button{border:0;background:transparent;color:#fff;font-size:20px;width:40px;height:40px;border-radius:50%}
+.npseek{width:100%;margin:14px 0 2px;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p,0%),rgba(255,255,255,.3) var(--p,0%));outline:none}
+.npseek::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;border:0}
+.npseek::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:0}
+.nptimes{display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.npctl{display:flex;align-items:center;justify-content:space-between;margin:8px 0 2px}
+.npctl button{border:0;background:transparent;color:#fff;width:48px;height:48px;display:grid;place-items:center;border-radius:50%;position:relative}
+.npctl button svg{width:26px;height:26px}
+.npctl .sm svg{width:23px;height:23px}
+.npctl .sm{color:rgba(255,255,255,.75)}.npctl .sm.on{color:#1ED760}
+.npctl .sm.on::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#1ED760}
+.npctl .sm .one{position:absolute;top:9px;right:8px;font:700 9px/1 inherit}
+.npctl .pp{width:68px;height:68px;background:#fff;color:#121212}
+.npctl .pp svg{width:30px;height:30px}
+.npctl button:disabled{opacity:.3}
+.npstat{font-size:12.5px;color:rgba(255,255,255,.7);text-align:center;min-height:16px;margin-top:4px}
+.npstat .lnk,.npstat button{color:#1ED760;background:none;border:0;font:inherit;text-decoration:underline;padding:0}
+.npmenu{position:absolute;right:16px;top:calc(56px + env(safe-area-inset-top));z-index:2;background:#282828;border-radius:10px;padding:6px;min-width:230px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.npmenu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#fff;padding:11px 12px;border-radius:6px;font-size:14px}
+.npmenu button:active{background:rgba(255,255,255,.1)}
+.npmenu .row{display:flex;gap:6px;padding:4px 6px}.npmenu .row button{flex:1;text-align:center;background:rgba(255,255,255,.08)}
+.npmenu small{display:block;padding:6px 12px 0;color:rgba(255,255,255,.6);font-size:12px}
+.npmenu input{width:100%;box-sizing:border-box;margin:4px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#181818;color:#fff;font:inherit;font-size:13px}
+#npMini{cursor:pointer}
+#npMini .mpimg img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+body.npopen{overflow:hidden}
+`;
+document.head.append(st);
+const np=document.createElement("div");np.className="np";np.id="np";np.hidden=true;np.setAttribute("role","dialog");np.setAttribute("aria-label","En lecture");
+np.innerHTML=`<div class="nph"><button id="npDown" aria-label="Réduire">${IC.down}</button><div class="npctx"><small id="npFrom">Lecture en cours</small><b id="npCtx"></b></div><button id="npMore" aria-label="Plus d'options">${IC.more}</button></div>
+<div class="nptabs" role="tablist"><button data-t="ly" class="on" role="tab">Paroles</button><button data-t="tx" role="tab">Texte complet</button></div>
+<div class="npmain" id="npMain">
+  <div id="npLy"><div class="npart"><img id="npImg" alt=""><div class="npyt"><div id="npYt"></div></div></div>
+  <div class="npsub" id="npSub"><p class="o"></p><p class="t"></p><p class="nx"></p></div></div>
+  <div class="nptx" id="npTx" hidden></div>
+</div>
+<div class="npfoot">
+  <div class="npinfo"><div><b id="npTitle"></b><span id="npArtist"></span></div><button id="npVid" aria-label="Afficher la vidéo">🎬</button></div>
+  <input type="range" class="npseek" id="npSeek" min="0" max="1000" value="0" step="1" aria-label="Position">
+  <div class="nptimes"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+  <div class="npctl"><button class="sm" id="npShuf" aria-label="Aléatoire">${IC.shuf}</button><button id="npPrev" aria-label="Précédent">${IC.prev}</button><button class="pp" id="npPP" aria-label="Lecture">${IC.play}</button><button id="npNext" aria-label="Suivant">${IC.next}</button><button class="sm" id="npRep" aria-label="Répéter">${IC.rep}</button></div>
+  <div class="npstat" id="npStat"></div>
+</div>
+<div class="npmenu" id="npMenu" hidden></div>`;
+document.body.append(np);
+const mini=document.createElement("div");mini.className="mplayer";mini.id="npMini";mini.hidden=true;mini.setAttribute("role","button");mini.setAttribute("aria-label","Rouvrir la chanson");
+mini.innerHTML='<div class="mpimg" id="npmImg">🎵</div><div class="mpt"><b id="npmTitle"></b><span id="npmLine"></span></div><button class="mpbtn" id="npmBtn" aria-label="Lecture / pause">▶</button><div class="mpbar"><i id="npmFill"></i></div>';
+document.body.append(mini);
+// Bouton ▶ Écouter dans la fiche chanson
+const sgPlay=document.createElement("button");sgPlay.className="pbtn pri";sgPlay.id="sgPlay";sgPlay.textContent="▶ Écouter";
+$("sgApp").before(sgPlay);$("sgFull").textContent="🎬 Vidéo";$("sgFull").classList.remove("pri");
+
+// ---- Moteur : YouTube (chanson complète) ou extrait iTunes
+const E={c:null,kind:"",yt:null,ytP:null,au:null,ids:[],k:0,state:-1,want:false,started:false,err:""};
+let tab="ly",shuffle=localStorage.getItem("lt-np-shuf")==="1",repeat=+(localStorage.getItem("lt-np-rep")||0),seeking=false,txUser=0,lastSig="",lastCur=-2,menuOpen=false;
+async function getJson(u){try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}}
+function npStat(h){$("npStat").innerHTML=h||""}
+function time(){if(E.kind==="yt"&&E.yt&&E.yt.getCurrentTime){try{return E.yt.getCurrentTime()||0}catch(e){return 0}}if(E.kind==="au"&&E.au)return E.au.currentTime||0;return 0}
+function dur(){let d=0;if(E.kind==="yt"&&E.yt&&E.yt.getDuration){try{d=E.yt.getDuration()||0}catch(e){}}else if(E.kind==="au"&&E.au)d=E.au.duration||0;if(!isFinite(d)||!d)d=(E.c&&E.c.song&&E.c.song.dur)||0;return d}
+function paused(){if(E.kind==="yt")return E.state!==1&&E.state!==3;if(E.kind==="au")return !E.au||E.au.paused;return true}
+function off(){const c=E.c;return c&&c.song&&+c.song.lyOff||0}
+function pausePod(){try{if(aplayer&&!aplayer.paused)aplayer.pause()}catch(e){}}
+async function findIds(c){
+  const s=c.song;if(s.yts&&s.yts.length)return s.yts;
+  const q=(s.artist+" "+s.title).trim(),ids=[];
+  const add=a=>a.forEach(x=>{if(x&&!ids.includes(x))ids.push(x)});
+  if(c.vid&&c.vid.type==="yt"&&c.vid.id)add([c.vid.id]);
+  let k="";try{k=localStorage.getItem("lt-yt-key")||""}catch(e){}
+  if(k){try{const d=await getJson(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${enc(q)}&key=${enc(k)}`);if(d&&d.items)add(d.items.map(x=>x.id&&x.id.videoId))}catch(e){}}
+  if(ids.length<2){
+    const su="https://www.youtube.com/results?search_query="+enc(q);
+    const grab=t=>{const out=[];const re=/(?:"videoId":"|watch\?v=|\/vi\/)([A-Za-z0-9_-]{11})/g;let m;while((m=re.exec(String(t||""))))if(!out.includes(m[1]))out.push(m[1]);return out.slice(0,8)};
+    for(const h of [{"X-Return-Format":"html"},{}]){
+      try{const r=await fetch("https://r.jina.ai/"+su,{headers:h});if(r.ok){const g=grab(await r.text());if(g.length){add(g);break}}}catch(e){}
+    }
+    if(ids.length<2&&typeof fetchCors==="function"){try{add(grab(await fetchCors(su)))}catch(e){}}
+  }
+  s.yts=ids.slice(0,8);if(s.yts.length)save(false);
+  return s.yts;
+}
+function ytLoad(id){
+  E.started=false;E.state=-1;
+  if(E.yt&&E.yt.loadVideoById){try{E.yt.loadVideoById(id);return}catch(e){}}
+  if(E.ytP)return;
+  E.ytP=ytApi().then(YT=>new Promise(res=>{
+    E.yt=new YT.Player("npYt",{videoId:id,width:"100%",height:"100%",playerVars:{playsinline:1,autoplay:1,controls:0,rel:0,modestbranding:1,fs:0,iv_load_policy:3,disablekb:1},
+      events:{onReady:e=>{try{e.target.setVolume(100);if(E.want)e.target.playVideo()}catch(_){}res()},
+        onStateChange:e=>{E.state=e.data;if(e.data===1){E.started=true;E.err="";pausePod();npStat(E.c&&E.c.song&&E.c.song.yts&&E.c.song.yts.length>1?'Version complète · <button id="npAlt">mauvaise version ?</button>':"Version complète");media()}
+          if(e.data===0)ended();ui(true)},
+        onError:()=>{E.k++;const ids=E.c&&E.c.song&&E.c.song.yts||[];if(E.k<ids.length){npStat("Version suivante…");ytLoad(ids[E.k])}else fallback("La vidéo YouTube ne peut pas être lue ici.")}}});
+  })).catch(()=>{E.ytP=null;fallback("YouTube ne se charge pas (connexion ?).")});
+}
+function fallback(why){
+  const c=E.c;if(!c||!c.song)return;
+  try{E.yt&&E.yt.stopVideo&&E.yt.stopVideo()}catch(e){}
+  if(c.song.preview){E.kind="au";if(!E.au){E.au=new Audio();E.au.preload="auto";E.au.addEventListener("ended",ended);E.au.addEventListener("play",()=>{pausePod();ui(true)});E.au.addEventListener("pause",()=>ui(true))}
+    E.au.src=c.song.preview;E.au.play().catch(()=>{});npStat(esc(why)+' Extrait de 30 s. <button id="npLink">Coller un lien YouTube</button>')}
+  else{E.kind="";npStat(esc(why)+' <button id="npLink">Coller un lien YouTube</button>')}
+  ui(true);
+}
+async function start(c,o){o=o||{};
+  if(!c||!c.song)return;
+  if(E.c===c&&E.kind&&!o.reload){E.want=true;resume();return}
+  stopEngine();E.c=c;E.want=true;E.k=0;E.err="";
+  window.__vfSpClose&&window.__vfSpClose();pausePod();
+  ui(true);npStat("Recherche de la chanson complète…");
+  const ids=await findIds(c);
+  if(E.c!==c)return;
+  if(!ids.length){fallback("Version complète introuvable.");return}
+  E.kind="yt";ytLoad(ids[0]);
+  setTimeout(()=>{if(E.c===c&&E.kind==="yt"&&!E.started&&E.want)npStat('Appuie sur ▶ pour lancer la lecture.')},6000);
+}
+function stopEngine(){try{E.yt&&E.yt.stopVideo&&E.yt.stopVideo()}catch(e){}try{E.au&&E.au.pause()}catch(e){}E.kind="";E.state=-1;E.started=false}
+function resume(){E.want=true;pausePod();if(E.kind==="yt"&&E.yt&&E.yt.playVideo){try{E.yt.playVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.play().catch(()=>{});setTimeout(()=>ui(true),150)}
+function pause(){E.want=false;if(E.kind==="yt"&&E.yt&&E.yt.pauseVideo){try{E.yt.pauseVideo()}catch(e){}}else if(E.kind==="au"&&E.au)E.au.pause();setTimeout(()=>ui(true),150)}
+function seek(t){t=Math.max(0,t);if(E.kind==="yt"&&E.yt&&E.yt.seekTo){try{E.yt.seekTo(t,true)}catch(e){}}else if(E.kind==="au"&&E.au){try{E.au.currentTime=t}catch(e){}}setTimeout(()=>ui(true),120)}
+function toggle(){const c=S&&S.song?S:E.c;if(!c)return;if(E.c!==c||!E.kind){start(c);return}if(paused())resume();else pause()}
+// ---- Playlist : suivant / précédent / aléatoire / répéter
+function plOf(c){if(!c||!c.song||!c.song.pl||!window.__vfPlaylists)return null;const pl=window.__vfPlaylists().find(x=>x.id===c.song.pl.id);return pl?{pl,i:c.song.pl.i}:null}
+function go(d,auto){
+  const c=E.c||S;const q=plOf(c);
+  if(!q){if(auto&&repeat){seek(0);resume()}return}
+  const n=q.pl.tracks.length;let j;
+  if(shuffle&&n>1){do{j=Math.floor(Math.random()*n)}while(j===q.i)}
+  else{j=q.i+d;if(j>=n){if(auto&&!repeat){pause();return}j=0}if(j<0)j=n-1}
+  window.__vfPlayTrack(q.pl.id,j);
+}
+function ended(){if(repeat===2){seek(0);resume();return}go(1,true)}
+// ---- Affichage
+function lineAt(segs,t){let i=-1;for(let k=0;k<segs.length;k++){if(segs[k].t<=t+0.15)i=k;else break}return i}
+function view_(){return E.c||S}
+function setBg(src){
+  np.style.setProperty("--npc","#3a3a3a");if(!src)return;
+  const im=new Image();im.crossOrigin="anonymous";im.onload=()=>{try{const cv=document.createElement("canvas");cv.width=cv.height=16;const x=cv.getContext("2d");x.drawImage(im,0,0,16,16);const d=x.getImageData(0,0,16,16).data;let r=0,g=0,b=0;for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2]}const n=d.length/4;const f=v=>Math.round(Math.min(150,v/n*0.8));np.style.setProperty("--npc",`rgb(${f(r)},${f(g)},${f(b)})`)}catch(e){}};im.src=src;
+}
+let shownId="";
+function ui(force){
+  const c=view_();if(!c||!c.song)return;
+  const s=c.song;
+  if(shownId!==c.id){shownId=c.id;lastSig="";lastCur=-2;$("npImg").style.visibility=s.img?"":"hidden";$("npImg").src=s.img||"";setBg(s.img);$("npTitle").textContent=s.title;$("npArtist").textContent=s.artist;
+    const q=plOf(c);$("npFrom").textContent=q?"Lecture depuis la playlist":"Lecture en cours";$("npCtx").textContent=q?q.pl.name:(s.artist||"");}
+  const on=E.c===c&&!!E.kind,t=on?time():0,d=on?dur():(s.dur||0);
+  if(!seeking){$("npSeek").value=d?Math.round(t/d*1000):0;$("npSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("npCur").textContent=fmtT(t)}
+  $("npDur").textContent=fmtT(d);
+  const pz=!on||paused();$("npPP").innerHTML=pz?IC.play:IC.pause;$("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  const q=plOf(c);$("npNext").disabled=!q;$("npPrev").disabled=!q&&!on;
+  $("npShuf").classList.toggle("on",shuffle);$("npRep").classList.toggle("on",!!repeat);$("npRep").innerHTML=IC.rep+(repeat===2?'<span class="one">1</span>':"");
+  const segs=c.segs||[],tt=t+off(),i=on?lineAt(segs,tt):-1;
+  // Paroles : phrase en cours + traduction
+  const sub=$("npSub");
+  if(!segs.length){sub.querySelector(".o").textContent="";sub.querySelector(".nx").textContent="";sub.querySelector(".t").textContent=S===c&&/introuvable/i.test($("sgStat").textContent)?"Paroles introuvables pour ce titre.":"Recherche des paroles…"}
+  else if(force||i!==lastCur){const g=segs[Math.max(0,i)],nx=segs[i+1];
+    sub.querySelector(".o").textContent=i<0?"♪":g.o;sub.querySelector(".t").textContent=i<0?"":(g.tr||"");
+    sub.querySelector(".nx").textContent=i<0?segs[0].o:(nx?nx.o:"")}
+  // Texte complet
+  const sig=c.id+"|"+segs.length+"|"+(c.trans||"").length;
+  if(sig!==lastSig&&tab==="tx"){lastSig=sig;renderTx(c)}
+  if(tab==="tx"&&(i!==lastCur||force)){const box=$("npTx");box.querySelectorAll(".npl").forEach((el,k)=>{el.classList.toggle("cur",k===i);el.classList.toggle("past",k<i)});
+    if(i>=0&&Date.now()-txUser>4000&&on&&!paused()){const el=box.querySelector(`.npl[data-i="${i}"]`);if(el){const m=$("npMain");m.scrollTo({top:el.offsetTop-m.clientHeight*0.35,behavior:"smooth"})}}}
+  lastCur=i;
+  miniUpd(c,t,d,i);
+}
+function renderTx(c){
+  const segs=c.segs||[];
+  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier l'original</button><button id="npCpT">Copier la traduction</button><button id="npCpB">Copier les deux</button></div>`+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr?`<p class="t">${esc(g.tr)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">Les paroles arrivent…</span></p>';
+}
+function miniUpd(c,t,d,i){
+  const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
+  mini.hidden=!show;
+  if(!show)return;
+  const s=E.c.song;$("npmImg").innerHTML=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵";$("npmTitle").textContent=s.title+" · "+s.artist;
+  const segs=E.c.segs||[];const k=E.c===c?i:lineAt(segs,time()+off());const g=segs[k];$("npmLine").textContent=g?(g.tr||g.o):"";
+  $("npmBtn").textContent=paused()?"▶":"⏸";const dd=dur();$("npmFill").style.width=dd?Math.min(100,time()/dd*100)+"%":"0%";
+}
+// ---- Ouverture / fermeture de l'écran
+function open(){if(!S||!S.song)return;const was=!np.hidden;np.hidden=false;document.body.classList.add("npopen");mini.hidden=true;shownId="";ui(true);if(!was)try{history.pushState({np:1},"")}catch(e){}}
+function close(fromPop){if(np.hidden)return;np.hidden=true;document.body.classList.remove("npopen");closeMenu();if(!fromPop&&history.state&&history.state.np){try{history.back()}catch(e){}}ui(true)}
+window.addEventListener("popstate",()=>{if(!np.hidden)close(true)});
+function setTab(t){tab=t;np.querySelectorAll(".nptabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("npLy").hidden=t!=="ly";$("npTx").hidden=t!=="tx";if(t==="tx"){lastSig="";const c=view_();if(c){renderTx(c);lastSig=c.id+"|"+(c.segs||[]).length+"|"+(c.trans||"").length}}lastCur=-2;$("npMain").scrollTop=0;ui(true)}
+// ---- Menu ⋮
+function closeMenu(){menuOpen=false;$("npMenu").hidden=true}
+function openMenu(){
+  const c=view_();if(!c||!c.song)return;menuOpen=true;const m=$("npMenu");m.hidden=false;
+  const o=off();
+  m.innerHTML=`<button data-a="vid">${np.classList.contains("vid")?"🖼️ Afficher la pochette":"🎬 Afficher la vidéo"}</button>
+  <button data-a="alt">🔁 Autre version de la chanson</button>
+  <button data-a="tr">↻ Retraduire les paroles</button>
+  <small>Décalage des paroles : ${o>0?"+":""}${o.toFixed(1)} s</small>
+  <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
+  <small>Lien YouTube de la chanson</small><div class="row" style="padding:0 6px"><input id="npLnk" type="url" inputmode="url" placeholder="https://youtu.be/…"><button data-a="lnk" style="flex:none;padding:0 12px">OK</button></div>
+  ${c.song.pl?'<button data-a="pl">📃 Voir la playlist</button>':""}`;
+}
+$("npMenu").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]");if(!b)return;const c=view_();if(!c||!c.song)return;const a=b.dataset.a;
+  if(a==="vid"){np.classList.toggle("vid");closeMenu();return}
+  if(a==="alt"){alt();closeMenu();return}
+  if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}$("sgTr").click();closeMenu();npStat("Traduction en cours…");return}
+  if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
+  if(a==="lnk"){const id=ytIdOf($("npLnk").value);if(!id){toast("Lien YouTube non reconnu",false);return}c.song.yts=[id];save(false);closeMenu();start(c,{reload:true});return}
+  if(a==="pl"){const id=c.song.pl.id;close();window.__vfShowPlaylist&&window.__vfShowPlaylist(id);return}
+});
+function alt(){const c=E.c;if(!c||!c.song||!c.song.yts||c.song.yts.length<2){toast("Pas d'autre version trouvée : colle un lien YouTube (menu ⋮)",false);return}
+  const ids=c.song.yts;ids.push(ids.shift());save(false);E.k=0;E.kind="yt";E.want=true;npStat("Autre version…");ytLoad(ids[0])}
+// ---- Événements
+np.querySelector(".nptabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b)setTab(b.dataset.t)});
+$("npDown").addEventListener("click",()=>close());
+$("npMore").addEventListener("click",e=>{e.stopPropagation();menuOpen?closeMenu():openMenu()});
+np.addEventListener("click",e=>{if(menuOpen&&!e.target.closest("#npMenu")&&!e.target.closest("#npMore"))closeMenu()});
+$("npPP").addEventListener("click",toggle);
+$("npNext").addEventListener("click",()=>go(1));
+$("npPrev").addEventListener("click",()=>{if(E.kind&&time()>3){seek(0);return}if(plOf(E.c||S))go(-1);else seek(0)});
+$("npShuf").addEventListener("click",()=>{shuffle=!shuffle;localStorage.setItem("lt-np-shuf",shuffle?"1":"0");toast(shuffle?"Lecture aléatoire activée":"Lecture aléatoire désactivée",false);ui(true)});
+$("npRep").addEventListener("click",()=>{repeat=(repeat+1)%3;localStorage.setItem("lt-np-rep",String(repeat));toast(["Répétition désactivée","Répéter la playlist","Répéter la chanson"][repeat],false);ui(true)});
+$("npVid").addEventListener("click",()=>{np.classList.toggle("vid");if(E.kind!=="yt"&&np.classList.contains("vid"))toast("Pas de vidéo pour cette chanson",false)});
+const sk=$("npSeek");
+sk.addEventListener("input",()=>{seeking=true;const d=dur();sk.style.setProperty("--p",sk.value/10+"%");$("npCur").textContent=fmtT(d*sk.value/1000)});
+sk.addEventListener("change",()=>{const d=dur();seeking=false;if(d)seek(d*sk.value/1000)});
+$("npTx").addEventListener("click",e=>{
+  const c=view_();if(!c)return;const segs=c.segs||[];
+  if(e.target.closest("#npCpO,#npCpT,#npCpB")){const id=e.target.closest("button").id;const txt=id==="npCpO"?segs.map(x=>x.o).join("\n"):id==="npCpT"?segs.map(x=>x.tr).join("\n"):segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Copié ✓",false),()=>toast("Copie impossible",false));return}
+  const l=e.target.closest(".npl[data-i]");if(!l||!E.kind||E.c!==c)return;const g=segs[+l.dataset.i];if(g&&c.song.synced!==false){seek(Math.max(0,g.t-off()));if(paused())resume()}
+});
+$("npMain").addEventListener("scroll",()=>{if(tab==="tx")txUser=Date.now()},{passive:true});
+$("npMain").addEventListener("touchmove",()=>{txUser=Date.now()},{passive:true});
+$("npStat").addEventListener("click",e=>{if(e.target.closest("#npAlt"))alt();if(e.target.closest("#npLink"))openMenu()});
+mini.addEventListener("click",e=>{if(e.target.closest("#npmBtn")){if(paused())resume();else pause();return}if(E.c&&S!==E.c){const f=typeof find==="function"?find(E.c.id):null;if(f)openChat(f.c,f.p)}open()});
+sgPlay.addEventListener("click",()=>{if(!S||!S.song)return;open();if(E.c!==S||!E.kind||paused())start(S)});
+// un podcast ou une vidéo qui démarre met la chanson en pause
+aplayer.addEventListener("play",()=>{if(E.kind&&!paused())pause()});
+// ---- Branchements : toute demande de lecture d'une chanson passe ici (playlists, Enfants, liens partagés)
+window.__vfSpAuto=c=>{if(!c||!c.song)return;if(S===c)open();start(c)};
+window.__vfSpApp={play:c=>start(c),toggle:async()=>toggle(),state:()=>({id:"",playing:false}),polling:()=>false};
+window.__vfSpConnected=()=>false;
+const prevExt=window.__vfExtTime;
+window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:time()+off(),paused:paused()};return prevExt?prevExt():null};
+window.__vfNP={open,close,start,toggle,state:()=>({kind:E.kind,t:time(),d:dur(),paused:paused(),ids:E.c&&E.c.song&&E.c.song.yts})};
+// MediaSession : commandes sur l'écran verrouillé / casque
+function media(){if(!("mediaSession" in navigator)||!E.c)return;const s=E.c.song;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist,album:"VoxFlow",artwork:s.img?[{src:s.img,sizes:"300x300"}]:[]});
+    navigator.mediaSession.setActionHandler("play",resume);navigator.mediaSession.setActionHandler("pause",pause);
+    navigator.mediaSession.setActionHandler("nexttrack",()=>go(1));navigator.mediaSession.setActionHandler("previoustrack",()=>go(-1));}catch(e){}}
+setInterval(()=>{if(document.hidden)return;if(!np.hidden||E.kind)ui(false)},250);
 })();
 
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});

@@ -27,12 +27,16 @@
   }
  ],
  "share_target": {
-  "action": "./",
+  "action": "./index.html",
   "method": "GET",
+  "enctype": "application/x-www-form-urlencoded",
   "params": {
    "title": "title",
    "text": "text",
    "url": "url"
   }
+ },
+ "launch_handler": {
+  "client_mode": "navigate-existing"
  }
 }
