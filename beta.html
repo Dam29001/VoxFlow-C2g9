@@ -1061,7 +1061,31 @@ function getKey(forceAsk){
 const GM_QUICK=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash"];
 const GM_DEFAULT=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"];
 let gmWorking=null;
+// ---- Garde-fou contre la limite gratuite : rythme par modèle, pause après un refus, 2 requêtes à la fois, cache des réponses
+const RPM={"gemini-3.5-flash-lite":12,"gemini-3.6-flash":8,"gemini-3.8-flash":8};
+const hits={};let cool={};try{cool=JSON.parse(localStorage.getItem("lt-gm-cool")||"{}")||{}}catch(e){}
+const saveCool=()=>{try{localStorage.setItem("lt-gm-cool",JSON.stringify(cool))}catch(e){}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const slotWait=m=>{const a=(hits[m]=(hits[m]||[]).filter(t=>Date.now()-t<60000));return a.length<(RPM[m]||6)?0:60000-(Date.now()-a[0])+300};
+let running=0;const waiters=[];
+async function acquire(){while(running>=2)await new Promise(r=>waiters.push(r));running++}
+function release(){running--;const w=waiters.shift();if(w)w()}
+const CK="lt-gm-cache";let cache=null;
+function cacheGet(k){try{if(!cache)cache=JSON.parse(localStorage.getItem(CK)||"{}")||{}}catch(e){cache={}}return cache[k]}
+function cachePut(k,v){if(!v||!v.text||v.text.length>40000)return;cacheGet("");cache[k]={text:v.text,finish:v.finish||"",at:Date.now()};
+  const ks=Object.keys(cache);if(ks.length>120)ks.sort((a,b)=>cache[a].at-cache[b].at).slice(0,ks.length-120).forEach(x=>delete cache[x]);
+  try{localStorage.setItem(CK,JSON.stringify(cache))}catch(e){cache={};try{localStorage.removeItem(CK)}catch(_){}}}
+function hashOf(str){let h=5381;for(let i=0;i<str.length;i++)h=(h*33^str.charCodeAt(i))>>>0;return h.toString(36)+"_"+str.length}
+function coolMsg(){const n=Math.min(...Object.values(cool).filter(t=>t>Date.now()));if(!isFinite(n))return "Limite Gemini atteinte";const m=Math.ceil((n-Date.now())/60000);return "Limite Gemini atteinte · reprise dans "+(m>=60?Math.round(m/60)+" h":m+" min")}
+window.__vfGeminiStatus=()=>({cooling:Object.entries(cool).filter(([,t])=>t>Date.now()).map(([m,t])=>[m,Math.ceil((t-Date.now())/1000)]),running,queued:waiters.length});
 async function geminiSample(text,opts={}){
+  const ck=opts.audioBase64||opts.noCache?"":hashOf(JSON.stringify([opts.modelTier||"",text,opts.parts||null,!!opts.json,opts.gen||null]));
+  if(ck){const h=cacheGet(ck);if(h){if(opts.onText)opts.onText({text:h.text});return {text:h.text,finish:h.finish,cached:true}}}
+  await acquire();
+  try{const r=await geminiRun(text,opts);if(ck&&r&&r.text&&!/^(SAFETY|RECITATION|PROHIBITED)/.test(r.finish||""))cachePut(ck,r);return r}
+  finally{release()}
+}
+async function geminiRun(text,opts={}){
   const key=getKey(opts.forceKey);if(!key)throw err("not_granted");
   let saved=null;try{saved=localStorage.getItem(MOD);if(saved&&!/^gemini-[a-z0-9.\-]+$/i.test(saved)){localStorage.removeItem(MOD);saved=null}}catch(e){}
   const base=opts.modelTier==="quick"?GM_QUICK:GM_DEFAULT;
@@ -1070,20 +1094,34 @@ async function geminiSample(text,opts={}){
   if(opts.audioBase64){parts.push({inlineData:{mimeType:opts.audioMime||"audio/webm",data:opts.audioBase64}})}
   const useStream=Boolean(opts.onText)&&!opts.audioBase64&&!opts.parts;
   const genCfg=Object.assign({},opts.json?{responseMimeType:"application/json"}:{},opts.gen||{});
-  let lastMsg="";
-  for(const model of list){
+  let lastMsg="";const bad=new Set(),deadline=Date.now()+(opts.bg?150000:30000);
+  while(true){
+    const avail=list.filter(m=>!bad.has(m)&&!(cool[m]>Date.now()));
+    if(!avail.length){
+      if(!list.some(m=>!bad.has(m))){break}
+      const next=Math.min(...list.filter(m=>!bad.has(m)).map(m=>cool[m]||0));
+      if(next-Date.now()<deadline-Date.now()){await sleep(next-Date.now()+200);continue}
+      const x=err("rate_limited");x.message=coolMsg();throw x}
+    let model=avail.find(m=>!slotWait(m));
+    if(!model){const w=Math.min(...avail.map(slotWait));if(Date.now()+w>deadline){const x=err("rate_limited");x.message="Trop de demandes à Gemini · réessaie dans "+Math.ceil(w/1000)+" s";throw x}await sleep(w);continue}
+    hits[model].push(Date.now());
     const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(useStream?":streamGenerateContent?alt=sse":":generateContent");
     let r;
     try{
       r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify(Object.assign({contents:[{role:"user",parts}]},Object.keys(genCfg).length?{generationConfig:genCfg}:{},opts.relaxed?{safetySettings:["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category=>({category,threshold:"BLOCK_NONE"}))}:{})),signal:opts.signal});
     }catch(e){const x=err(opts.signal&&opts.signal.aborted?"aborted":"upstream_error");x.message="Pas de connexion à Gemini";throw x}
-    if(r.status===429){const x=err("rate_limited");x.message="Limite Gemini atteinte";throw x}
+    if(r.status===429||r.status===503){
+      let body="";try{body=JSON.stringify(await r.json())}catch(e){}
+      const rd=body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/),day=/PerDay|per day|daily/i.test(body);
+      const ms=r.status===503?20000:day?3*3600e3:rd?(+rd[1]*1000+1000):60000;
+      cool[model]=Date.now()+ms;saveCool();lastMsg=model+" : limite ("+(day?"jour":"minute")+")";if(window.__ltLog)window.__ltLog("gemini",lastMsg);
+      continue}
     if(!r.ok){
       let msg="HTTP "+r.status;try{const j=await r.json();if(j&&j.error&&j.error.message)msg=j.error.message}catch(e){}
       if(/API_KEY_INVALID|API key not valid|API key expired|API key was reported as leaked/i.test(msg)){declined=true;const x=err("bad_key");x.message="Clé Gemini refusée par Google ("+msg.slice(0,120)+"). Menu ☰ → 🔑 pour la changer";throw x}
       lastMsg=model+" : "+msg;if(window.__ltLog)window.__ltLog("gemini",lastMsg);
-      continue; // modèle indisponible pour ce compte : on essaie le suivant
+      bad.add(model);continue; // modèle indisponible pour ce compte : on essaie le suivant
     }
     if(opts.modelTier==="quick")gmWorking=model;
     if(useStream&&r.body){
