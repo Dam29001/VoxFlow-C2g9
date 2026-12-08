@@ -2834,6 +2834,11 @@ var podHeard=0,podSkipUntil=0;
 aplayer.addEventListener("timeupdate",()=>{const t=aplayer.currentTime||0;if(podRunning&&!aplayer.seeking&&t>podHeard&&t-podHeard<5)podHeard=t;if(podSkipUntil&&t>=podSkipUntil)podSkipUntil=0});
 aplayer.addEventListener("seeking",()=>{const t=aplayer.currentTime||0;if(podHeard&&t<podHeard-1)podSkipUntil=podHeard;else if(t>podHeard){podHeard=t;podSkipUntil=0}});
 aplayer.addEventListener("emptied",()=>{podHeard=0;podSkipUntil=0});
+// la transcription d'un épisode est gardée : à la réécoute, VoxFlow affiche le texte enregistré (synchronisé) et ne retranscrit que la suite
+let heardSaveAt=0;
+aplayer.addEventListener("timeupdate",()=>{if(!podRunning||!S||S.song||S.kind!=="podcast"||podReplaying())return;if(podHeard>(S.heard||0)&&(S.text||"").length){S.heard=Math.round(podHeard);if(Date.now()-heardSaveAt>10000){heardSaveAt=Date.now();save(false)}}});
+aplayer.addEventListener("loadedmetadata",()=>{if(!S||S.song||S.kind!=="podcast")return;const h=+S.heard||0;
+  if(h>2&&(S.text||"").length&&S.tm&&S.tm.length){podHeard=h;if((aplayer.currentTime||0)<h-1)podSkipUntil=h;ainfo.textContent="Déjà transcrit jusqu'à "+fmtT(h)+" · texte enregistré, sans Gemini"}});
 const podReplaying=()=>podSkipUntil>0&&(aplayer.currentTime||0)<podSkipUntil;
 
 // ---- Mode Phrase : une phrase à la fois, trait qui glisse sous le mot prononcé
