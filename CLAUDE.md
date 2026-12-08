@@ -1,0 +1,32 @@
+# VoxFlow
+
+PWA en un seul fichier (`index.html`, JavaScript pur, aucune dépendance) pour apprendre l'allemand : chansons pour enfants (playlists Spotify importées) et podcasts. Transcription, traduction et paroles synchronisées. Déployée sur GitHub Pages.
+
+## Règles de travail
+- Réponds en **français**, court. Le mode TDAH est activé : première ligne = la prochaine action, étapes numérotées, listes de 5 maximum, pas de préambule ni de récap.
+- `index.html` est l'app. `beta.html` sert de terrain d'essai : une autre session peut y avoir de l'avance, ne l'écrase jamais sans comparer (`diff index.html beta.html`). Quand on te demande une modification, applique-la aux deux fichiers sauf avis contraire.
+- Avant de pousser : `node tests/vf.test.js index` (ou `/vf-test`). Branche de travail de la session, puis aussi `main` quand l'utilisateur l'a demandé. Si le push sur `main` est refusé : `git fetch`, `git merge`, ne jamais forcer.
+- Jamais de clé API dans le code. Les clés restent dans `localStorage` du téléphone.
+- Pas de nouvelle dépendance ni de build : tout reste dans le fichier.
+
+## Où trouver quoi (numéros de ligne approximatifs, cherche par texte)
+| Sujet | Repère |
+|---|---|
+| Couche Gemini (clé, modèles, rythme, cache, bascule) | `const GM_QUICK` ~1061 · `geminiSample` |
+| Mode Live podcast (WebSocket) | `LIVE_MODEL` ~1781 · `liveStart` |
+| Podcast : chargement et lecteur | `function loadPodcastSrc` ~1680 · `Lecteur « En lecture » pour les podcasts` ~4958 |
+| Paroles de chansons | `songLyrics` ~3786 (LRCLIB → lyrics.ovh → Gemini) · `songGemini` ~3755 |
+| Écran « En lecture » (chansons) | `Écran « En lecture » façon Spotify` ~4381 |
+| Playlists importées | `Onglet « Playlists »` ~4849 |
+| Design (couleurs, icônes) | `Unslop : VoxFlow` ~580 et le script d'icônes en fin de fichier |
+
+## Choses à savoir
+- **Gemini** : une seule clé (`lt-gemini-key`). Niveau gratuit : respecter le rythme (12 req/min Flash Lite, 8 pour les autres), 2 requêtes simultanées, cache dans `lt-gm-cool` / `lt-gm-cache`. Ne jamais boucler des appels sans passer par `__ltGeminiSample`.
+- **Modèles Gemini écrits en dur** (`GM_QUICK`, `GM_DEFAULT`, `LIVE_MODEL`) : Google les retire parfois, la traduction casse alors sans erreur visible. Vérifier la liste actuelle avant de les changer.
+- **Paroles** : segments `{t, o, tr}` (temps en secondes, original, traduction). `song.lyOff` = décalage, `song.lyDur` = étirement pour les versions ralenties. Les temps de Gemini peuvent arriver en « m:ss » : toujours passer par `vNum`.
+- **Texte sauvegardé** : paroles dans `chat.segs`, traductions par langue dans `song.trs`, podcasts dans `chat.text` / `chat.trans` / `chat.tm` / `chat.heard`.
+- **Réseau** : le conteneur de dev bloque lrclib, iTunes, YouTube, etc. Les tests ne doivent jamais dépendre d'un vrai appel réseau (simuler avec `window.fetch`).
+- Mobile d'abord (Pixel 7 dans les tests). Pas d'emoji dans l'interface : les icônes passent par le script de remplacement en fin de fichier.
+
+## Tests
+`node tests/vf.test.js [index|beta]` : Playwright, fichiers locaux, une trentaine de secondes. Ajoute un test pour toute fonction corrigée ici.
