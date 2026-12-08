@@ -3528,7 +3528,7 @@ function songShow(){
   if(window.__vfSpOwner&&window.__vfSpOwner!==c.id&&!$("sgSpWrap").hidden){try{window.__vfSpClose()}catch(e){}}
   if(!c.segs||!c.segs.length)songStat("");else songStat(`✓ ${c.segs.length} lignes de paroles${c.vid?" · version complète disponible":""}`);
 }
-window.__vfSongShow=songShow;window.__vfSongStat=songStat;window.__vfSongTr=c=>songTranslate(c);
+window.__vfSongShow=songShow;window.__vfSongStat=songStat;window.__vfSongTr=c=>songTranslate(c);window.__vfSongLyrics=c=>songLyrics(c);
 $("sgApp").addEventListener("click",async()=>{
   if(window.__vfSpConnected&&window.__vfSpConnected()&&!S.song.spotify){window.__vfSpAuto(S);return}
   if(!(window.__vfSpConnected&&window.__vfSpConnected())){setView("settings");setTimeout(()=>{const g=$("spGuide");if(g)g.hidden=false;$("spCid")&&$("spCid").scrollIntoView({block:"center",behavior:"smooth"})},200);return}
@@ -3557,16 +3557,30 @@ window.__vfOpenSong=openSong;
 function parseLrc(s){const o=[];String(s||"").split(/\r?\n/).forEach(raw=>{const m=raw.match(/^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/);if(m){const t=+m[1]*60+ +m[2]+(m[3]?+m[3].padEnd(3,"0")/1000:0);const x=m[4].trim();if(x)o.push({t:Math.round(t*10)/10,o:x,tr:""})}});return o}
 async function songLyrics(c){
   const s=c.song;songStat("Recherche des paroles synchronisées…");
+  // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
+  const clean=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").replace(/\s+(feat\.?|ft\.?|with)\s+.*$/i,"").trim();
+  const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
+  const variant=/slowed|sped ?up|speed ?up|reverb|nightcore|remix|8d|bass boosted/i.test(s.title);
+  const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental;
+  const pick=a=>{if(!Array.isArray(a)||!a.length)return null;a=a.filter(ok);if(!a.length)return null;
+    const sc=x=>(x.syncedLyrics?0:1000)+(s.dur&&x.duration?Math.abs(x.duration-s.dur):30);return a.sort((x,y)=>sc(x)-sc(y))[0]};
   let d=await getJson(`https://lrclib.net/api/get?artist_name=${enc(s.artist)}&track_name=${enc(s.title)}${s.dur?"&duration="+s.dur:""}`);
-  if(!d||(!d.syncedLyrics&&!d.plainLyrics)){
-    let a=await getJson(`https://lrclib.net/api/search?track_name=${enc(s.title)}&artist_name=${enc(s.artist)}`);
-    if(!Array.isArray(a)||!a.length)a=await getJson(`https://lrclib.net/api/search?q=${enc(s.title+" "+s.artist)}`);
-    if(Array.isArray(a)&&a.length)d=a.find(x=>x.syncedLyrics)||a.find(x=>x.plainLyrics)||null;
+  if(!ok(d))d=pick(await getJson(`https://lrclib.net/api/search?track_name=${enc(s.title)}&artist_name=${enc(s.artist)}`));
+  const ct=clean(s.title);
+  if(!ok(d)&&(ct!==s.title||mainA!==s.artist))d=pick(await getJson(`https://lrclib.net/api/search?track_name=${enc(ct)}&artist_name=${enc(mainA)}`));
+  if(!ok(d))d=pick(await getJson(`https://lrclib.net/api/search?q=${enc(ct+" "+mainA)}`));
+  if(!ok(d)){const a=await getJson(`https://lrclib.net/api/search?q=${enc(ct)}`);const k5=mainA.toLowerCase().slice(0,5);d=pick(Array.isArray(a)?a.filter(x=>String(x.artistName||"").toLowerCase().includes(k5)):null)}
+  let lines=[];s.lyDur=0;
+  if(d&&d.syncedLyrics){lines=parseLrc(d.syncedLyrics);s.synced=true;
+    // version ralentie / accélérée : les paroles de l'original sont étirées à la durée de la chanson
+    if(d.duration&&s.dur&&Math.abs(d.duration-s.dur)/s.dur>0.04&&(variant||Math.abs(d.duration-s.dur)>8))s.lyDur=d.duration}
+  else if(d&&d.plainLyrics){lines=d.plainLyrics.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({o:x,tr:""}));s.synced=false}
+  if(!lines.length){ // dernier recours : lyrics.ovh (paroles non synchronisées)
+    const o=await getJson(`https://api.lyrics.ovh/v1/${enc(mainA)}/${enc(ct)}`);
+    if(o&&o.lyrics){lines=o.lyrics.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^paroles de la chanson/i.test(x)).map(x=>({o:x,tr:""}));s.synced=false}
   }
-  let lines=[];
-  if(d&&d.syncedLyrics){lines=parseLrc(d.syncedLyrics);s.synced=true}
-  else if(d&&d.plainLyrics){const raw=d.plainLyrics.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const step=Math.max(2,(s.dur||raw.length*4)/Math.max(1,raw.length));lines=raw.map((x,i)=>({t:Math.round(i*step),o:x,tr:""}));s.synced=false}
-  if(!lines.length){if(S===c)songStat('Paroles introuvables pour ce titre. <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
+  if(s.synced===false&&lines.length){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||lines.length*4)-intro*2)/lines.length);lines.forEach((x,i)=>x.t=Math.round(intro+i*step))}
+  if(!lines.length){if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";save(false);
   if(S===c){songShow();draw();phRender(true)}
   await songTranslate(c);
@@ -4231,6 +4245,7 @@ function time(){if(E.kind==="sp"){const t=SP.paused?SP.t:SP.t+(performance.now()
 function dur(){let d=0;if(E.kind==="sp")d=SP.dur;else if(E.kind==="yt"&&E.yt&&E.yt.getDuration){try{d=E.yt.getDuration()||0}catch(e){}}else if(E.kind==="au"&&E.au)d=E.au.duration||0;if(!isFinite(d)||!d)d=(E.c&&E.c.song&&E.c.song.dur)||0;return d}
 function paused(){if(E.kind==="sp")return SP.paused;if(E.kind==="yt")return E.state!==1&&E.state!==3;if(E.kind==="au")return !E.au||E.au.paused;return true}
 function off(){const c=E.c;return c&&c.song&&+c.song.lyOff||0}
+function lyT(t){const c=E.c,s=c&&c.song;let x=t;if(s&&s.lyDur){const d=dur();if(d)x=t*s.lyDur/d}return x+off()}
 function pausePod(){try{if(aplayer&&!aplayer.paused)aplayer.pause()}catch(e){}}
 async function findIds(c){
   const s=c.song;if(s.yts&&s.yts.length)return s.yts;
@@ -4274,7 +4289,7 @@ function fallback(why){
 // ---- Spotify : lecteur « VoxFlow » dans la page (Web Playback SDK), sinon l'app Spotify en arrière-plan (sans l'ouvrir)
 const core=()=>window.__vfSpCore&&window.__vfSpCore.connected()?window.__vfSpCore:null;
 function spSet(st){if(!st)return;const tr=st.track_window&&st.track_window.current_track;const ids=tr?[tr.id,tr.linked_from&&tr.linked_from.id]:[];
-  SP.t=(st.position||0)/1000;SP.at=performance.now();SP.paused=!!st.paused;SP.dur=(st.duration||0)/1000||SP.dur;
+  {const nt=(st.position||0)/1000,cur=SP.paused?SP.t:SP.t+(performance.now()-SP.at)/1000;if(st.paused!==SP.paused||Math.abs(nt-cur)>0.3){SP.t=nt;SP.at=performance.now()}}SP.paused=!!st.paused;SP.dur=(st.duration||0)/1000||SP.dur;
   if(E.kind!=="sp")return;
   if(!SP.paused){E.started=true;pausePod()}
   if(SP.dur&&SP.t>SP.dur-4)SP.near=true;
@@ -4307,6 +4322,7 @@ function sdk(){
 }
 function activate(){try{SP.player&&SP.player.activateElement&&SP.player.activateElement()}catch(e){}}
 setTimeout(()=>{if(core())sdk()},2500);
+setInterval(()=>{if(E.kind==="sp"&&SP.mode==="sdk"&&SP.player&&!document.hidden)SP.player.getCurrentState().then(st=>{if(st)spSet(st)}).catch(()=>{})},1000);
 async function spFind(c){
   const s=c.song;if(s.spotify)return s.spotify;
   const k=core();if(!k)return "";
@@ -4317,9 +4333,10 @@ async function spFind(c){
 }
 function spPollStart(){clearInterval(SP.poll);SP.poll=setInterval(async()=>{
   if(E.kind!=="sp"||SP.mode!=="app"||document.hidden)return;const k=core();if(!k)return;
-  try{const j=await k.api("/me/player/currently-playing");if(!j||!j.item){SP.paused=true;return}
-    spSet({position:j.progress_ms,duration:j.item.duration_ms,paused:!j.is_playing,track_window:{current_track:j.item}})}catch(e){}
-},1500)}
+  try{const t0=performance.now();const j=await k.api("/me/player/currently-playing");if(!j||!j.item){SP.paused=true;return}
+    const lat=j.is_playing?Math.min(1500,(performance.now()-t0)/2):0;
+    spSet({position:j.progress_ms+lat,duration:j.item.duration_ms,paused:!j.is_playing,track_window:{current_track:j.item}})}catch(e){}
+},1000)}
 async function startSp(c){
   const k=core();if(!k)return "nocon";
   npStat("Spotify…");
@@ -4406,7 +4423,7 @@ function ui(force){
   const pz=!on||paused();$("npPP").innerHTML=pz?IC.play:IC.pause;$("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
   const q=plOf(c);$("npNext").disabled=!q;$("npPrev").disabled=!q&&!on;
   $("npShuf").classList.toggle("on",shuffle);$("npRep").classList.toggle("on",!!repeat);$("npRep").innerHTML=IC.rep+(repeat===2?'<span class="one">1</span>':"");
-  const segs=c.segs||[],tt=t+off(),i=on?lineAt(segs,tt):-1;
+  const segs=c.segs||[],tt=lyT(t),i=on?lineAt(segs,tt):-1;
   // Paroles : phrase en cours + traduction
   const sub=$("npSub");
   if(!segs.length){sub.querySelector(".o").textContent="";sub.querySelector(".nx").textContent="";sub.querySelector(".t").textContent=S===c&&/introuvable/i.test($("sgStat").textContent)?"Paroles introuvables pour ce titre.":"Recherche des paroles…"}
@@ -4431,7 +4448,7 @@ function miniUpd(c,t,d,i){
   mini.hidden=!show;
   if(!show)return;
   const s=E.c.song;$("npmImg").innerHTML=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵";$("npmTitle").textContent=s.title+" · "+s.artist;
-  const segs=E.c.segs||[];const k=E.c===c?i:lineAt(segs,time()+off());const g=segs[k];$("npmLine").textContent=g?(g.tr||g.o):"";
+  const segs=E.c.segs||[];const k=E.c===c?i:lineAt(segs,lyT(time()));const g=segs[k];$("npmLine").textContent=g?(g.tr||g.o):"";
   $("npmBtn").textContent=paused()?"▶":"⏸";const dd=dur();$("npmFill").style.width=dd?Math.min(100,time()/dd*100)+"%":"0%";
 }
 // ---- Ouverture / fermeture de l'écran
@@ -4446,7 +4463,7 @@ function openMenu(){
   const o=off();
   m.innerHTML=`<button data-a="vid">${np.classList.contains("vid")?"🖼️ Afficher la pochette":"🎬 Afficher la vidéo"}</button>
   <button data-a="yt">▶️ Version YouTube (sans Spotify)</button>${E.kind==="yt"?'<button data-a="alt">🔁 Autre version YouTube</button>':""}
-  <small>Traduire en</small><div style="padding:0 6px"><select id="npLang">${$("dst").innerHTML}</select></div><button data-a="tr">↻ Retraduire les paroles</button>
+  <small>Traduire en</small><div style="padding:0 6px"><select id="npLang">${$("dst").innerHTML}</select></div><button data-a="tr">↻ Retraduire les paroles</button><button data-a="rl">🔎 Rechercher à nouveau les paroles</button>
   <small>Décalage des paroles : ${o>0?"+":""}${o.toFixed(1)} s</small>
   <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
   <small>Lien YouTube de la chanson</small><div class="row" style="padding:0 6px"><input id="npLnk" type="url" inputmode="url" placeholder="https://youtu.be/…"><button data-a="lnk" style="flex:none;padding:0 12px">OK</button></div>
@@ -4457,6 +4474,7 @@ $("npMenu").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;const c=view_();if(!c||!c.song)return;const a=b.dataset.a;
   if(a==="vid"){np.classList.toggle("vid");closeMenu();return}
   if(a==="alt"){alt();closeMenu();return}
+  if(a==="rl"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}c.segs=[];c.song.lyOff=0;trTried.delete(c.id);save(false);closeMenu();ui(true);window.__vfSongLyrics(c);return}
   if(a==="yt"){closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}$("sgTr").click();closeMenu();npStat("Traduction en cours…");return}
   if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
@@ -4482,7 +4500,7 @@ sk.addEventListener("change",()=>{const d=dur();seeking=false;if(d)seek(d*sk.val
 $("npTx").addEventListener("click",e=>{
   const c=view_();if(!c)return;const segs=c.segs||[];
   if(e.target.closest("#npCpO,#npCpT,#npCpB")){const id=e.target.closest("button").id;const txt=id==="npCpO"?segs.map(x=>x.o).join("\n"):id==="npCpT"?segs.map(x=>x.tr).join("\n"):segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Copié ✓",false),()=>toast("Copie impossible",false));return}
-  const l=e.target.closest(".npl[data-i]");if(!l||!E.kind||E.c!==c)return;const g=segs[+l.dataset.i];if(g&&c.song.synced!==false){seek(Math.max(0,g.t-off()));if(paused())resume()}
+  const l=e.target.closest(".npl[data-i]");if(!l||!E.kind||E.c!==c)return;const g=segs[+l.dataset.i];if(g){const s2=c.song,d=dur();let x=g.t-off();if(s2.lyDur&&d)x=x*d/s2.lyDur;seek(Math.max(0,x));if(paused())resume()}
 });
 $("npMain").addEventListener("scroll",()=>{if(tab==="tx")txUser=Date.now()},{passive:true});
 $("npMain").addEventListener("touchmove",()=>{txUser=Date.now()},{passive:true});
@@ -4538,7 +4556,7 @@ window.__vfSpAuto=c=>{if(!c||!c.song)return;activate();if(S===c)open();start(c)}
 window.__vfSpApp={play:c=>start(c),toggle:async()=>toggle(),state:()=>({id:"",playing:false}),polling:()=>false};
 window.__vfSpConnected=()=>false;window.__vfSpOpen=()=>{};
 const prevExt=window.__vfExtTime;
-window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:time()+off(),paused:paused()};return prevExt?prevExt():null};
+window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:lyT(time()),paused:paused()};return prevExt?prevExt():null};
 window.__vfNP={open,close,start,toggle,state:()=>({kind:E.kind,t:time(),d:dur(),paused:paused(),ids:E.c&&E.c.song&&E.c.song.yts})};
 // MediaSession : commandes sur l'écran verrouillé / casque
 function media(){if(!("mediaSession" in navigator)||!E.c)return;const s=E.c.song;
