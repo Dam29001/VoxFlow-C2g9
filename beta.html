@@ -790,7 +790,7 @@ body:not(.songmode) .sgly{display:none}
       <button class="dmic" id="dMic" aria-label="Démarrer l'enregistrement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
       <div class="dinfo"><span id="dTime">0:00</span> · <span id="dState">Prêt</span></div>
     </div>
-    <div class="dacts" id="dActs" hidden><button class="pbtn" id="dCopy">Copier</button><button class="pbtn" id="dOpen">Ouvrir dans le lecteur</button><button class="pbtn" id="dNew">＋ Nouveau</button></div>
+    <div class="dacts" id="dActs" hidden><button class="pbtn" id="dCopy">Copier</button><button class="pbtn" id="dOpen">Ouvrir dans le lecteur</button><button class="pbtn" id="dNew">＋ Nouveau</button><button class="pbtn warn" id="dDel">Effacer</button></div>
     <div class="dlist" id="dList"></div>
   </div>
   <div id="pane1">
@@ -3565,6 +3565,7 @@ function startMicChat(proj){
   setTimeout(()=>{try{mic.click()}catch(e){}},350);
 }
 $("fab").addEventListener("click",()=>window.__vfDictaOpen(view==="kids"?"🎙️ Mes Tonies":undefined));
+window.__vfView=()=>view;window.__vfCurChat=()=>S;
 // Recherche unifiée
 const spotId=s=>{const m=String(s||"").match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|episode|show|playlist|album)\/([A-Za-z0-9]{22})/i);return m?{type:m[1].toLowerCase(),id:m[2],url:`https://open.spotify.com/${m[1].toLowerCase()}/${m[2]}`}:null};
 async function homeSearch(q){
@@ -3771,7 +3772,7 @@ Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"ori
     if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
     if(same)lines.forEach(x=>x.tr="");
     s.synced=true;s.lyAi=true;s.ytLy=v.id;s.ytLyDur=v.dur;s.noLy=false;s.same=same;
-    s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;s.lyOff=0;s.trs=same?{}:{[T]:lines.map(x=>x.tr)};s.ytTopic=!!v.topic;
+    s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;s.lyOff=0;s.trV=2;s.trs=same?{}:{[T]:lines.map(x=>x.tr)};s.ytTopic=!!v.topic;
     c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans=same?"":lines.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(!same)saveToHistory(c,true);
     if(S===c){songShow();draw();phRender(true);songStat("✓ Paroles transcrites par Gemini (écoute de la chanson)")}
     return true;
@@ -3832,21 +3833,28 @@ async function songTranslate(c){
   const T=songDst();if(L[T])c.dst=T;
   const sg=c.song||{};sg.trs=sg.trs||{};
   if(sg.lang&&sg.lang===T){c.segs.forEach(x=>x.tr="");sg.same=true;c.trans="";c.trLang=T;save(false);if(S===c){songShow();draw();phRender(true);songStat("✓ Chanson déjà en "+SL[T][0].toLowerCase())}return true}
-  const cached=sg.trs[T];if(Array.isArray(cached)&&cached.length===c.segs.length){c.segs.forEach((x,k)=>x.tr=cached[k]||"");sg.same=false;c.trans=c.segs.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(S===c){songShow();draw();phRender(true);songStat("✓ Traduit en "+SL[T][0].toLowerCase())}return true}
+  const cached=sg.trs[T];if(sg.trV===2&&Array.isArray(cached)&&cached.length===c.segs.length){c.segs.forEach((x,k)=>x.tr=cached[k]||"");sg.same=false;c.trans=c.segs.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(S===c){songShow();draw();phRender(true);songStat("✓ Traduit en "+SL[T][0].toLowerCase())}return true}
   if(S===c)songStat("Traduction des paroles…");
   try{
     const segs=c.segs.map(x=>({...x}));let same=false;
-    for(let i=0;i<segs.length;i+=60){
-      const part=segs.slice(i,i+60).map(x=>x.o);
-      const r=await window.__ltGeminiSample(`Song lyrics, one line per array item. 1) Detect the main language of the lyrics: give its ISO 639-1 code (any language, e.g. "de","en","es","it") and its name in French. 2) Translate each line into ${SL[T][1]} (natural meaning, keep names; if a line is already in that language, copy it). Return ONLY JSON {"lang":"de","langName":"Allemand","tr":["…"]} with exactly ${part.length} items in "tr".\nLines:\n${JSON.stringify(part)}`,{modelTier:"default",json:true});
+    // une traduction par ligne, numérotée : jamais de décalage entre la ligne et sa traduction (refrains compris)
+    const ask2=async(lines,first)=>{const obj={};lines.forEach((x,k)=>obj[k+1]=x);
+      const r=await window.__ltGeminiSample(`Song lyrics as a JSON object: key = line number, value = the line. ${first?'1) Detect the main language of the lyrics: give its ISO 639-1 code (any language, e.g. "de","en","es","it") and its name in French. 2) ':''}Translate EACH line on its own into ${SL[T][1]} (natural meaning, keep names; if a line is already in that language, copy it). Keep exactly the same keys, one translation per key, even when a line is repeated. Return ONLY JSON {"lang":"de","langName":"Allemand","tr":{"1":"…","2":"…"}}.\nLines:\n${JSON.stringify(obj)}`,{modelTier:"default",json:true});
       let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
+      const tr=o.tr,out=lines.map((_,k)=>{let v;if(Array.isArray(tr))v=tr.length===lines.length?tr[k]:undefined;else if(tr&&typeof tr==="object")v=tr[k+1];return v==null?null:String(v)});
+      return {o,out}};
+    for(let i=0;i<segs.length;i+=40){
+      const part=segs.slice(i,i+40).map(x=>x.o);
+      const {o,out}=await ask2(part,i===0);
+      const miss=out.map((v,k)=>v==null?k:-1).filter(k=>k>=0);
+      if(miss.length&&miss.length<part.length){try{const r2=await ask2(miss.map(k=>part[k]),false);miss.forEach((k,j)=>{if(r2.out[j]!=null)out[k]=r2.out[j]})}catch(e){}}
       if(i===0){const lg=String(o.lang||"").toLowerCase().slice(0,3);if(lg){c.song.lang=lg;c.song.langN=String(o.langName||lg)}if(L[lg])c.src=lg;
-        same=!!lg&&(lg===T||(T==="gsw"&&lg==="de"&&false));}
-      if(!o.tr||!o.tr.length)throw new Error("réponse vide");
-      o.tr.forEach((x,k)=>{if(segs[i+k])segs[i+k].tr=same?"":String(x||"")});
+        same=!!lg&&lg===T;}
+      if(out.every(v=>v==null))throw new Error("réponse vide");
+      out.forEach((x,k)=>{if(segs[i+k])segs[i+k].tr=same?"":String(x||"")});
     }
     segs.forEach((x,k)=>{if(c.segs[k])c.segs[k].tr=x.tr});
-    c.song.same=same;if(!same)c.song.trs[T]=c.segs.map(x=>x.tr);c.trans=same?"":c.segs.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(!same)saveToHistory(c,true);
+    c.song.same=same;c.song.trV=2;if(!same)c.song.trs[T]=c.segs.map(x=>x.tr);c.trans=same?"":c.segs.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(!same)saveToHistory(c,true);
     if(S===c){songShow();draw();phRender(true);if(view==="text")txRender(true);songStat(same?"✓ Chanson déjà en "+SL[T][0].toLowerCase():"✓ Traduit en "+SL[T][0].toLowerCase())}
     return true;
   }catch(e){if(S===c)songStat("⚠️ Traduction impossible ("+esc(e.message||"Gemini")+") <button class=\"mini\" id=\"sgTr2\">Réessayer</button>");return false}
@@ -4108,6 +4116,11 @@ function dStop(){
 }
 $("dMic").addEventListener("click",()=>D.on?dStop():dStart());
 $("dNew").addEventListener("click",()=>{if(D.on)dStop();D.chat=null;dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt")});
+$("dDel").addEventListener("click",()=>{const c=D.chat;if(!c)return;
+  ask("Effacer cette dictée (texte et traduction) ?",()=>{if(D.on)dStop();const id=c.id;
+    P.forEach(p=>{if(p.chats.includes(c)){p.chats=p.chats.filter(x=>x!==c);if(S===c){if(!p.chats.length)p.chats.push(mk());S=p.chats[0];CP=p}}});
+    histList=histList.filter(x=>x.id!==id);try{localStorage.setItem("pt-trans-history",JSON.stringify(histList))}catch(e){}
+    D.chat=null;save(false);$("dList").dataset.sig="";dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt");try{renderDrawer()}catch(e){}toast("Dictée effacée",false)},"Effacer")});
 $("dCopy").addEventListener("click",e=>{if(D.chat)copy(chatExport(D.chat),e.currentTarget)});
 $("dOpen").addEventListener("click",()=>{if(!D.chat)return;if(D.on)dStop();const f=find(D.chat.id);if(f)openChat(f.c,f.p)});
 function dRender(){
@@ -4517,9 +4530,10 @@ function off(){const c=E.c;return c&&c.song&&+c.song.lyOff||0}
 function lyT(t){const c=E.c,s=c&&c.song;let x=t;if(s&&s.lyDur){const d=dur();if(d)x=t*s.lyDur/d}return x+off()}
 function pausePod(){try{if(aplayer&&!aplayer.paused)aplayer.pause()}catch(e){}}
 async function findIds(c){
-  const s=c.song;if(s.yts&&s.yts.length)return s.yts;
+  const s=c.song;if(s.yts&&s.yts.length){if(s.ytLy&&s.yts[0]!==s.ytLy){s.yts=[s.ytLy,...s.yts.filter(x=>x!==s.ytLy)];save(false)}return s.yts}
   const q=(s.artist+" "+s.title).trim(),ids=[];
   const add=a=>a.forEach(x=>{if(x&&!ids.includes(x))ids.push(x)});
+  if(s.ytLy)add([s.ytLy]); // la vidéo écoutée par Gemini pour poser les temps : paroles calées dessus
   if(c.vid&&c.vid.type==="yt"&&c.vid.id)add([c.vid.id]);
   let k="";try{k=localStorage.getItem("lt-yt-key")||""}catch(e){}
   if(k){try{const d=await getJson(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=6&q=${enc(q)}&key=${enc(k)}`);if(d&&d.items)add(d.items.map(x=>x.id&&x.id.videoId))}catch(e){}}
@@ -4821,7 +4835,7 @@ aplayer.addEventListener("play",()=>{if(E.kind&&!paused())pause()});
 // ---- Traduction des paroles : affichage au choix + lancement automatique si elle manque
 const hasTr=c=>!!(c&&c.segs&&c.segs.some(x=>x.tr));
 const tgt=()=>window.__vfSongDst?window.__vfSongDst():"fr";
-const needTr=c=>!!(c&&c.segs&&c.segs.length&&(c.trLang!==tgt()||(!hasTr(c)&&!(c.song&&c.song.same))));
+const needTr=c=>!!(c&&c.segs&&c.segs.length&&(c.trLang!==tgt()||(!hasTr(c)&&!(c.song&&c.song.same))||(hasTr(c)&&c.song&&!c.song.same&&c.song.trV!==2)));
 function langLabel(c){const SLx=window.__vfSongLangs||{},T=tgt(),tn=(SLx[T]||[T])[0];if(!c||!c.song)return "";
   if(c.song.noLy&&!(c.segs&&c.segs.length))return "Pas de paroles trouvées";
   if(!c.song.langN)return "→ "+tn;return c.song.same&&c.trLang===T?c.song.langN+" · déjà en "+tn.toLowerCase():c.song.langN+" → "+tn}
@@ -5155,6 +5169,162 @@ new MutationObserver(ms=>{ms.forEach(m=>{if(m.type==="characterData")q.add(m.tar
   .observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
 walk(document.body);
 // L'invite du navigateur avant de quitter / les titres d'onglet gardent leurs textes ; le titre du document reste propre
+})();
+</script>
+<style id="vfPlusCss">
+/* ===== VoxFlow+ : pop-up mot (traduction + Déf), feuille Démarrer, skeleton ===== */
+::highlight(vfword){background:#1D9E75;color:#04342C}
+.vfsheet-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
+.vfsheet-bg.on{opacity:1}
+.vfsheet{position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:78vh;overflow:auto;background:var(--g2,#14201A);color:var(--tx,#E4EEE8);border-radius:20px 20px 0 0;border-top:1px solid var(--line2,#2C3B33);padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .38s cubic-bezier(.34,1.25,.64,1)}
+.vfsheet.on{transform:none}
+.vfsheet .grab{width:38px;height:4px;border-radius:2px;background:var(--line2,#4A5A51);margin:0 auto 12px}
+.vfsheet h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.vfsent{font-size:17px;line-height:1.55;margin:0 0 12px}
+.vfsent mark{background:#1D9E75;color:#04342C;border-radius:4px;padding:0 3px}
+.vfw{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.vfw b{font-size:22px}
+.vfw small{opacity:.7}
+.vftr{font-size:18px;color:#9FE1CB;margin:0 0 12px;min-height:24px}
+.vfdef{font-size:15px;line-height:1.55;background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.vfdef:empty{display:none}
+.vfacts{display:flex;gap:8px;flex-wrap:wrap}
+.vfacts button,.vfgrid button,.vflang button{font:inherit;border-radius:12px;border:1px solid var(--line2,#2C3B33);background:transparent;color:inherit;padding:10px 14px;position:relative;overflow:hidden}
+.vfacts .pri{background:#1D9E75;color:#04342C;border-color:#1D9E75;font-weight:600}
+.vfgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.vfgrid button{display:flex;align-items:center;gap:10px;text-align:left;padding:14px 12px}
+.vfgrid button b{font-size:20px}
+.vflang{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.vflang button{padding:8px 12px}
+.vflang button.on{background:#1D9E75;color:#04342C;border-color:#1D9E75}
+.vfchip{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;border-radius:999px;border:1px solid var(--line2,#2C3B33);background:transparent;color:inherit;padding:6px 12px;margin:0 0 10px}
+.vfrip{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:vfr .5s ease-out forwards;pointer-events:none}
+@keyframes vfr{to{transform:scale(4);opacity:0}}
+@keyframes vfp{50%{opacity:.35}}
+.vfsk{color:transparent!important;position:relative;min-height:34px}
+.vfsk::before,.vfsk::after{content:"";display:block;height:10px;border-radius:5px;background:currentColor;background:rgba(159,225,203,.25);margin:6px auto;width:80%;animation:vfp 1s infinite}
+.vfsk::after{width:55%;animation-delay:.15s}
+.vfskl{width:100%;height:10px;border-radius:5px;background:rgba(159,225,203,.22);margin:8px 0;animation:vfp 1s infinite}
+body.vfhome-start .hsec .tiles{display:none}
+body.vfhome-start .hsec:has(> .tiles){display:none}
+</style>
+<script id="vfPlusJs">
+(function(){
+"use strict";
+const $$=id=>document.getElementById(id);
+const escH=t=>String(t||"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const LN=()=>window.__vfSongLangs||{fr:["Français","standard French"],de:["Allemand","Standard German"],en:["Anglais","English"]};
+
+// ---------- feuille du bas (bottom sheet) réutilisable ----------
+const bg=document.createElement("div");bg.className="vfsheet-bg";bg.hidden=true;
+const sh=document.createElement("div");sh.className="vfsheet";sh.hidden=true;sh.setAttribute("role","dialog");
+document.body.append(bg,sh);
+let onClose=null;
+function openSheet(html,label){sh.innerHTML='<div class="grab"></div>'+html;sh.setAttribute("aria-label",label||"");bg.hidden=false;sh.hidden=false;requestAnimationFrame(()=>{bg.classList.add("on");sh.classList.add("on")})}
+function closeSheet(){bg.classList.remove("on");sh.classList.remove("on");setTimeout(()=>{bg.hidden=true;sh.hidden=true},300);try{CSS.highlights&&CSS.highlights.delete("vfword")}catch(e){}const f=onClose;onClose=null;f&&f()}
+bg.addEventListener("click",closeSheet);
+let y0=null;sh.addEventListener("touchstart",e=>{if(sh.scrollTop<=0)y0=e.touches[0].clientY},{passive:true});
+sh.addEventListener("touchend",e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>70)closeSheet();y0=null},{passive:true});
+window.__vfSheet={open:openSheet,close:closeSheet};
+
+// ---------- ripple sur les boutons ----------
+document.addEventListener("pointerdown",e=>{const b=e.target.closest(".vfsheet button,.fab,.pbtn,.tile,.dmic,.npctl button");if(!b)return;
+  const r=b.getBoundingClientRect(),s=document.createElement("span"),z=Math.max(r.width,r.height);s.className="vfrip";s.style.width=s.style.height=z+"px";
+  s.style.left=(e.clientX-r.left-z/2)+"px";s.style.top=(e.clientY-r.top-z/2)+"px";if(getComputedStyle(b).position==="static")b.style.position="relative";b.style.overflow="hidden";b.append(s);setTimeout(()=>s.remove(),520)},true);
+
+// ---------- Pop-up mot : toucher un mot → phrase en surbrillance + traduction + Déf ----------
+const ZONES="#dO,#dT,#dList,#npSub .o,#npSub .t,#out,#tr";
+function wordAt(x,y){
+  let r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);
+  else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset)}}
+  if(!r||!r.startContainer||r.startContainer.nodeType!==3)return null;
+  const n=r.startContainer,t=n.textContent;let a=r.startOffset,b=a;const isW=ch=>/[\p{L}\p{N}'’-]/u.test(ch);
+  if(a>=t.length||!isW(t[a])){if(a>0&&isW(t[a-1]))a--,b=a;else return null}
+  while(a>0&&isW(t[a-1]))a--;while(b<t.length&&isW(t[b]))b++;
+  const w=t.slice(a,b).replace(/^['’-]+|['’-]+$/g,"");if(!w||/^\d+$/.test(w))return null;
+  const rg=document.createRange();rg.setStart(n,a);rg.setEnd(n,b);
+  // phrase autour du mot
+  let s0=a,s1=b;while(s0>0&&!/[.!?…\n]/.test(t[s0-1]))s0--;while(s1<t.length&&!/[.!?…\n]/.test(t[s1]))s1++;
+  const sent=t.slice(s0,Math.min(t.length,s1+1)).trim();
+  return {w,rg,sent:sent.length>260?t.slice(Math.max(0,a-120),b+120).trim():sent};
+}
+function targetLang(el){
+  if(el.closest("#dO,#dT,#dList")){const v=$$("dDst")&&$$("dDst").value;if(v)return v}
+  if(el.closest("#npSub")&&window.__vfSongDst)return window.__vfSongDst();
+  try{const c=window.__vfCurChat&&window.__vfCurChat();if(c&&c.dst)return c.dst}catch(e){}
+  return "fr";
+}
+const cache={};
+async function gem(prompt,tier){
+  if(!window.__ltGeminiSample)throw new Error("Gemini indisponible");
+  let k="";try{k=localStorage.getItem("lt-gemini-key")||""}catch(e){}
+  if(!k)throw new Error("Ajoute ta clé Gemini (menu ☰ → Clé API Gemini)");
+  const r=await window.__ltGeminiSample(prompt,{modelTier:tier||"quick",json:true,relaxed:true});
+  const t=r&&r.text||"";return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+}
+function speak(w,lang){try{const u=new SpeechSynthesisUtterance(w);if(lang)u.lang=lang;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+async function showWord(hit,el){
+  const T=targetLang(el),TN=(LN()[T]||["Français","French"]),key=hit.w.toLowerCase()+"|"+T+"|"+hit.sent.slice(0,80);
+  try{if(window.CSS&&CSS.highlights&&window.Highlight)CSS.highlights.set("vfword",new Highlight(hit.rg))}catch(e){}
+  const i=hit.sent.indexOf(hit.w);const sentH=i<0?escH(hit.sent):escH(hit.sent.slice(0,i))+"<mark>"+escH(hit.w)+"</mark>"+escH(hit.sent.slice(i+hit.w.length));
+  openSheet(`<p class="vfsent">${sentH}</p><div class="vfw"><b>${escH(hit.w)}</b><small id="vfPos"></small></div>
+    <p class="vftr" id="vfTr"><span class="vfskl" style="display:block;width:60%"></span></p><div class="vfdef" id="vfDef"></div>
+    <div class="vfacts"><button class="pri" id="vfDefB">Déf</button><button id="vfSay" aria-label="Écouter le mot">🔊 Écouter</button><button id="vfCp">Copier</button><button id="vfX">Fermer</button></div>`,"Mot : "+hit.w);
+  let srcLang="";
+  $$("vfX").onclick=closeSheet;
+  $$("vfCp").onclick=()=>{try{navigator.clipboard.writeText(hit.w+" — "+($$("vfTr").textContent||""))}catch(e){}$$("vfCp").textContent="Copié ✓"};
+  $$("vfSay").onclick=()=>speak(hit.w,srcLang);
+  $$("vfDefB").onclick=async()=>{
+    const b=$$("vfDefB"),d=$$("vfDef");if(d.dataset.done)return;b.textContent="Déf…";d.innerHTML='<span class="vfskl" style="display:block"></span><span class="vfskl" style="display:block;width:70%"></span>';
+    try{const o=cache[key+"|def"]||(cache[key+"|def"]=await gem(`Explain the word "${hit.w}" as used in this sentence: "${hit.sent}". Answer in simple French for a learner: 1) a short definition (1-2 sentences), 2) what it means exactly in this sentence, 3) one short example sentence in the word's own language with its French translation. Return ONLY JSON {"def":"…","ici":"…","ex":"…","exFr":"…"}.`,"default"));
+      d.innerHTML=`<b>Définition</b> · ${escH(o.def||"")}${o.ici?`<br><b>Ici</b> · ${escH(o.ici)}`:""}${o.ex?`<br><b>Exemple</b> · ${escH(o.ex)}${o.exFr?` <i style="opacity:.75">(${escH(o.exFr)})</i>`:""}`:""}`;d.dataset.done="1";b.textContent="Déf ✓"}
+    catch(e){d.textContent="⚠️ "+(e.message||"Erreur Gemini");b.textContent="Déf"}};
+  try{
+    const o=cache[key]||(cache[key]=await gem(`Word "${hit.w}" in the sentence: "${hit.sent}". Give its translation into ${TN[1]} as used in THIS sentence (1-4 words), its dictionary form, its part of speech in French (nom, verbe, adjectif…, with der/die/das for German nouns) and the BCP-47 code of the word's language. Return ONLY JSON {"tr":"…","base":"…","pos":"…","lang":"de-DE"}.`));
+    srcLang=o.lang||"";if(!$$("vfTr"))return;
+    $$("vfTr").textContent=(o.tr||"")+(o.base&&o.base.toLowerCase()!==hit.w.toLowerCase()?"  ·  forme de base : "+o.base:"");
+    $$("vfPos").textContent=o.pos||"";
+  }catch(e){if($$("vfTr"))$$("vfTr").textContent="⚠️ "+(e.message||"Erreur Gemini")}
+}
+// npSub : un tap = mot ; deux taps rapides = synchronisation (comme avant)
+let pend=null,lastTap=0;
+document.addEventListener("click",e=>{
+  const el=e.target.closest&&e.target.closest(ZONES);if(!el||e.target.closest("button,a,input,select,textarea"))return;
+  if(window.getSelection&&String(window.getSelection()).length>1)return;
+  const hit=wordAt(e.clientX,e.clientY);
+  if(el.closest("#npSub")){const now=Date.now();clearTimeout(pend);if(now-lastTap<330){lastTap=0;return}lastTap=now;if(hit)pend=setTimeout(()=>showWord(hit,el),340);return}
+  if(hit){e.stopPropagation();showWord(hit,el)}
+},true);
+
+// ---------- Skeleton : barres grises pendant que Gemini travaille ----------
+const busy=/^(Traduction en cours…|Recherche des paroles…|…|Les paroles arrivent…)$/;
+function skWatch(el){if(!el)return;const f=()=>el.classList.toggle("vfsk",busy.test((el.textContent||"").trim()));f();new MutationObserver(f).observe(el,{childList:true,characterData:true,subtree:true})}
+function skInit(){const s=$$("npSub");if(s){skWatch(s.querySelector(".t"))}skWatch($$("dT"))}
+skInit();
+
+// ---------- Démarrer : le bouton micro ouvre une feuille (progressive disclosure) + langue en un endroit ----------
+function langRow(){const T=($$("dst")&&$$("dst").value)||"fr";const opts=[["fr","FR"],["de","DE"],["gsw","Suisse all."],["en","EN"]];
+  return `<div class="vflang" id="vfLang">${opts.map(([v,n])=>`<button data-l="${v}" class="${v===T?"on":""}">→ ${n}</button>`).join("")}</div>`}
+function setLang(v){
+  const d=$$("dst");if(d&&[...d.options].some(o=>o.value===v)){d.value=v;d.dispatchEvent(new Event("change",{bubbles:true}))}
+  const dd=$$("dDst");if(dd&&[...dd.options].some(o=>o.value===v)){dd.value=v;dd.dispatchEvent(new Event("change",{bubbles:true}))}
+  try{window.__vfSetSongDst&&window.__vfSetSongDst(v)}catch(e){}
+  chip();
+}
+function startSheet(){
+  const tiles=[...document.querySelectorAll('#hshelves .tiles .tile')];
+  openSheet(`<h3>Traduire en</h3>${langRow()}<h3>Démarrer</h3><div class="vfgrid">${tiles.map((t,i)=>`<button data-i="${i}">${t.innerHTML}</button>`).join("")}</div>`,"Démarrer");
+  sh.querySelector(".vfgrid").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;const t=tiles[+b.dataset.i];closeSheet();setTimeout(()=>t&&t.click(),220)};
+  sh.querySelector("#vfLang").onclick=e=>{const b=e.target.closest("button[data-l]");if(!b)return;setLang(b.dataset.l);sh.querySelectorAll("#vfLang button").forEach(x=>x.classList.toggle("on",x===b))};
+}
+const fab=$$("fab");
+if(fab)fab.addEventListener("click",e=>{const v=window.__vfView?window.__vfView():"";if(v==="home"){e.stopImmediatePropagation();startSheet()}},true);
+// petit bouton langue au-dessus des filtres de l'accueil
+const pills=$$("hpills");let ch=null;
+function chip(){if(!ch)return;const v=($$("dst")&&$$("dst").value)||"fr";const n=(LN()[v]||[v])[0];ch.innerHTML=`→ ${escH(n)} <span aria-hidden="true">▾</span>`}
+if(pills){ch=document.createElement("button");ch.className="vfchip";ch.type="button";ch.setAttribute("aria-label","Langue de traduction");pills.parentNode.insertBefore(ch,pills);chip();
+  ch.onclick=()=>{openSheet(`<h3>Traduire en</h3>${langRow()}`,"Langue");sh.querySelector("#vfLang").onclick=e=>{const b=e.target.closest("button[data-l]");if(!b)return;setLang(b.dataset.l);closeSheet()}}}
+document.body.classList.add("vfhome-start");
 })();
 </script>
 </body>
