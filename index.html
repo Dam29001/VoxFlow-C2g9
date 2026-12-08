@@ -3621,6 +3621,50 @@ function openSong(r,o){o=o||{};
 }
 window.__vfOpenSong=openSong;
 function parseLrc(s){const o=[];String(s||"").split(/\r?\n/).forEach(raw=>{const m=raw.match(/^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/);if(m){const t=+m[1]*60+ +m[2]+(m[3]?+m[3].padEnd(3,"0")/1000:0);const x=m[4].trim();if(x)o.push({t:Math.round(t*10)/10,o:x,tr:""})}});return o}
+
+// ---- Paroles transcrites par Gemini à partir de l'audio de la chanson (vidéo YouTube de même durée)
+async function ytSearchDur(q){
+  const su="https://www.youtube.com/results?search_query="+enc(q);let html="";
+  try{const r=await fetch("https://r.jina.ai/"+su,{headers:{"X-Return-Format":"html"}});if(r.ok)html=await r.text()}catch(e){}
+  if(!html||!/videoId/.test(html)){try{html=await fetchCors(su)}catch(e){}}
+  const out=[],seen=new Set();const re=/"videoRenderer":\{"videoId":"([\w-]{11})"/g;let m;
+  while((m=re.exec(html||""))){const id=m[1];if(seen.has(id))continue;seen.add(id);
+    const chunk=html.slice(m.index,m.index+6000);const lm=chunk.match(/"lengthText":\{[^}]*?"simpleText":"(\d+(?::\d+){1,2})"/);
+    const tm=chunk.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/);
+    out.push({id,dur:lm?lm[1].split(":").reduce((a,b)=>a*60+ +b,0):0,title:tm?tm[1]:""});if(out.length>=10)break}
+  return out;
+}
+async function songGemini(c,ref){
+  const s=c.song;if(!liveKey())return false;
+  if(S===c)songStat("Paroles : écoute de la chanson par Gemini…");
+  let v=null;
+  if(s.ytLy){v={id:s.ytLy,dur:s.ytLyDur||0}}
+  else{
+    const list=[...await ytSearchDur(s.artist+" "+s.title+" audio"),...await ytSearchDur(s.artist+" "+s.title)].filter(x=>x.dur);
+    if(!list.length){if(S===c)songStat("Paroles : chanson introuvable sur YouTube pour l'écoute.");return false}
+    list.sort((a,b)=>Math.abs(a.dur-(s.dur||a.dur))-Math.abs(b.dur-(s.dur||b.dur)));v=list[0];
+  }
+  const T=window.__vfSongDst();const SLx=window.__vfSongLangs;
+  const prompt=`This video is the song "${s.title}" by ${s.artist}. Listen carefully and transcribe the SUNG lyrics line by line, exactly as sung, in the original language (repeat each chorus every time it is sung). Never invent words; skip instrumental parts.
+${ref?`Reference lyrics (maybe from another recording of the same song): use them for correct spelling, but follow what is actually sung here.\n---\n${ref.slice(0,4000)}\n---\n`:""}For each line give "s", its start time in seconds from the beginning of the video, as precisely as possible (to 0.1 s).
+Detect the language of the lyrics (ISO 639-1 code and its name in French). Translate each line into ${SLx[T][1]} (natural meaning, keep names); if the song is already in that language, "tr" is "".
+Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"original line","tr":"translation"}]}`;
+  try{
+    const r=await window.__ltGeminiSample(prompt,{modelTier:"default",json:true,relaxed:true,parts:[{fileData:{fileUri:"https://www.youtube.com/watch?v="+v.id}}],gen:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:16000}});
+    let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
+    const lines=(o.lines||[]).map(x=>({t:Math.round((+x.s||0)*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o).sort((a,b)=>a.t-b.t);
+    if(lines.length<2)throw new Error("aucune parole entendue");
+    const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
+    if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
+    if(same)lines.forEach(x=>x.tr="");
+    s.synced=true;s.lyAi=true;s.ytLy=v.id;s.ytLyDur=v.dur;s.noLy=false;s.same=same;
+    s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;
+    c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans=same?"":lines.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(!same)saveToHistory(c,true);
+    if(S===c){songShow();draw();phRender(true);songStat("✓ Paroles transcrites par Gemini (écoute de la chanson)")}
+    return true;
+  }catch(e){if(S===c)songStat("Paroles : Gemini n'a pas pu écouter la chanson ("+esc(e.message||"erreur")+").");return false}
+}
+window.__vfSongGemini=(c,ref)=>songGemini(c,ref);
 async function songLyrics(c){
   const s=c.song;songStat("Recherche des paroles synchronisées…");
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
@@ -3636,11 +3680,22 @@ async function songLyrics(c){
   if(!ok(d)&&(ct!==s.title||mainA!==s.artist))d=pick(await getJson(`https://lrclib.net/api/search?track_name=${enc(ct)}&artist_name=${enc(mainA)}`));
   if(!ok(d))d=pick(await getJson(`https://lrclib.net/api/search?q=${enc(ct+" "+mainA)}`));
   if(!ok(d)){const a=await getJson(`https://lrclib.net/api/search?q=${enc(ct)}`);const k5=mainA.toLowerCase().slice(0,5);d=pick(Array.isArray(a)?a.filter(x=>String(x.artistName||"").toLowerCase().includes(k5)):null)}
+  // même chanson chantée par un autre interprète : le texte sert de référence
+  let alt=null;
+  if(!ok(d)){const a=await getJson(`https://lrclib.net/api/search?q=${enc(ct)}`);if(Array.isArray(a)){const nt=x=>String(x||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");const m=a.filter(x=>ok(x)&&nt(clean(x.trackName))===nt(ct));
+    if(m.length){m.sort((x,y)=>(s.dur&&x.duration?Math.abs(x.duration-s.dur):30)-(s.dur&&y.duration?Math.abs(y.duration-s.dur):30)||(y.syncedLyrics?1:0)-(x.syncedLyrics?1:0));
+      if(s.dur&&m[0].duration&&Math.abs(m[0].duration-s.dur)<=2)d=m[0];else alt=m[0]}}}
+  if(!ok(d)&&liveKey()){
+    const ref=alt?(alt.plainLyrics||String(alt.syncedLyrics||"").replace(/^\[[^\]]*\]\s*/gm,"")):"";
+    if(await songGemini(c,ref))return true;
+  }
+  if(!ok(d)&&alt)d=alt;
   let lines=[];s.lyDur=0;
-  if(d&&d.syncedLyrics){lines=parseLrc(d.syncedLyrics);s.synced=true;
+  if(d&&d.syncedLyrics&&alt===d)s.synced=false;
+  if(d&&d.syncedLyrics&&alt!==d){lines=parseLrc(d.syncedLyrics);s.synced=true;
     // version ralentie / accélérée : les paroles de l'original sont étirées à la durée de la chanson
     if(d.duration&&s.dur&&Math.abs(d.duration-s.dur)/s.dur>0.04&&(variant||Math.abs(d.duration-s.dur)>8))s.lyDur=d.duration}
-  else if(d&&d.plainLyrics){lines=d.plainLyrics.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({o:x,tr:""}));s.synced=false}
+  else if(d&&(d.plainLyrics||d.syncedLyrics)){lines=(d.plainLyrics||String(d.syncedLyrics).replace(/^\[[^\]]*\]\s*/gm,"")).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({o:x,tr:""}));s.synced=false}
   if(!lines.length){ // dernier recours : lyrics.ovh (paroles non synchronisées)
     const o=await getJson(`https://api.lyrics.ovh/v1/${enc(mainA)}/${enc(ct)}`);
     if(o&&o.lyrics){lines=o.lyrics.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^paroles de la chanson/i.test(x)).map(x=>({o:x,tr:""}));s.synced=false}
@@ -3978,7 +4033,7 @@ window.__vfSpPlaylist=async function(sp,opt){
   const img=(ent.coverArt&&ent.coverArt.sources&&ent.coverArt.sources[0]&&ent.coverArt.sources[0].url)||(ent.visualIdentity&&ent.visualIdentity.image&&ent.visualIdentity.image[0]&&ent.visualIdentity.image[0].url)||"";
   const pl={id:sp.id,type:sp.type,name:ent.name||ent.title||"Playlist Spotify",img,at:Date.now(),
     tracks:ent.trackList.map(t=>({title:t.title||"",artist:String(t.subtitle||"").replace(/,(?=\S)/g,", "),spid:String(t.uri||"").split(":").pop(),dur:Math.round((t.duration||0)/1000),preview:t.audioPreview&&t.audioPreview.url||""})).filter(t=>t.title)};
-  const old=plAll().find(x=>x.id===pl.id);if(old){const im=new Map(old.tracks.map(t=>[t.spid||t.title,t.img]));pl.tracks.forEach(t=>{if(!t.img)t.img=im.get(t.spid||t.title)||""});if(old.kids)pl.kids=true}
+  const old=plAll().find(x=>x.id===pl.id);if(old){const im=new Map(old.tracks.map(t=>[t.spid||t.title,t.img]));pl.tracks.forEach(t=>{if(!t.img)t.img=im.get(t.spid||t.title)||""});if(old.kids)pl.kids=true;pl.removed=old.removed||[];pl.added=old.added||[];const rk=new Set(pl.removed);pl.tracks=pl.tracks.filter(t=>!rk.has(t.spid||t.title+"|"+t.artist)).concat(pl.added.filter(a=>!rk.has(a.spid||a.title+"|"+a.artist)))}
   if(opt.kids)pl.kids=true;
   const all=plAll().filter(x=>x.id!==pl.id);all.unshift(pl);plSave(all);
   if(opt.silent){plFillArt(pl);return pl}
@@ -4293,6 +4348,10 @@ st.textContent=`
 .vpl .vptr span{flex:1;min-width:140px}
 .vpl select.vplang{height:34px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;padding:0 8px}
 .vpl .trk{color:var(--gb)}
+.vpl .plrow{touch-action:pan-y;position:relative;transition:transform .2s var(--ease),opacity .2s ease;background:var(--bg)}
+.vpl .plrow.drag{transition:none}
+.vpl .swbg{position:relative;border-radius:10px;overflow:hidden}
+.vpl .swbg::before{content:"Retirer";position:absolute;inset:0;display:flex;align-items:center;padding-left:16px;background:#3a1c1c;color:#f3a5a5;font-size:13px;font-weight:500;border-radius:10px}
 #npMini .mpimg img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 body.npopen{overflow:hidden}
 `;
@@ -4551,7 +4610,7 @@ function openMenu(){
   const o=off();
   m.innerHTML=`<button data-a="vid">${np.classList.contains("vid")?"🖼️ Afficher la pochette":"🎬 Afficher la vidéo"}</button>
   <button data-a="yt">▶️ Version YouTube (sans Spotify)</button>${E.kind==="yt"?'<button data-a="alt">🔁 Autre version YouTube</button>':""}
-  <small>Traduire en</small><div style="padding:0 6px"><select id="npLang">${Object.entries(window.__vfSongLangs||{}).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select></div><button data-a="tr">↻ Retraduire les paroles</button><button data-a="rl">🔎 Rechercher à nouveau les paroles</button>
+  <small>Traduire en</small><div style="padding:0 6px"><select id="npLang">${Object.entries(window.__vfSongLangs||{}).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select></div><button data-a="tr">↻ Retraduire les paroles</button><button data-a="rl">🔎 Rechercher à nouveau les paroles</button><button data-a="ai">🎧 Transcrire en écoutant (Gemini, plus précis)</button>
   <small>Décalage des paroles : ${o>0?"+":""}${o.toFixed(1)} s</small>
   <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
   <small>Lien YouTube de la chanson</small><div class="row" style="padding:0 6px"><input id="npLnk" type="url" inputmode="url" placeholder="https://youtu.be/…"><button data-a="lnk" style="flex:none;padding:0 12px">OK</button></div>
@@ -4562,7 +4621,8 @@ $("npMenu").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;const c=view_();if(!c||!c.song)return;const a=b.dataset.a;
   if(a==="vid"){np.classList.toggle("vid");closeMenu();return}
   if(a==="alt"){alt();closeMenu();return}
-  if(a==="rl"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}c.segs=[];c.song.lyOff=0;trTried.delete(c.id);save(false);closeMenu();ui(true);window.__vfSongLyrics(c);return}
+  if(a==="ai"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}closeMenu();const ref=(c.segs||[]).map(x=>x.o).join("\n");npStat("Gemini écoute la chanson… (environ 30 s)");window.__vfSongGemini(c,ref).then(ok=>{npStat(ok?"✓ Paroles transcrites par Gemini":"Transcription impossible, réessaie plus tard");trTried.add(c.id+"|"+tgt());lastSig="";ui(true)});return}
+  if(a==="rl"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}c.segs=[];c.song.lyOff=0;c.song.ytLy="";c.song.lyAi=false;trTried.delete(c.id+"|"+tgt());save(false);closeMenu();ui(true);window.__vfSongLyrics(c);return}
   if(a==="yt"){closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}window.__vfSongTr(c).then(()=>ui(true));closeMenu();npStat("Traduction en cours…");return}
   if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
@@ -4622,8 +4682,8 @@ const vp=document.createElement("div");vp.className="vpl";p8.append(vp);let plCu
 const PLK="lt-playlists",plAll=()=>window.__vfPlaylists?window.__vfPlaylists():[];
 function plRender(){
   const all=plAll();const pl=plCur&&all.find(x=>x.id===plCur);
-  if(pl){vp.innerHTML=`<p style="margin:4px 0"><button class="lnk" id="vpBack">← Mes playlists</button></p><div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div class="vpbar"><button class="pbtn spot" id="vpPlay">▶ Lire</button><button class="pbtn" id="vpShuf">🔀 Aléatoire</button><button class="pbtn" id="vpUpd">↻ Mettre à jour</button><button class="pbtn" id="vpDel">🗑</button></div></div></div><div class="vptr"><span id="vpTrSt">${trStat(pl)}</span>${langSel()}<button class="pbtn" id="vpTrAll">${B.run&&B.id===pl.id?"■ Arrêter":"🌐 Tout traduire"}</button></div>`+
-    pl.tracks.map((t,i)=>`<button class="plrow${S&&S.song&&t.spid&&S.song.spotify===t.spid?" cur":""}" data-i="${i}"><span class="n">${i+1}</span><img class="plimg" src="${esc(t.img||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(t.title)}</b><small>${esc(t.artist)}${trMark(pl,t)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button>`).join("");if(!B.run&&liveKey()&&plTodo(pl).length&&!B.auto.has(pl.id+"|"+tgt())){B.auto.add(pl.id+"|"+tgt());plTrAll(pl)}return}
+  if(pl){vp.innerHTML=`<p style="margin:4px 0"><button class="lnk" id="vpBack">← Mes playlists</button></p><div class="plhead"><img src="${esc(pl.img)}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(pl.name)}</b><small>Spotify · ${pl.tracks.length} titres</small><div class="vpbar"><button class="pbtn spot" id="vpPlay">▶ Lire</button><button class="pbtn" id="vpShuf">🔀 Aléatoire</button><button class="pbtn" id="vpAdd">＋ Ajouter</button><button class="pbtn" id="vpUpd">↻ Mettre à jour</button><button class="pbtn" id="vpDel" aria-label="Supprimer la playlist">🗑</button></div></div></div><div class="imp" id="vpAddRow" hidden><input id="vpAddIn" type="search" enterkeyhint="go" placeholder="Lien Spotify ou titre et artiste" aria-label="Chanson à ajouter"><button class="pbtn pri" id="vpAddGo">Ajouter</button></div><p class="tip" style="margin:-4px 2px 8px">Glisse un titre vers la droite pour le retirer</p><div class="vptr"><span id="vpTrSt">${trStat(pl)}</span>${langSel()}<button class="pbtn" id="vpTrAll">${B.run&&B.id===pl.id?"■ Arrêter":"🌐 Tout traduire"}</button></div>`+
+    pl.tracks.map((t,i)=>`<div class="swbg"><button class="plrow${S&&S.song&&t.spid&&S.song.spotify===t.spid?" cur":""}" data-i="${i}"><span class="n">${i+1}</span><img class="plimg" src="${esc(t.img||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(t.title)}</b><small>${esc(t.artist)}${trMark(pl,t)}</small></div><small>${t.dur?fmtT(t.dur):""}</small></button></div>`).join("");if(!B.run&&liveKey()&&plTodo(pl).length&&!B.auto.has(pl.id+"|"+tgt())){B.auto.add(pl.id+"|"+tgt());plTrAll(pl)}return}
   vp.innerHTML=`<div class="khead"><h2>Playlists</h2>${langSel()}</div><div class="imp"><input id="vpUrl" type="url" inputmode="url" placeholder="Colle un lien de playlist Spotify…" aria-label="Lien de playlist Spotify"><button class="pbtn pri" id="vpImp">Importer</button></div>`+
     (all.length?`<div class="plist">${all.map(p=>`<button class="prow" data-pl="${esc(p.id)}">${p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span class="ph">🎵</span>'}<div><b>${esc(p.name)}</b><small>Playlist · ${p.tracks.length} titres</small></div></button>`).join("")}</div>`:'<p class="tip">Aucune playlist pour l\'instant. Dans Spotify : Partager → VoxFlow, ou colle le lien ici.</p>');
 }
@@ -4638,9 +4698,11 @@ vp.addEventListener("click",async e=>{
   if(e.target.closest("#vpPlay")){activate();window.__vfPlayTrack(pl.id,0);return}
   if(e.target.closest("#vpShuf")){activate();shuffle=true;localStorage.setItem("lt-np-shuf","1");window.__vfPlayTrack(pl.id,Math.floor(Math.random()*pl.tracks.length));return}
   if(e.target.closest("#vpUpd")){toast("Mise à jour…",false);const r=await window.__vfSpPlaylist({type:pl.type||"playlist",id:pl.id},{silent:true,kids:pl.kids});toast(r?"Playlist à jour ✓ ("+r.tracks.length+" titres)":"Mise à jour impossible pour l'instant",false);plRender();return}
+  if(e.target.closest("#vpAdd")){const r=$("vpAddRow");r.hidden=!r.hidden;if(!r.hidden)setTimeout(()=>$("vpAddIn").focus(),50);return}
+  if(e.target.closest("#vpAddGo")){plAddTrack(pl,$("vpAddIn").value);return}
   if(e.target.closest("#vpTrAll")){plTrAll(pl);if(!B.run)plRender();return}
   if(e.target.closest("#vpDel")){if(!confirm("Retirer « "+pl.name+" » de VoxFlow ?"))return;try{localStorage.setItem(PLK,JSON.stringify(plAll().filter(x=>x.id!==pl.id)))}catch(_){}plCur="";plRender();return}
-  const r=e.target.closest(".plrow[data-i]");if(r){activate();window.__vfPlayTrack(pl.id,+r.dataset.i)}
+  const r=e.target.closest(".plrow[data-i]");if(r&&r.dataset.swiped)return;if(r){activate();window.__vfPlayTrack(pl.id,+r.dataset.i)}
 });
 
 // ---- Traduction de toute une playlist (langue détectée automatiquement, langue cible au choix)
@@ -4670,7 +4732,49 @@ async function plTrAll(pl){
   toast(stopped?"Traduction arrêtée":"Playlist traduite ✓",false);
 }
 vp.addEventListener("change",e=>{if(e.target.id!=="vpLang")return;window.__vfSetSongDst(e.target.value);toast("Les chansons seront traduites en "+window.__vfSongLangs[e.target.value][0].toLowerCase(),false);plRender()});
-vp.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="vpUrl")plImport(e.target.value)});
+
+// ---- Ajouter / retirer un titre d'une playlist
+const plSaveOne=pl=>{try{localStorage.setItem(PLK,JSON.stringify(plAll().map(x=>x.id===pl.id?pl:x)))}catch(_){}};
+async function trackFrom(q){
+  q=String(q||"").trim();if(!q)return null;
+  const m=q.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})/i);const k=core();
+  if(m){const id=m[1];
+    if(k){try{const j=await k.api("/tracks/"+id);if(j)return {title:j.name,artist:(j.artists||[]).map(a=>a.name).join(", "),spid:id,dur:Math.round((j.duration_ms||0)/1000),img:(j.album&&j.album.images&&j.album.images[0]&&j.album.images[0].url)||"",preview:j.preview_url||""}}catch(e){}}
+    const o=await getJson("https://open.spotify.com/oembed?url="+enc("https://open.spotify.com/track/"+id));if(!o||!o.title)return null;
+    let artist="",dur=0,preview="";const it=await getJson("https://itunes.apple.com/search?media=music&entity=song&limit=5&term="+enc(o.title));const x=it&&it.results&&it.results[0];if(x){artist=x.artistName;dur=Math.round((x.trackTimeMillis||0)/1000);preview=x.previewUrl||""}
+    return {title:o.title,artist,spid:id,dur,img:o.thumbnail_url||"",preview};
+  }
+  if(k){try{const j=await k.api("/search?type=track&limit=1&q="+enc(q));const t=j&&j.tracks&&j.tracks.items&&j.tracks.items[0];if(t)return {title:t.name,artist:(t.artists||[]).map(a=>a.name).join(", "),spid:t.id,dur:Math.round(t.duration_ms/1000),img:(t.album.images[0]||{}).url||"",preview:t.preview_url||""}}catch(e){}}
+  const it=await getJson("https://itunes.apple.com/search?media=music&entity=song&limit=1&term="+enc(q));const x=it&&it.results&&it.results[0];
+  return x?{title:x.trackName,artist:x.artistName,spid:"",dur:Math.round((x.trackTimeMillis||0)/1000),img:(x.artworkUrl100||"").replace(/\d+x\d+bb/,"300x300bb"),preview:x.previewUrl||""}:null;
+}
+async function plAddTrack(pl,q){
+  toast("Recherche du titre…",false);const t=await trackFrom(q);
+  if(!t){toast("Titre introuvable. Colle le lien Spotify de la chanson.",false);return}
+  const key=t.spid||t.title+"|"+t.artist;
+  if(pl.tracks.some(x=>(x.spid||x.title+"|"+x.artist)===key)){toast("Déjà dans la playlist",false);return}
+  t.added=true;pl.added=(pl.added||[]).concat([t]);pl.removed=(pl.removed||[]).filter(k=>k!==key);pl.tracks.push(t);plSaveOne(pl);
+  toast("« "+t.title+" » ajouté ✓",false);plRender();
+}
+let plUndo=null;
+function plRemove(pl,i){
+  const t=pl.tracks[i];if(!t)return;const key=t.spid||t.title+"|"+t.artist;
+  plUndo={id:pl.id,i,t,key};
+  pl.tracks.splice(i,1);pl.removed=(pl.removed||[]).concat([key]);pl.added=(pl.added||[]).filter(a=>(a.spid||a.title+"|"+a.artist)!==key);plSaveOne(pl);
+  plRender();toast("« "+t.title+" » retiré",true);
+}
+$("undo").addEventListener("click",e=>{if(!plUndo||!$("tmsg").textContent.includes("retiré"))return;e.stopImmediatePropagation();
+  const u=plUndo;plUndo=null;const pl=plAll().find(x=>x.id===u.id);if(!pl)return;pl.tracks.splice(u.i,0,u.t);pl.removed=(pl.removed||[]).filter(k=>k!==u.key);if(u.t.added)pl.added=(pl.added||[]).concat([u.t]);plSaveOne(pl);plRender();$("toast").classList.remove("on")},true);
+// glisser vers la droite pour retirer
+let sw=null;
+vp.addEventListener("touchstart",e=>{const r=e.target.closest(".plrow[data-i]");if(!r)return;const p=e.touches[0];sw={r,x:p.clientX,y:p.clientY,dx:0,on:false}},{passive:true});
+vp.addEventListener("touchmove",e=>{if(!sw)return;const p=e.touches[0],dx=p.clientX-sw.x,dy=p.clientY-sw.y;
+  if(!sw.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(dx>12&&dx>Math.abs(dy)*1.3){sw.on=true;sw.r.classList.add("drag")}else return}
+  sw.dx=Math.max(0,dx);sw.r.style.transform=`translateX(${sw.dx}px)`},{passive:true});
+vp.addEventListener("touchend",()=>{if(!sw)return;const {r,dx,on}=sw;sw=null;if(!on)return;r.classList.remove("drag");
+  if(dx>Math.min(140,r.offsetWidth*0.35)){r.style.transform="translateX(100%)";r.style.opacity="0";r.dataset.swiped="1";const pl=plAll().find(x=>x.id===plCur);setTimeout(()=>{if(pl)plRemove(pl,+r.dataset.i)},180)}
+  else{r.style.transform="";r.dataset.swiped="1";setTimeout(()=>{delete r.dataset.swiped},300)}});
+vp.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="vpUrl")plImport(e.target.value);if(e.key==="Enter"&&e.target.id==="vpAddIn"){const pl=plAll().find(x=>x.id===plCur);if(pl)plAddTrack(pl,e.target.value)}});
 trMode(trm);
 new MutationObserver(()=>{if(!p8.hidden)plRender()}).observe(p8,{attributes:true,attributeFilter:["hidden"]});
 // ---- Branchements : toute demande de lecture d'une chanson passe ici (playlists, Enfants, liens partagés)
