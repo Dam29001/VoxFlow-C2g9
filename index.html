@@ -3652,7 +3652,7 @@ Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"ori
   try{
     const r=await window.__ltGeminiSample(prompt,{modelTier:"default",json:true,relaxed:true,parts:[{fileData:{fileUri:"https://www.youtube.com/watch?v="+v.id}}],gen:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:16000}});
     let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
-    const lines=(o.lines||[]).map(x=>({t:Math.round((+x.s||0)*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o).sort((a,b)=>a.t-b.t);
+    const lines=(o.lines||[]).map(x=>({t:Math.round(vNum(x.s!=null?x.s:(x.t!=null?x.t:x.start))*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o&&isFinite(x.t)).sort((a,b)=>a.t-b.t);
     if(lines.length<2)throw new Error("aucune parole entendue");
     const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
     if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
@@ -4485,6 +4485,12 @@ async function spFind(c){
   }
   return "";
 }
+// suivre la lecture faite dans l'appli Spotify : si c'est la même chanson, VoxFlow se cale dessus
+let folAt=0;setInterval(async()=>{if(np.hidden||document.hidden||E.kind||!S||!S.song||Date.now()-folAt<4000)return;const k=core();if(!k)return;folAt=Date.now();
+  try{const j=await k.api("/me/player/currently-playing");if(!j||!j.item||E.kind)return;const s=S.song;
+    const hit=s.spotify?j.item.id===s.spotify:(String(j.item.name||"").toLowerCase().includes(String(s.title||"").toLowerCase().slice(0,12)));
+    if(!hit)return;if(!s.spotify){s.spotify=j.item.id;save(false)}E.c=S;E.kind="sp";SP.mode="app";SP.id=j.item.id;
+    spSet({position:j.progress_ms,duration:j.item.duration_ms,paused:!j.is_playing,track_window:{current_track:j.item}});spPollStart();npStat("");ui(true)}catch(e){}},1500);
 function spPollStart(){clearInterval(SP.poll);SP.poll=setInterval(async()=>{
   if(E.kind!=="sp"||SP.mode!=="app"||document.hidden)return;const k=core();if(!k)return;
   try{const t0=performance.now();const j=await k.api("/me/player/currently-playing");if(!j||!j.item){SP.paused=true;return}
@@ -4566,8 +4572,17 @@ function setBg(src){
   const im=new Image();im.crossOrigin="anonymous";im.onload=()=>{try{const cv=document.createElement("canvas");cv.width=cv.height=16;const x=cv.getContext("2d");x.drawImage(im,0,0,16,16);const d=x.getImageData(0,0,16,16).data;let r=0,g=0,b=0;for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2]}const n=d.length/4;const f=v=>Math.round(Math.min(150,v/n*0.8));np.style.setProperty("--npc",`rgb(${f(r)},${f(g)},${f(b)})`)}catch(e){}};im.src=src;
 }
 let shownId="";
+// répare les temps cassés déjà enregistrés (ex. « 0:12 » lu comme vide)
+function fixSegs(c){const g=c&&c.segs;if(!g||!g.length||g._ok)return;
+  const bad=x=>x.t==null||!isFinite(+x.t);let n=0;g.forEach(x=>{if(bad(x))n++;else x.t=+x.t});
+  const same=g.length>2&&g.every(x=>!bad(x)&&x.t===g[0].t);
+  if(n||same){const d=(c.song&&c.song.dur)||g.length*4;
+    if(n>g.length/3||same)g.forEach((x,k)=>{x.t=Math.round(d*0.05+k*(d*0.9/g.length))});
+    else{for(let k=0;k<g.length;k++)if(bad(g[k])){const a=k?g[k-1].t:0;let j=k+1;while(j<g.length&&bad(g[j]))j++;const b=j<g.length?g[j].t:a+4*(j-k+1);g[k].t=Math.round((a+(b-a)/(j-k+1))*10)/10}}
+    save(false)}
+  Object.defineProperty(g,"_ok",{value:1,enumerable:false})}
 function ui(force){
-  const c=view_();if(!c||!c.song)return;
+  const c=view_();if(!c||!c.song)return;fixSegs(c);
   const s=c.song;
   if(shownId!==c.id){shownId=c.id;lastSig="";lastCur=-2;$("npImg").style.visibility=s.img?"":"hidden";$("npImg").src=s.img||"";setBg(s.img);$("npTitle").textContent=s.title;$("npArtist").textContent=s.artist;
     const q=plOf(c);$("npFrom").textContent=q?"Lecture depuis la playlist":"Lecture en cours";$("npCtx").textContent=q?q.pl.name:(s.artist||"");}
@@ -4596,7 +4611,7 @@ function ui(force){
 }
 function renderTx(c){
   const segs=c.segs||[];
-  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier VO</button><button id="npCpT">Copier trad.</button><button id="npCpB">Copier tout</button><button id="npDl">Télécharger</button></div><p class="tip" style="margin:0 6px 8px;color:rgba(255,255,255,.55)">Appui long sur une ligne au moment où elle est chantée pour recaler les paroles</p>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">Les paroles arrivent…</span></p>';
+  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier VO</button><button id="npCpT">Copier trad.</button><button id="npCpB">Copier tout</button><button id="npDl">Télécharger</button></div><p class="tip" style="margin:0 6px 8px;color:rgba(255,255,255,.55)">Double tap sur une ligne au moment où elle est chantée pour synchroniser (gardé pour la prochaine écoute)</p>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">Les paroles arrivent…</span></p>';
 }
 function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
@@ -4661,14 +4676,18 @@ $("npTx").addEventListener("click",e=>{
   const l=e.target.closest(".npl[data-i]");if(!l||!E.kind||E.c!==c)return;const g=segs[+l.dataset.i];if(g){const s2=c.song,d=dur();let x=g.t-off();if(s2.lyDur&&d)x=x*d/s2.lyDur;seek(Math.max(0,x));if(paused())resume()}
 });
 
-// appui long sur une ligne : « elle commence maintenant » → décalage calculé tout seul
-let lpT=null,lpDone=false;
-$("npTx").addEventListener("touchstart",e=>{const l=e.target.closest(".npl[data-i]");lpDone=false;if(!l)return;lpT=setTimeout(()=>{const c=view_();if(!c||E.c!==c||!E.kind)return toast("Lance la lecture, puis appuie longuement sur la ligne quand elle est chantée",false);
-  const g=(c.segs||[])[+l.dataset.i];if(!g)return;const s2=c.song,d=dur();let raw=time();if(s2.lyDur&&d)raw=raw*s2.lyDur/d;
-  s2.lyOff=Math.round((g.t-raw)*10)/10;save(false);lpDone=true;l.classList.add("sync");setTimeout(()=>l.classList.remove("sync"),600);try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
-  toast("Paroles recalées ("+(s2.lyOff>0?"+":"")+s2.lyOff.toFixed(1)+" s) ✓",false);ui(true)},550)},{passive:true});
-["touchend","touchmove","touchcancel"].forEach(ev=>$("npTx").addEventListener(ev,()=>clearTimeout(lpT),{passive:true}));
-$("npTx").addEventListener("click",e=>{if(lpDone){e.stopImmediatePropagation();lpDone=false}},true);
+// double tap sur une ligne : « elle commence maintenant » → décalage calculé et gardé pour la prochaine écoute
+function syncAt(idx,el){const c=view_();if(!c||E.c!==c||!E.kind){toast("Lance la lecture, puis double-tape la ligne quand elle est chantée",false);return}
+  const g=(c.segs||[])[idx];if(!g)return;const s2=c.song,d=dur();let raw=time();if(s2.lyDur&&d)raw=raw*s2.lyDur/d;
+  s2.lyOff=Math.round((g.t-raw)*10)/10;save(false);if(el){el.classList.add("sync");setTimeout(()=>el.classList.remove("sync"),600)}try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}
+  lastCur=-2;toast("Paroles synchronisées ("+(s2.lyOff>0?"+":"")+s2.lyOff.toFixed(1)+" s) · gardé ✓",false);ui(true)}
+let tapT=null,tapAt=0,tapEl=null;
+$("npTx").addEventListener("click",e=>{const l=e.target.closest(".npl[data-i]");if(!l)return;e.stopImmediatePropagation();
+  const now=Date.now();if(tapEl===l&&now-tapAt<320){clearTimeout(tapT);tapAt=0;tapEl=null;syncAt(+l.dataset.i,l);return}
+  tapAt=now;tapEl=l;clearTimeout(tapT);tapT=setTimeout(()=>{tapEl=null;const c=view_();if(!c||!E.kind||E.c!==c)return;const g=(c.segs||[])[+l.dataset.i];if(g){const s2=c.song,d=dur();let x=g.t-off();if(s2.lyDur&&d)x=x*d/s2.lyDur;seek(Math.max(0,x));if(paused())resume()}},320)},true);
+$("npTx").addEventListener("dblclick",e=>e.preventDefault());
+let subAt=0;
+$("npSub").addEventListener("click",()=>{const now=Date.now();if(now-subAt<320){subAt=0;const c=view_();const segs=(c&&c.segs)||[];if(!segs.length)return;const i=lastCur<0?0:Math.min(segs.length-1,lastCur+1);syncAt(i,$("npSub"))}else subAt=now});
 $("npMain").addEventListener("scroll",()=>{if(tab==="tx")txUser=Date.now()},{passive:true});
 $("npMain").addEventListener("touchmove",()=>{txUser=Date.now()},{passive:true});
 $("npStat").addEventListener("click",e=>{if(e.target.closest("#npGoSp")){close();setView("settings");setTimeout(()=>{const g=$("spGuide");if(g&&!core())g.hidden=false;$("spLogin")&&$("spLogin").scrollIntoView({block:"center",behavior:"smooth"})},250);return}if(e.target.closest("#npAlt"))alt();if(e.target.closest("#npLink"))openMenu()});
