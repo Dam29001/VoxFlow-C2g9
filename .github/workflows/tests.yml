@@ -1,0 +1,32 @@
+name: Tests VoxFlow
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Aucune clé API dans le code
+        run: |
+          if grep -rEn 'AIza[0-9A-Za-z_-]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{40,}' --include='*.html' --include='*.js' --include='*.json' . ; then
+            echo "::error::Une clé API est écrite dans le code : retire-la avant de publier"; exit 1
+          fi
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Tests index.html
+        run: node tests/vf.test.js index
+      - name: Tests beta.html
+        run: node tests/vf.test.js beta
+      - name: Écart index.html / beta.html
+        run: cmp -s index.html beta.html || echo "::warning::index.html et beta.html diffèrent ($(diff index.html beta.html | grep -c '^[<>]') lignes)"

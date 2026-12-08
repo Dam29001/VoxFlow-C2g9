@@ -5,7 +5,7 @@ PWA en un seul fichier (`index.html`, JavaScript pur, aucune dépendance) pour a
 ## Règles de travail
 - Réponds en **français**, court. Le mode TDAH est activé : première ligne = la prochaine action, étapes numérotées, listes de 5 maximum, pas de préambule ni de récap.
 - `index.html` est l'app. `beta.html` sert de terrain d'essai : une autre session peut y avoir de l'avance, ne l'écrase jamais sans comparer (`diff index.html beta.html`). Quand on te demande une modification, applique-la aux deux fichiers sauf avis contraire.
-- Avant de pousser : `node tests/vf.test.js index` (ou `/vf-test`). Branche de travail de la session, puis aussi `main` quand l'utilisateur l'a demandé. Si le push sur `main` est refusé : `git fetch`, `git merge`, ne jamais forcer.
+- Avant de pousser : `node tests/vf.test.js index` (ou `/vf-test`). GitHub relance les mêmes tests à chaque envoi sur `main` (`.github/workflows/tests.yml`) et bloque si une clé API est dans le code. Branche de travail de la session, puis aussi `main` quand l'utilisateur l'a demandé. Si le push sur `main` est refusé : `git fetch`, `git merge`, ne jamais forcer.
 - Jamais de clé API dans le code. Les clés restent dans `localStorage` du téléphone.
 - Pas de nouvelle dépendance ni de build : tout reste dans le fichier.
 
