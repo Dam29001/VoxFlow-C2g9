@@ -642,6 +642,44 @@ mark{background:rgba(76,195,138,.18);color:inherit}
 .warnc{color:#E5B454}
 button{transition:transform .14s var(--ease),background-color .14s ease,border-color .14s ease,color .14s ease}
 button:active{transform:scale(.98)}
+
+/* Lecteur podcast « En lecture » : en-tête lecteur, la recherche se replie */
+.lsh{display:flex;flex-direction:column;padding:16px;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:16px;animation:paneIn .26s var(--ease) both}
+.lsh[hidden]{display:none}
+.lstop{display:flex;align-items:center;gap:12px}
+.lscov{width:64px;height:64px;flex:none;border-radius:8px;background:var(--g2) center/cover no-repeat}
+.lscov.noimg{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878E89' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 15v-3a9 9 0 0 1 18 0v3'/%3E%3Crect x='3' y='14' width='4' height='7' rx='1.5'/%3E%3Crect x='17' y='14' width='4' height='7' rx='1.5'/%3E%3C/svg%3E");background-size:28px}
+.lsmeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lsmeta b{font:600 16px/1.3 Inter,system-ui,sans-serif;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lsmeta span{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lschg{flex:none;min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--soft);font-weight:500;font-size:13px}
+.lsseek{width:100%;margin:16px 0 4px;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--p,0%),rgba(236,238,236,.18) var(--p,0%));outline:none}
+.lsseek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ink);border:0}
+.lsseek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:0}
+.lstime{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.lsctl{display:flex;align-items:center;justify-content:space-between;margin:8px 4px 4px}
+.lsctl button{width:48px;height:48px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;font:500 14px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.lsctl button svg{width:24px;height:24px}
+.lsctl .pp{width:64px;height:64px;background:#ECEEEC;color:#121413}
+.lsctl .pp svg{width:28px;height:28px}
+.lsopt{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.lsopt button{min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--g2);color:var(--soft);font-weight:500;font-size:13px}
+.lsopt button.on{color:var(--ink);border-color:rgba(76,195,138,.55)}
+.lsopt button[hidden]{display:none}
+/* en écoute : la recherche et l'ancien lecteur se rangent, la phrase prend la place */
+body.lsn:not(.lspick) #podbox,body.lsn:not(.lspick) #srcsel{display:none}
+body.lsn .podplayer{display:none!important}
+body.lsn #vseg button[data-v="youtube"]{display:none}
+body.lsn .phcard{background:transparent;border-color:transparent;box-shadow:none;padding-left:4px;padding-right:4px}
+body.lsn .pho{font-weight:600}
+body.lsn .phctl #phBack,body.lsn .phctl #phFwd,body.lsn .phctl #phSpeed{display:none}
+body.lsn .phctl{border-top:0}
+body.lsn .phctl .phrp{background:var(--g2)!important;border:1px solid var(--line2)!important;color:var(--ink)!important;font-weight:500}
+/* transitions : un écran qui arrive monte de quelques pixels */
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#pane1:not([hidden]),#pane2:not([hidden]),#pane3:not([hidden]),#pane4:not([hidden]),#pane5:not([hidden]),#pane6:not([hidden]),#pane7:not([hidden]),#pane8:not([hidden]),#pane10:not([hidden]){animation:paneIn .22s var(--ease) both}
+.np{animation-timing-function:cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.lsh,[id^=pane]{animation:none!important}}
 </style>
 </head>
 <body>
@@ -2796,7 +2834,7 @@ function phRender(force){
   if(s.i<0){
     $("phPrev").textContent="";$("phNext").textContent="";$("phR").textContent="";
     const o=$("phWs");$("phLine").style.opacity="0";
-    if(!o.querySelector(".phempty")){o.dataset.sig="";o.innerHTML='<span class="phempty">Lance un podcast, une vidéo ou le micro : chaque phrase s\'affiche ici avec sa traduction, au rythme de la voix.</span>'}
+    if(!o.querySelector(".phempty")){o.dataset.sig="";o.innerHTML='<span class="phempty">'+(document.body.classList.contains("lsn")?"Appuie sur lecture : chaque phrase s\'affiche ici avec sa traduction, au rythme de la voix.":"Lance un podcast, une vidéo ou le micro : chaque phrase s\'affiche ici avec sa traduction, au rythme de la voix.")+'</span>'}
     phShownIdx=-1;return;
   }
   const g=s.u[s.i],prev=s.u[s.i-1],next=s.u[s.i+1];
@@ -3700,6 +3738,8 @@ async function songLyrics(c){
     const o=await getJson(`https://api.lyrics.ovh/v1/${enc(mainA)}/${enc(ct)}`);
     if(o&&o.lyrics){lines=o.lyrics.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^paroles de la chanson/i.test(x)).map(x=>({o:x,tr:""}));s.synced=false}
   }
+  // paroles sans minutage : Gemini écoute la chanson et pose les temps tout seul (le texte trouvé sert de référence)
+  if(s.synced===false&&lines.length&&liveKey()&&!s.gmTried){s.gmTried=true;if(await songGemini(c,lines.map(x=>x.o).join("\n")))return true}
   if(s.synced===false&&lines.length){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||lines.length*4)-intro*2)/lines.length);lines.forEach((x,i)=>x.t=Math.round(intro+i*step))}
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
@@ -4715,7 +4755,10 @@ function langTabs(){const T=tgt();np.querySelectorAll(".nplangs button[data-l]")
 np.querySelector(".nplangs").addEventListener("click",e=>{const b=e.target.closest("button[data-l]");if(!b)return;const c=view_();window.__vfSetSongDst(b.dataset.l);langTabs();if(trm==="orig")trMode("both");
   if(c&&S===c&&c.segs&&c.segs.length){npStat("Traduction…");window.__vfSongTr(c).then(()=>{npStat("");lastSig="";ui(true)})}else ui(true)});
 $("npTrm").addEventListener("click",()=>trMode(trm==="both"?"orig":trm==="orig"?"tr":"both"));
-setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c)},3000);
+setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c);
+  // chanson déjà enregistrée sans minutage : synchronisation automatique une fois
+  const s2=c&&c.song;if(s2&&S===c&&!np.hidden&&s2.synced===false&&!s2.lyAi&&!s2.gmTried&&c.segs&&c.segs.length&&window.__vfSongGemini&&!/Gemini|écoute/i.test($("sgStat").textContent)){
+    s2.gmTried=true;save(false);npStat("Synchronisation automatique des paroles…");window.__vfSongGemini(c,c.segs.map(x=>x.o).join("\n")).then(ok=>{npStat(ok?"":"");lastSig="";lastCur=-2;ui(true);if(ok)toast("Paroles synchronisées automatiquement ✓",false)}).catch(()=>npStat(""))}},3000);
 // ---- Onglet « Playlists » (à la place d'Enfants) : mes playlists importées de Spotify
 const nk=$("nKids");if(nk){const sp=nk.querySelector("span");if(sp)sp.textContent="Playlists";nk.setAttribute("aria-label","Playlists")}
 const p8=$("pane8");const old=document.createElement("div");old.hidden=true;while(p8.firstChild)old.append(p8.firstChild);p8.append(old);
@@ -4824,6 +4867,43 @@ window.__vfSpApp={play:c=>start(c),toggle:async()=>toggle(),state:()=>({id:"",pl
 window.__vfSpConnected=()=>false;window.__vfSpOpen=()=>{};
 const prevExt=window.__vfExtTime;
 window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:lyT(time()),paused:paused()};return prevExt?prevExt():null};
+
+// ===================== Lecteur « En lecture » pour les podcasts : même logique que l'écran des chansons
+{
+const lsh=document.createElement("section");lsh.className="lsh";lsh.id="lsh";lsh.hidden=true;
+lsh.innerHTML=`<div class="lstop"><div class="lscov" id="lsCov"></div><div class="lsmeta"><b id="lsTitle"></b><span id="lsSub"></span></div><button class="lschg" id="lsChg">Changer</button></div>
+<input type="range" class="lsseek" id="lsSeek" min="0" max="1000" value="0" aria-label="Position"><div class="lstime"><span id="lsCur">0:00</span><span id="lsDur">0:00</span></div>
+<div class="lsctl"><button id="lsBack" aria-label="Reculer de 15 secondes">−15</button><button id="lsPrev" aria-label="Phrase précédente">${IC.prev||"⏮"}</button><button class="pp" id="lsPP" aria-label="Lecture">${IC.play}</button><button id="lsNext" aria-label="Phrase suivante">${IC.next||"⏭"}</button><button id="lsFwd" aria-label="Avancer de 15 secondes">+15</button></div>
+<div class="lsopt"><button id="lsSpeed">1x</button><button id="lsSync" title="Le texte s'affiche en même temps que la voix">Sync voix</button><button id="lsAll">Tout transcrire</button></div>`;
+const pane=$("pane1");pane.insertBefore(lsh,$("srcsel"));
+const pod=()=>!!(aplayer.getAttribute("src")&&!$("podplayer").hidden&&S&&!S.song&&S.kind==="podcast");
+let seekingL=false,lastArt="";
+function lsUi(){const on=pod();document.body.classList.toggle("lsn",on);lsh.hidden=!on;if(!on)return;
+  $("lsTitle").textContent=S.title||"Épisode";$("lsSub").textContent=(CP&&CP.name)||"Podcast";
+  const art=S.art||(CP&&CP.art)||"";if(art!==lastArt){lastArt=art;$("lsCov").style.backgroundImage=art?`url("${art}")`:"";$("lsCov").classList.toggle("noimg",!art)}
+  const t=aplayer.currentTime||0,d=isFinite(aplayer.duration)?aplayer.duration:0;
+  if(!seekingL){$("lsSeek").value=d?Math.round(t/d*1000):0;$("lsSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("lsCur").textContent=fmtT(t)}
+  $("lsDur").textContent=d?"−"+fmtT(Math.max(0,d-t)):"0:00";
+  const pz=aplayer.paused;$("lsPP").innerHTML=pz?IC.play:IC.pause;$("lsPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  $("lsSpeed").textContent=$("aspeed").textContent;$("lsSync").classList.toggle("on",asyncBtn.classList.contains("on"));
+  $("lsAll").hidden=$("adl").hidden;$("phCard").querySelectorAll(".phempty").forEach(x=>{const w="Appuie sur lecture : chaque phrase s'affiche ici avec sa traduction, au rythme de la voix.";if(x.textContent!==w)x.textContent=w})}
+["timeupdate","play","pause","loadedmetadata","emptied","durationchange"].forEach(ev=>aplayer.addEventListener(ev,lsUi));
+setInterval(()=>{if(!document.hidden)lsUi()},700);
+const sk2=$("lsSeek");
+sk2.addEventListener("input",()=>{seekingL=true;const d=aplayer.duration||0;sk2.style.setProperty("--p",sk2.value/10+"%");$("lsCur").textContent=fmtT(d*sk2.value/1000)});
+sk2.addEventListener("change",()=>{seekingL=false;const d=aplayer.duration||0;if(d){aplayer.currentTime=d*sk2.value/1000}lsUi()});
+$("lsPP").addEventListener("click",()=>{$("aplay").click();setTimeout(lsUi,50)});
+$("lsBack").addEventListener("click",()=>$("aback").click());$("lsFwd").addEventListener("click",()=>$("afwd").click());
+$("lsPrev").addEventListener("click",()=>$("phBack").click());$("lsNext").addEventListener("click",()=>$("phFwd").click());
+$("lsSpeed").addEventListener("click",()=>{$("aspeed").click();$("phSpeed").textContent=$("aspeed").textContent;lsUi()});
+$("lsSync").addEventListener("click",()=>{asyncBtn.click();lsUi()});
+$("lsAll").addEventListener("click",()=>$("adl").click());
+$("lsChg").addEventListener("click",()=>{const o=document.body.classList.toggle("lspick");$("lsChg").textContent=o?"Fermer":"Changer";if(o){$("podsearch").hidden=false;setTimeout(()=>$("podbox").scrollIntoView({block:"start",behavior:"smooth"}),50)}});
+aplayer.addEventListener("loadstart",()=>{document.body.classList.remove("lspick");$("lsChg").textContent="Changer"});
+// onglet Lecteur pendant qu'une chanson joue : on ouvre directement l'écran « En lecture »
+$("nPlay").addEventListener("click",()=>{if(E.kind&&E.c&&E.c.song&&S===E.c)setTimeout(open,0)});
+lsUi();
+}
 window.__vfNP={open,close,start,toggle,state:()=>({kind:E.kind,t:time(),d:dur(),paused:paused(),ids:E.c&&E.c.song&&E.c.song.yts})};
 // MediaSession : commandes sur l'écran verrouillé / casque
 function media(){if(!("mediaSession" in navigator)||!E.c)return;const s=E.c.song;
