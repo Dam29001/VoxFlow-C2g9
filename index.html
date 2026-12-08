@@ -717,6 +717,10 @@ body:not(.songmode) .sgly{display:none}
 .lyedc textarea{flex:1;min-height:45svh;resize:none;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#121413;color:#fff;padding:12px;font:16px/1.5 "Source Serif 4",Georgia,serif}
 .lyeda{display:flex;gap:8px}.lyeda button{flex:1;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#fff;font-weight:500}
 .lyeda .pri{background:#ECEEEC;color:#121413;border-color:#ECEEEC}
+
+.sglang{display:flex;gap:4px}
+.sglang button{min-width:40px;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--soft);font-weight:500;font-size:13px}
+.sglang button.on{background:var(--g2);color:var(--ink);border-color:rgba(76,195,138,.55)}
 </style>
 </head>
 <body>
@@ -4836,11 +4840,16 @@ function trHint(c){if(!c||trm==="orig"||!needTr(c))return "";const t=S===c?$("sg
   if(/Traduction impossible/i.test(t))return "Traduction impossible pour l'instant (menu ⋮ → Retraduire).";
   return "Traduction en cours…"}
 function trMode(m){trm=m;localStorage.setItem("lt-np-trm",m);np.classList.toggle("m-orig",m==="orig");np.classList.toggle("m-tr",m==="tr");$("npTrm").textContent=TRM[m];lastSig="";lastCur=-2;if(tab==="tx"){const c=view_();if(c)renderTx(c)}ui(true);trEnsure(view_())}
-function trEnsure(c){const k=c&&c.id+"|"+tgt();if(!c||!c.song||trm==="orig"||!needTr(c)||trTried.has(k)||S!==c)return;
-  setTimeout(()=>{if(S!==c||!needTr(c)||trTried.has(k)||/Traduction des paroles/i.test($("sgStat").textContent))return;trTried.add(k);window.__vfSongTr&&window.__vfSongTr(c)},1500)}
+function trEnsure(c){const k=c&&c.id+"|"+tgt();if(!c||!c.song||trm==="orig"||!needTr(c)||trTried.has(k))return;
+  setTimeout(()=>{if(!needTr(c)||trTried.has(k)||/Traduction des paroles/i.test($("sgStat").textContent))return;trTried.add(k);window.__vfSongTr&&window.__vfSongTr(c)},1500)}
 function langTabs(){const T=tgt();np.querySelectorAll(".nplangs button[data-l]").forEach(b=>b.classList.toggle("on",b.dataset.l===T))}
 np.querySelector(".nplangs").addEventListener("click",e=>{const b=e.target.closest("button[data-l]");if(!b)return;const c=view_();window.__vfSetSongDst(b.dataset.l);langTabs();if(trm==="orig")trMode("both");
-  if(c&&S===c&&c.segs&&c.segs.length){npStat("Traduction…");window.__vfSongTr(c).then(()=>{npStat("");lastSig="";ui(true)})}else ui(true)});
+  langSwitch(c)});
+// changer de langue retraduit tout de suite la chanson affichée (cache par langue, sinon Gemini)
+function langSwitch(c){if(!c||!c.segs||!c.segs.length){ui(true);return}const T=tgt(),n=(window.__vfSongLangs[T]||[T])[0];
+  const cached=c.song&&c.song.trs&&Array.isArray(c.song.trs[T])&&c.song.trs[T].length===c.segs.length;npStat(cached?"":"Traduction en "+n.toLowerCase()+"…");
+  window.__vfSongTr(c).then(ok=>{lastSig="";lastCur=-2;ui(true);window.__vfSgRefresh&&window.__vfSgRefresh();
+    npStat(ok||c.trLang===T?"":"Traduction en "+n.toLowerCase()+" impossible pour l'instant (limite Gemini ?) · réessaie dans 1 min")})}
 $("npTrm").addEventListener("click",()=>trMode(trm==="both"?"orig":trm==="orig"?"tr":"both"));
 setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c);
   // chanson déjà enregistrée sans minutage : synchronisation automatique une fois
@@ -4994,13 +5003,19 @@ lsUi();
 
 // ---- Corriger les paroles : coller le bon texte, VoxFlow le recale tout seul
 const lyEd=document.createElement("div");lyEd.className="lyed";lyEd.hidden=true;
-lyEd.innerHTML=`<div class="lyedc"><b>Corriger les paroles</b><p>Une ligne par phrase chantée, refrains compris (chaque fois qu'ils reviennent).</p><textarea id="lyTxt" spellcheck="false"></textarea><div class="lyeda"><button id="lyNo">Annuler</button><button class="pri" id="lyOk">Enregistrer</button></div></div>`;
+lyEd.innerHTML=`<div class="lyedc"><b>Corriger les paroles</b><p>Une ligne par phrase chantée, refrains compris. Tu peux aussi coller des paroles déjà minutées : « [0:12.4] Kling, Glöckchen… ».</p><textarea id="lyTxt" spellcheck="false"></textarea><div class="lyeda"><button id="lyNo">Annuler</button><button class="pri" id="lyOk">Enregistrer</button></div></div>`;
 np.append(lyEd);
 let lyC=null;
 function lyEdit(c){if(S!==c){toast("Ouvre d'abord la chanson",false);return}lyC=c;$("lyTxt").value=(c.segs||[]).map(x=>x.o).join("\n");lyEd.hidden=false;setTimeout(()=>$("lyTxt").focus(),50)}
 $("lyNo").addEventListener("click",()=>{lyEd.hidden=true});
 $("lyOk").addEventListener("click",async()=>{const c=lyC;lyEd.hidden=true;if(!c)return;
-  const lines=$("lyTxt").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!lines.length)return;
+  const raw=$("lyTxt").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!raw.length)return;
+  // paroles déjà minutées (format LRC « [0:12.40] texte » ou « 0:12 texte ») : utilisées telles quelles, sans Gemini
+  const tm=raw.map(x=>{const m=x.match(/^\[?(\d{1,2}):(\d{2})(?:[.,:](\d{1,3}))?\]?\s*[-–:]?\s*(.+)$/);return m?{t:+m[1]*60+ +m[2]+(m[3]?+("0."+m[3]):0),o:m[4].trim()}:null});
+  if(tm.filter(Boolean).length>=Math.max(2,raw.length*0.7)){const segs=tm.filter(x=>x&&x.o).sort((a,b)=>a.t-b.t).map(x=>({t:Math.round(x.t*10)/10,o:x.o,tr:""}));
+    const s2=c.song;c.segs=segs;c.text=segs.map(x=>x.o).join("\n");c.trans="";c.trLang="";s2.synced=true;s2.lyAi=false;s2.userLy=true;s2.gmTried=true;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.noLy=false;save(false);
+    lastSig="";lastCur=-2;ui(true);toast("Paroles minutées enregistrées ✓",false);npStat("Traduction…");window.__vfSongTr&&window.__vfSongTr(c).then(()=>{npStat("");lastSig="";ui(true)});return}
+  const lines=raw;
   const s2=c.song,old=c.segs||[];const d=s2.dur||lines.length*4,intro=Math.min(15,d*0.06),step=Math.max(2,(d-intro*2)/lines.length);
   c.segs=lines.map((o,i)=>{const m=old[i]&&old[i].o===o?old[i]:null;return{t:Math.round(intro+i*step),o,tr:m?m.tr||"":""}});
   c.text=lines.join("\n");s2.synced=false;s2.lyAi=false;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.userLy=true;s2.gmTried=true;save(false);lastSig="";lastCur=-2;ui(true);
@@ -5014,12 +5029,14 @@ $("lyOk").addEventListener("click",async()=>{const c=lyC;lyEd.hidden=true;if(!c)
 const sgLy=document.createElement("section");sgLy.className="sgly";sgLy.id="sgLy";$("songbox").after(sgLy);
 let sgSig="",sgCur=-2;
 function sgRender(){const c=S;if(!c||!c.song){sgLy.innerHTML="";sgSig="";return}
-  const segs=c.segs||[],sig=c.id+"|"+segs.length+"|"+segs.map(x=>x.tr?1:0).join("")+"|"+(c.trLang||"");
-  if(sig!==sgSig){sgSig=sig;sgCur=-2;sgLy.innerHTML=segs.length?`<div class="sglyh"><span>Paroles</span><button id="sgLyFull">Plein écran</button></div>`+segs.map((x,i)=>`<p class="sgl" data-i="${i}"><span class="o">${esc(x.o)}</span>${x.tr?`<span class="t">${esc(x.tr)}</span>`:""}</p>`).join(""):""}
+  const segs=c.segs||[],sig=c.id+"|"+segs.length+"|"+segs.map(x=>x.tr||"").join("").length+"|"+(c.trLang||"")+"|"+tgt();
+  if(sig!==sgSig){sgSig=sig;sgCur=-2;sgLy.innerHTML=segs.length?`<div class="sglyh"><div class="sglang">${["fr","en","de"].map(l=>`<button data-l="${l}" class="${tgt()===l?"on":""}">${l.toUpperCase()}</button>`).join("")}</div><button id="sgLyFull">Plein écran</button></div>`+segs.map((x,i)=>`<p class="sgl" data-i="${i}"><span class="o">${esc(x.o)}</span>${x.tr?`<span class="t">${esc(x.tr)}</span>`:""}</p>`).join(""):""}
   const on=E.c===c&&!!E.kind,i=on?lineAt(segs,lyT(time())):-1;
   if(i!==sgCur){sgCur=i;sgLy.querySelectorAll(".sgl").forEach((el,k)=>el.classList.toggle("cur",k===i))}}
 setInterval(()=>{if(!document.hidden&&!$("songbox").hidden)sgRender()},500);
-sgLy.addEventListener("click",e=>{if(e.target.closest("#sgLyFull")){activate();open();return}
+window.__vfSgRefresh=()=>{sgSig="";sgRender()};
+sgLy.addEventListener("click",e=>{const lb=e.target.closest(".sglang button[data-l]");if(lb){window.__vfSetSongDst(lb.dataset.l);langTabs();if(trm==="orig")trMode("both");sgSig="";sgRender();const st=$("sgStat");if(st)st.textContent="Traduction…";langSwitch(S);setTimeout(()=>{if(st&&st.textContent==="Traduction…")st.textContent=""},20000);return}
+  if(e.target.closest("#sgLyFull")){activate();open();return}
   const l=e.target.closest(".sgl[data-i]");if(!l||!S||!S.song)return;const g=(S.segs||[])[+l.dataset.i];activate();open();
   const go2=()=>{if(!g)return;const s2=S.song,d=dur();let x=g.t-off();if(s2.lyDur&&d)x=x*d/s2.lyDur;seek(Math.max(0,x))};
   if(E.c===S&&E.kind){go2();if(paused())resume()}else{start(S);setTimeout(go2,2500)}});

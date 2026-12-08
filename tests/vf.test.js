@@ -37,6 +37,21 @@ async function page(b,init){const ctx=await b.newContext({...devices['Pixel 7']}
     if(m==="gemini-3.6-flash")return new Response(JSON.stringify({error:{code:429}}),{status:429});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:"ok "+m}]}}]}),{status:200})}return of(u,o)}});
   const r=await p.evaluate(async()=>{const a=await window.__ltGeminiSample("x1");const c=await window.__ltGeminiSample("x1");return [a.text,c.cached,window.__calls.length]});
   ok('gemini : bascule sur un autre modèle après 429',/^ok gemini-3\.[58]/.test(r[0]),r);ok('gemini : 2e demande identique servie par le cache',r[1]===true&&r[2]===2,r)}
+ // 8. Langues : FR/EN/DE retraduit tout de suite (Gemini simulé), DE = chanson allemande sans traduction
+ {const {p,errs}=await page(b,()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("generativelanguage")){const t=JSON.parse(o.body).contents[0].parts.map(x=>x.text||"").join("");const L=/into English/.test(t)?"EN":/into standard French/.test(t)?"FR":"??";
+    return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({lang:"de",langName:"Allemand",tr:["["+L+"] 1","["+L+"] 2"]})}]}}]}),{status:200})}return of(u,o)}});
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:1,trackName:"Kling",artistName:"L",artworkUrl100:"",previewUrl:"",trackTimeMillis:150000},{noAuto:true});const S=window.__vfDbg().S;S.song.gmTried=true;S.song.lang="de";S.segs=[{t:5,o:"a",tr:""},{t:9,o:"b",tr:""}];window.__vfNP.open()});
+  const tr=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.tr).join("|"));
+  await p.click('.nplangs button[data-l="en"]');await p.waitForTimeout(1200);ok('langues : EN',(await tr())==="[EN] 1|[EN] 2",await tr());
+  await p.click('.nplangs button[data-l="de"]');await p.waitForTimeout(800);ok('langues : DE (chanson allemande) sans traduction',(await tr())==="|",await tr());
+  await p.click('#npDown');await p.click('#nPlay');await p.waitForTimeout(600);await p.click('#sgLy .sglang button[data-l="fr"]');await p.waitForTimeout(1200);
+  ok('langues : FR depuis le Lecteur',(await tr())==="[FR] 1|[FR] 2"&&(await p.locator('#sgLy .t').first().textContent())==="[FR] 1",await tr());ok('langues : sans erreur',errs.length===0,errs)}
+ // 9. Corriger les paroles : paroles déjà minutées (LRC) prises telles quelles
+ {const {p,errs}=await page(b);
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:1,trackName:"Kling",artistName:"L",artworkUrl100:"",previewUrl:"",trackTimeMillis:150000},{noAuto:true});const S=window.__vfDbg().S;S.song.gmTried=true;S.segs=[{t:5,o:"a",tr:""}];window.__vfNP.open()});
+  await p.waitForTimeout(300);await p.click('#npMore');await p.click('#npMenu button[data-a="ed"]');await p.fill('#lyTxt',"[00:07.50] Kling, Glöckchen, klingelingeling\n[00:11.20] Kling, Glöckchen, kling\n0:15 Lasst mich ein ihr Kinder");await p.click('#lyOk');await p.waitForTimeout(400);
+  const r=await p.evaluate(()=>{const S=window.__vfDbg().S;return [S.segs.map(x=>x.t),S.song.synced]});
+  ok('LRC : temps repris tels quels',JSON.stringify(r)==='[[7.5,11.2,15],true]',r);ok('LRC : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
