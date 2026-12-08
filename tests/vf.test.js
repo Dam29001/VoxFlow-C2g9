@@ -52,6 +52,12 @@ async function page(b,init){const ctx=await b.newContext({...devices['Pixel 7']}
   await p.waitForTimeout(300);await p.click('#npMore');await p.click('#npMenu button[data-a="ed"]');await p.fill('#lyTxt',"[00:07.50] Kling, Glöckchen, klingelingeling\n[00:11.20] Kling, Glöckchen, kling\n0:15 Lasst mich ein ihr Kinder");await p.click('#lyOk');await p.waitForTimeout(400);
   const r=await p.evaluate(()=>{const S=window.__vfDbg().S;return [S.segs.map(x=>x.t),S.song.synced]});
   ok('LRC : temps repris tels quels',JSON.stringify(r)==='[[7.5,11.2,15],true]',r);ok('LRC : sans erreur',errs.length===0,errs)}
+ // 10. Synchronisation seule : Gemini renvoie les temps, le texte et les traductions restent
+ {const {p,errs}=await page(b,()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("generativelanguage"))return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"times":["0:07.5",null,15.2,3]}'}]}}]}),{status:200});return of(u,o)}});
+  const r=await p.evaluate(async()=>{window.__vfOpenSong({trackId:1,trackName:"Kling",artistName:"L",artworkUrl100:"",previewUrl:"",trackTimeMillis:150000},{noAuto:true});const S=window.__vfDbg().S;S.song.gmTried=true;S.song.ytLy="abc";S.song.synced=false;
+    S.segs=[{t:1,o:"a",tr:"A"},{t:2,o:"b",tr:"B"},{t:3,o:"c",tr:"C"},{t:4,o:"d",tr:"D"}];const ok=await window.__vfSongAutoSync(S);return [ok,S.segs.map(x=>x.t),S.segs.map(x=>x.o+x.tr).join(""),S.song.synced]});
+  ok('sync : temps appliqués, « m:ss » lu, trou interpolé, recul corrigé',r[0]&&r[1][0]===7.5&&r[1][1]>7.5&&r[1][1]<15.2&&r[1][2]===15.2&&r[1][3]>15.2,r);
+  ok('sync : texte et traductions intacts',r[2]==="aAbBcCdD"&&r[3]===true,r);ok('sync : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
