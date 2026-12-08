@@ -576,6 +576,72 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
 .plimg{width:44px;height:44px;border-radius:4px;object-fit:cover;background:var(--g2);flex:none}
 #epbar2 input{flex:1;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}.epcount{font-size:12px;color:var(--mut);white-space:nowrap;align-self:center}
 .spguide{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 4px;margin:6px 0;font-size:13px;line-height:1.5}.spguide ol{margin:0;padding-left:22px}.spguide li{margin:4px 0}.spguide code{background:var(--g2);padding:1px 5px;border-radius:5px;font-size:12px;word-break:break-all}.spguide a{color:var(--gb)}
+
+/* ===================== Unslop : VoxFlow, posé et chaleureux, le livret de paroles du soir ===================== */
+:root{--bg:#121413;--side:#0e100f;--card:#181b19;--g2:#212422;--ink:#ECEEEC;--soft:#A9AFAB;--mut:#878E89;--line:rgba(236,238,236,.08);--line2:rgba(236,238,236,.14);--g:#4CC38A;--gb:#4CC38A;--on:#0e100f;--hi:rgba(76,195,138,.16);--ease:cubic-bezier(.22,1,.36,1)}
+body{font:14px/1.45 Inter,system-ui,-apple-system,sans-serif}
+b,strong,h1,h2,h3,h4{font-weight:600}
+.khead h2,.dhead h2{font-weight:500;font-size:24px;letter-spacing:-.01em}
+.hsec h3,.hsech h3{font-weight:600;font-size:16px;letter-spacing:0}
+.topbar{background:rgba(18,20,19,.92)}
+/* Boutons : un primaire clair, le reste en surface relevée */
+.pbtn,.mini,.hpaste,.qchip,.lnk,.lnb,.dbtn,.hpills button,.kpills button,.kcats button,.srcsel button,.seg button,.vseg button,.segc button{font-weight:500}
+.pbtn{border-radius:10px;background:var(--g2);border:1px solid var(--line);color:var(--ink)}
+.pbtn.pri,.big,.macts .pri,.pbtn.spot,.vrepick{background:#ECEEEC!important;border-color:#ECEEEC!important;color:#121413!important;box-shadow:none}
+.mini{border-radius:8px}
+.hpaste{border-radius:8px}
+.big{border-radius:12px;font-weight:500}
+/* États actifs : surface relevée + filet, l'accent seulement sur le texte */
+.segc button.on,.hchip.on,.lflag.on,.pbtn.on,.podbtn.on,.hpills button.on,.kpills button.on,.kcats button.on{background:var(--g2)!important;border-color:var(--line2)!important;color:var(--ink)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.vseg button.on,.srcsel button.on,.seg button.on,.lnb.on{background:var(--g2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(76,195,138,.5)}
+.segc button.on,.pbtn.on,.podbtn.on,.hchip.on,.lflag.on{border-color:rgba(76,195,138,.55)!important}
+.segc button:not(.on){background:transparent}
+.hpills button,.kpills button,.kcats button{border-radius:8px;min-height:32px;padding:0 12px;background:transparent}
+.hsearch{border-radius:12px;height:48px}
+/* Cartes et pochettes : surfaces neutres, la couleur vient des vraies images */
+.th,.hcov{background:var(--g2)!important;box-shadow:none!important;color:var(--mut)}
+.hcov .ei,.th .ei,.thi .ei,.mpimg .ei{width:32px;height:32px;margin:0;stroke-width:1.5;color:var(--mut)}
+.th .thi .ei{width:22px;height:22px}
+.hcov .hb{background:rgba(14,16,15,.72);color:var(--soft);font-weight:500;border-radius:4px}
+.pcard .th{border-radius:8px}
+.hcard,.kcard{border-radius:14px}
+.card,.podbox,.vbox,.mbox{border-radius:16px}
+/* Micro flottant : calme, l'icône porte l'accent */
+.fab{background:var(--g2);color:var(--g);border:1px solid var(--line2);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.mpbtn{background:#ECEEEC;color:#121413}
+.mplayer{background:rgba(33,36,34,.97)}
+/* Barre d'onglets : signature, un trait de surligneur sous l'onglet actif */
+.btabs{background:rgba(24,27,25,.96);border-color:var(--line);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.btab{border-radius:12px;font-weight:500}
+.btab.on{background:transparent;color:var(--ink)}
+.btab.on svg{color:var(--g)}
+.btab.on span{background:linear-gradient(transparent 58%,rgba(76,195,138,.38) 58%);border-radius:2px;padding:0 2px}
+/* Signature : la phrase en cours surlignée comme sur un livret */
+mark.cur{background:linear-gradient(transparent 58%,rgba(76,195,138,.42) 58%);color:inherit}
+mark{background:rgba(76,195,138,.18);color:inherit}
+.npsub .o{display:inline;background:linear-gradient(transparent 60%,rgba(76,195,138,.4) 60%);-webkit-box-decoration-break:clone;box-decoration-break:clone;font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:22px}
+.npsub .t{font-family:"Source Serif 4",Georgia,serif;font-size:17px}
+.np.m-tr .npsub .t{font-family:"Source Serif 4",Georgia,serif;font-size:22px;font-weight:600}
+.npl .o,.npl .t{font-family:"Source Serif 4",Georgia,serif}
+.npl.cur .o{background:linear-gradient(transparent 60%,rgba(76,195,138,.4) 60%);display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.npl .o{font-weight:600}
+.phline{box-shadow:none}
+.txp.on{background:var(--hi);box-shadow:inset 2px 0 0 var(--g)}
+/* Lecteur « En lecture » : commandes calmes */
+.nptabs button{font-weight:500;border-radius:8px}
+.npctl .sm.on,.npctl .sm.on::after{color:var(--g)}.npctl .sm.on::after{background:var(--g)}
+.npinfo b{font-weight:600}
+/* Petits textes : pas de gras par défaut */
+.kst,.tip,.knote,.sgstat,.npstat{font-weight:400}
+.toast{border-radius:10px}
+.agban{background:var(--card);border-color:var(--line2)}
+/* Icônes de ligne qui remplacent les emoji */
+.ei{width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-right:.45em}
+.ei.end{margin:0 0 0 .4em}
+.ei.solo{margin:0}
+.warnc{color:#E5B454}
+button{transition:transform .14s var(--ease),background-color .14s ease,border-color .14s ease,color .14s ease}
+button:active{transform:scale(.98)}
 </style>
 </head>
 <body>
@@ -726,7 +792,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
           <button class="pbtn" id="aback">-15s</button>
           <button class="pbtn" id="afwd">+15s</button>
           <button class="pbtn" id="aspeed">1x</button>
-          <button class="pbtn on" id="asyncBtn" title="L'IA entend le podcast 4 s avant vous : le texte s'affiche en même temps que la voix">⚡ Sync voix</button>
+          <button class="pbtn on" id="asyncBtn" title="L'IA entend le podcast 4 s avant toi : le texte s'affiche en même temps que la voix">⚡ Sync voix</button>
           <a class="pbtn" id="adl" target="_blank" rel="noopener" hidden>⬇ MP3</a>
           <span class="pinfo" id="ainfo">Prêt</span>
         </div>
@@ -753,9 +819,9 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
       <div class="head"><select class="pill" id="dst" aria-label="Translation language"></select><span class="acts"><button class="mini warn" id="clear" data-i18n="clear">Effacer</button><button class="mini" id="redo" data-i18n="retrans">Retraduire</button><button class="mini" id="cp2" data-i18n="copy">Copier</button></span></div>
       <div class="txt" id="tr"></div>
     </section>
-    <div class="status" id="status">Appuyez sur ▶ Play sur un podcast ou sur le micro pour démarrer.</div>
+    <div class="status" id="status">Lance un podcast ou le micro pour démarrer</div>
     <section class="card">
-      <div class="head"><b id="sumName">Résumé IA</b><span class="acts"><button class="mini" id="cp3" data-i18n="copy">Copier</button></span></div>
+      <div class="head"><b id="sumName">Résumé</b><span class="acts"><button class="mini" id="cp3" data-i18n="copy">Copier</button></span></div>
       <div class="sumbtns"><button id="sShort" data-i18n="sum_s">Résumé court</button><button id="sLong" data-i18n="sum_l">Détaillé</button><button id="sWords" data-i18n="sum_w">Mots à apprendre</button></div>
       <div class="txt" id="sum"></div>
     </section>
@@ -826,7 +892,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
       <input id="free" class="free" placeholder="Ex: réserver une table" hidden>
       <button class="big" id="mkLesson">Créer une leçon</button>
     </section>
-    <div id="lesson"><p class="tip">Choisissez un niveau et un thème pour générer explication, vocabulaire, exemples et quiz.</p></div>
+    <div id="lesson"><p class="tip">Choisis un niveau et un thème pour générer explication, vocabulaire, exemples et quiz.</p></div>
   </div>
 
   <footer class="langbar" id="langbar" aria-label="Interface language">
@@ -883,7 +949,7 @@ body.hasmp .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
   <p class="knote">Historique, projets, leçons et préférences. La clé API reste uniquement dans ce navigateur : elle n'est jamais mise dans la sauvegarde.</p>
 </div></div>
 <div class="modal" id="diagModal"><div class="mbox"><h3>🤖 Agent de vérification</h3><p id="diagSub">Vérification des moteurs de l'application…</p><div id="diagList"></div><div id="agRep" class="agrep" hidden></div><div class="macts agacts"><button class="pri" id="diagRun">▶ Moteurs</button><button class="pri" id="agBtns">🧪 Tous les boutons</button><button id="agAi">🧠 Analyse IA</button><button id="agCopy">📋 Copier rapport</button><button id="diagFix">🔧 Réparer</button><button id="diagClose">Fermer</button></div></div></div>
-<div class="modal" id="instModal"><div class="mbox"><h3>📲 Installer VoxFlow</h3><p id="instText">Sur Android (Chrome) : menu ⋮ → « Installer l'application » (ou « Ajouter à l'écran d'accueil » → Installer). Une fois installée, VoxFlow apparaît dans le menu Partager de Spotify : Partager → VoxFlow ouvre directement la playlist ou la chanson. Sur iPhone (Safari) : bouton Partager ⎋ → « Sur l'écran d'accueil ». Dans Claude : importez ce fichier HTML directement comme artefact ou projet.</p><div class="macts"><button class="pri" id="instNow" hidden>Installer maintenant</button><button id="instClose">Fermer</button></div></div></div>
+<div class="modal" id="instModal"><div class="mbox"><h3>📲 Installer VoxFlow</h3><p id="instText">Sur Android (Chrome) : menu ⋮ → « Installer l'application » (ou « Ajouter à l'écran d'accueil » → Installer). Une fois installée, VoxFlow apparaît dans le menu Partager de Spotify : Partager → VoxFlow ouvre directement la playlist ou la chanson. Sur iPhone (Safari) : bouton Partager ⎋ → « Sur l'écran d'accueil ». Dans Claude : importe ce fichier HTML directement comme artefact ou projet.</p><div class="macts"><button class="pri" id="instNow" hidden>Installer maintenant</button><button id="instClose">Fermer</button></div></div></div>
 
 <script>
 /* ===== Journal d'erreurs (dès le lancement) ===== */
@@ -1041,7 +1107,7 @@ const L={
 
 // ---- UI i18n (FR / EN / DE)
 const I18N={
-  fr:{tab_listen:"Écouter",tab_talk:"Transcription",tab_hist:"Historique",tab_less:"Leçons",new_chat:"Nouveau chat",new_proj:"Nouveau projet",lessons_btn:"Leçons d'allemand",agent_btn:"Agent de vérification",install_btn:"Installer l'app",export_btn:"Télécharger (.html)",projects:"Projets",pod_title:"Podcast / Audio",pod_search:"Chercher",pod_file:"Fichier",clear:"Effacer",copy:"Copier",retrans:"Retraduire",sum_s:"Résumé court",sum_l:"Détaillé",sum_w:"Mots à apprendre",ph_out:"L'audio s'écrit ici en direct…",ph_tr:"La traduction fluide apparaît ici…",ph_sum:"Appuyez sur un bouton pour résumer."},
+  fr:{tab_listen:"Écouter",tab_talk:"Transcription",tab_hist:"Historique",tab_less:"Leçons",new_chat:"Nouveau chat",new_proj:"Nouveau projet",lessons_btn:"Leçons d'allemand",agent_btn:"Agent de vérification",install_btn:"Installer l'app",export_btn:"Télécharger (.html)",projects:"Projets",pod_title:"Podcast / Audio",pod_search:"Chercher",pod_file:"Fichier",clear:"Effacer",copy:"Copier",retrans:"Retraduire",sum_s:"Résumé court",sum_l:"Détaillé",sum_w:"Mots à apprendre",ph_out:"L'audio s'écrit ici en direct…",ph_tr:"La traduction fluide apparaît ici…",ph_sum:"Appuie sur un bouton pour résumer."},
   en:{tab_listen:"Listen",tab_talk:"Transcript",tab_hist:"History",tab_less:"Lessons",new_chat:"New chat",new_proj:"New project",lessons_btn:"German lessons",agent_btn:"Check Agent",install_btn:"Install app",export_btn:"Download (.html)",projects:"Projects",pod_title:"Podcast / Audio",pod_search:"Search",pod_file:"File",clear:"Clear",copy:"Copy",retrans:"Re-translate",sum_s:"Short summary",sum_l:"Detailed",sum_w:"Words to learn",ph_out:"Live transcript appears here…",ph_tr:"Live translation appears here…",ph_sum:"Tap a button to summarize."},
   de:{tab_listen:"Hören",tab_talk:"Transkription",tab_hist:"Verlauf",tab_less:"Lektionen",new_chat:"Neuer Chat",new_proj:"Neues Projekt",lessons_btn:"Deutschlektionen",agent_btn:"Prüf-Agent",install_btn:"App installieren",export_btn:"Herunterladen (.html)",projects:"Projekte",pod_title:"Podcast / Audio",pod_search:"Suchen",pod_file:"Datei",clear:"Leeren",copy:"Kopieren",retrans:"Neu übersetzen",sum_s:"Kurz",sum_l:"Ausführlich",sum_w:"Vokabeln",ph_out:"Transkription erscheint hier…",ph_tr:"Live-Übersetzung erscheint hier…",ph_sum:"Tippe für eine Zusammenfassung."}
 };
@@ -1214,7 +1280,7 @@ function draw(){
   renderFlow(out,S.text,partial,d.ph_out,showFullOut,()=>{showFullOut=true;draw()});
   renderFlow(tr,S.trans,liveTr,d.ph_tr,showFullTr,()=>{showFullTr=true;draw()});
   const w=words(S.text);$("words").textContent=w+(w===1?" mot":" mots");
-  $("sumName").textContent="Résumé IA · "+L[S.dst].n;
+  $("sumName").textContent="Résumé · "+L[S.dst].n;
   src.value=S.src;dst.value=S.dst;
   if(view==="chat"||view==="text"){$("pname").textContent=CP.name;if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
   else if(view==="talk"){$("pname").textContent=CP.name+" · Talk";if(document.activeElement!==ct)ct.value=S.title;ct.readOnly=false}
@@ -1261,7 +1327,7 @@ async function initEngines(){
       if(state==="idle"&&dmode!=="main"){
         const m=dmode;dmode=null;
         if(m==="title"){if(!S.title||ct.value==="Écoute…")ct.value=S.title;draw()}
-        if(m==="input"){status.textContent=tin.value.trim()?"Appuyez sur ↑ pour ajouter.":"";toggleSend()}
+        if(m==="input"){status.textContent=tin.value.trim()?"Appuie sur ↑ pour ajouter.":"";toggleSend()}
         return;
       }
       if(state==="idle"){
@@ -1286,7 +1352,7 @@ async function translate(text,signal,c=S,onText=null,ctx="",tier="quick"){
     return (r.text||"").trim();
   }catch(e){
     if(signal&&signal.aborted)return null;
-    if(e.code==="not_granted")status.textContent=window.__ltHasClaude?"Autorisez Claude à traduire (accepter la demande).":"Clé Gemini requise (menu ☰).";
+    if(e.code==="not_granted")status.textContent=window.__ltHasClaude?"Autorise Claude à traduire (accepter la demande).":"Clé Gemini requise (menu ☰).";
     else if(e.code==="rate_limited")status.textContent="Quota API atteint, pause…";
     else status.textContent="Erreur traduction.";
     return null;
@@ -1522,7 +1588,7 @@ function loadPodcastSrc(url,title,isLocal,podName){
   adl.hidden=false;
   if(isLocal){adl.removeAttribute("href");adl.textContent="📝 Tout transcrire"}else{adl.href=url;adl.textContent="⬇ MP3 → 📝"}
   adl.title="Télécharge l'épisode et le transcrit en entier (onglet Transcription)";
-  ainfo.textContent="Prêt · Appuyez sur ▶ Play";
+  ainfo.textContent="Prêt · lance la lecture";
 }
 
 $("afile").addEventListener("change",e=>{const f=e.target.files[0];podFile=f||null;if(f)loadPodcastSrc(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,""),true)});
@@ -2091,7 +2157,7 @@ function renderPeople(){
 $("people").addEventListener("click",e=>{const b=e.target.closest(".pchip");if(!b)return;if(b.dataset.i==="add"){S.people.push({name:"Voix "+(S.people.length+1),lang:"en"});pedIdx=S.people.length-1;save(false);renderConv();return}pedIdx=pedIdx===+b.dataset.i?null:+b.dataset.i;renderPeople()});
 function renderMsgs(){
   const box=$("msgs");
-  if(!S.msgs.length&&!(isPod()&&(podPart||podBuf.length))){box.innerHTML='<p class="ph" style="margin:auto;text-align:center">Appuyez ci-dessous pour démarrer.</p>';return}
+  if(!S.msgs.length&&!(isPod()&&(podPart||podBuf.length))){box.innerHTML='<p class="ph" style="margin:auto;text-align:center">Appuie ci-dessous pour démarrer.</p>';return}
   box.innerHTML=S.msgs.map(m=>{const i=m.who,p=S.people[i]||{name:"?",lang:m.lang};const tr=Object.entries(m.tr||{}).filter(([,v])=>v).map(([k,v])=>`<div class="t"><b>${esc(L[k]?.n||k)}</b>${esc(v)}</div>`).join("");return `<div class="msg${i%2?" r":""}"><div class="who" style="color:${COLS[i]||"#83827d"}">${esc(p.name)}</div><div class="o">${esc(m.text)}${m.part?` <span class="w part cur">${esc(m.part)}</span>`:""}</div>${tr}</div>`}).join("");
   const pend=isPod()&&(podPart||podBuf.length)?(podBuf.join(" ")+" "+podPart).trim():"";
   if(pend){const d=document.createElement("div");d.className="msg pend";d.innerHTML=`<div class="who" style="color:#83827d">En direct…</div><div class="o">${esc(pend)}</div>${podLiveTr?`<div class="t"><b>${esc(L[S.dst]?.n||"")}</b>${esc(podLiveTr)}</div>`:""}`;box.append(d)}
@@ -2236,7 +2302,7 @@ async function runDiag(){
   add("Stockage local",stOk,stOk?"OK":"Bloqué");
   await ensureEngines();
   const srOk=Boolean(dict);
-  add("Micro / Dictée",srOk,srOk?"Prêt":(window.__ltHasClaude?"Ouvrez l'artefact dans Chrome (claude.ai)":"Utilisez le lecteur Podcast"));
+  add("Micro / Dictée",srOk,srOk?"Prêt":(window.__ltHasClaude?"Ouvre l'artefact dans Chrome (claude.ai)":"Utilise le lecteur Podcast"));
   const auOk=Boolean((window.AudioContext||window.webkitAudioContext)&&window.MediaRecorder);
   add("Moteur Podcast VAD",auOk,auOk?"AudioContext + AnalyserNode + MediaRecorder OK":"Incomplet");
   if(window.__ltHasClaude){add("Recherche Podcasts",true,"Désactivée dans Claude (fichier audio OK)")}
@@ -2271,7 +2337,7 @@ $("dexp").addEventListener("click",async()=>{
     let d=null;try{d=await window.claude.use("downloads")}catch(e){}
     if(!d){toast("Téléchargement indisponible ici",false);return}
     try{await d.save({filename:"voxflow.html",data:"<!DOCTYPE html>\n"+document.documentElement.outerHTML});toast("Fichier HTML enregistré ✓",false)}
-    catch(e){toast(e&&e.code==="host_unavailable"?"Ouvrez dans Chrome pour télécharger":"Téléchargement annulé",false)}
+    catch(e){toast(e&&e.code==="host_unavailable"?"Ouvre dans Chrome pour télécharger":"Téléchargement annulé",false)}
     return;
   }
   const blob=new Blob(["<!DOCTYPE html>\n"+document.documentElement.outerHTML],{type:"text/html;charset=utf-8"});
@@ -2360,14 +2426,14 @@ function agShow(r){
   const rp=$("agRep");rp.hidden=false;rp.textContent=agText(r);
 }
 async function agAnalyse(){
-  if(!agReport){toast("Lancez d'abord 🧪 Tous les boutons",false);return}
+  if(!agReport){toast("Lance d'abord 🧪 Tous les boutons",false);return}
   await ensureEngines();
   const rp=$("agRep");rp.hidden=false;
   if(!sample){rp.textContent=agText(agReport)+"\n\n🧠 IA indisponible : copiez le rapport et envoyez-le à Gemini.";return}
   rp.textContent="🧠 Analyse en cours…";
   const p=`Tu es l'agent de maintenance de l'application web "VoxFlow" (HTML autonome : écoute micro, traduction, podcasts, leçons d'allemand). Voici le rapport de test automatique. Explique en français simple, en 8 lignes maximum : 1) ce qui ne marche pas, 2) la cause probable, 3) la correction à faire dans le code. Si tout est OK, dis-le en une ligne. Texte simple, pas de markdown.\n\n${agText(agReport)}`;
   try{const r=await sample(p,{modelTier:"default",cache:false,onText:({text})=>{rp.textContent=text}});rp.textContent=agText(agReport)+"\n\n🧠 Analyse IA :\n"+(r.text||"").trim()}
-  catch(e){rp.textContent=agText(agReport)+"\n\n🧠 Analyse impossible ("+(e.code||"erreur")+"). Copiez le rapport pour Gemini."}
+  catch(e){rp.textContent=agText(agReport)+"\n\n🧠 Analyse impossible ("+(e.code||"erreur")+"). Copie le rapport pour Gemini."}
 }
 /* ---- Agent automatique : vérifie au lancement + surveille chaque bouton pendant l'utilisation */
 const agLive=[];let agBanTimer=null;
@@ -2391,7 +2457,7 @@ async function agAutoCheck(){
   await ensureEngines();
   if(!window.__ltHasClaude){let k=null;try{k=localStorage.getItem("lt-gemini-key")}catch(e){}if(!k)issues.push("Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (menu ☰ → 🔑 Clé API Gemini)")}
   if(!sample)issues.push(window.__ltHasClaude?"IA de Claude non disponible ici":"Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (menu ☰ → 🔑)");
-  if(!dict)issues.push(window.__ltHasClaude?"Micro indisponible dans cette app : ouvrez l'artefact sur claude.ai dans Chrome":"Micro (reconnaissance vocale) non supporté par ce navigateur");
+  if(!dict)issues.push(window.__ltHasClaude?"Micro indisponible dans cette app : ouvre l'artefact sur claude.ai dans Chrome":"Micro (reconnaissance vocale) non supporté par ce navigateur");
   if(!window.__ltHasClaude){
     let net=false;
     try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
@@ -2399,7 +2465,7 @@ async function agAutoCheck(){
     let gk=null;try{gk=localStorage.getItem("lt-gemini-key")}catch(e){}
     if(gk&&/^sk-/.test(gk))issues.push("La clé enregistrée (sk-…) n'est pas une clé Gemini mais une clé OpenAI ou Anthropic. Créez-en une sur aistudio.google.com/apikey puis menu ☰ → 🔑");
     if(gk){try{await window.__ltGeminiSample("Réponds juste OK.",{modelTier:"quick"})}catch(e){issues.push("Gemini ne répond pas : "+(e.message||e.code))}}
-    if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvrez le fichier dans Chrome");
+    if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvre le fichier dans Chrome");
   }
   window.__ltAuto={issues};
   if(issues.length)agBanner(issues[0]+(issues.length>1?` (+${issues.length-1} autre${issues.length>2?"s":""})`:""));
@@ -2483,7 +2549,7 @@ $("tvBody").addEventListener("click",e=>{
   const t=+chip.dataset.t;
   document.querySelectorAll(".tvs.on").forEach(x=>x.classList.remove("on"));chip.closest(".tvs").classList.add("on");
   if(S.id===c.id&&aplayer.src){aplayer.currentTime=t;aplayer.play().catch(()=>{});toast("▶ "+fmtT(t),false)}
-  else toast("Ouvrez ce podcast dans Écouter pour sauter à "+fmtT(t),false);
+  else toast("Ouvre ce podcast dans Écouter pour sauter à "+fmtT(t),false);
 });
 
 // ---- Onglet Transcription : tout l'épisode sans l'écouter (Gemini, morceaux de ~3 min)
@@ -2498,8 +2564,8 @@ function mp3Sync(u8,pos){for(let i=pos;i<Math.min(u8.length-1,pos+16384);i++){if
 function u8b64(u8){let bin="";for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(bin)}
 async function transcribeWhole(blob,title){
   if(xJob){toast("Une transcription est déjà en cours",false);return}
-  if(window.__ltHasClaude){xInfo("Dans Claude, cette fonction n'est pas disponible : ouvrez VoxFlow dans le navigateur.");return}
-  if(!liveKey()){xInfo("Ajoutez d'abord votre clé Gemini (menu ☰ → 🔑).");return}
+  if(window.__ltHasClaude){xInfo("Dans Claude, cette fonction n'est pas disponible : ouvre VoxFlow dans le navigateur.");return}
+  if(!liveKey()){xInfo("Ajoute d'abord ta clé Gemini (menu ☰ → 🔑).");return}
   xBar(0);xInfo("Préparation du fichier…");$("xopen").hidden=true;$("xresume").hidden=true;$("xstop").hidden=false;
   const buf=new Uint8Array(await blob.arrayBuffer());
   const type=(blob.type||"").toLowerCase();
@@ -2510,7 +2576,7 @@ async function transcribeWhole(blob,title){
     const bps=buf.length/dur,size=Math.min(12e6,Math.max(5e5,bps*180));
     let pos=0;while(pos<buf.length){let end=Math.min(buf.length,Math.round(pos+size));if(end<buf.length)end=mp3Sync(buf,end);chunks.push({a:pos,b:end,t0:pos/bps});pos=end}
   }else if(buf.length<=14e6){chunks=[{a:0,b:buf.length,t0:0}]}
-  else{xInfo("Ce fichier ("+(type||"format inconnu")+", "+Math.round(buf.length/1e6)+" Mo) est trop gros pour être envoyé d'un coup et ne peut être découpé que s'il est en MP3. Utilisez un MP3, ou le mode écoute.");$("xstop").hidden=true;return}
+  else{xInfo("Ce fichier ("+(type||"format inconnu")+", "+Math.round(buf.length/1e6)+" Mo) est trop gros pour être envoyé d'un coup et ne peut être découpé que s'il est en MP3. Utilise un MP3, ou le mode écoute.");$("xstop").hidden=true;return}
   let chat;
   const t65=(title||"Épisode").slice(0,65);
   if(S&&S.kind==="podcast"&&!S.text.trim()&&!S.trans.trim()&&S.title===t65){chat=S}
@@ -2636,7 +2702,7 @@ function xStartFromPlayer(){
   setView("transcribe");
   if(podFile&&aplayer.src.startsWith("blob:")){transcribeWhole(podFile,(S.title||podFile.name).replace(/\.[^.]+$/,""));return}
   const u=podOrigUrl||aplayer.currentSrc;
-  if(!u){xInfo("Aucun épisode chargé dans Écouter. Choisissez un fichier, ou chargez un épisode d'abord.");return}
+  if(!u){xInfo("Aucun épisode chargé dans Écouter. Choisis un fichier, ou charge un épisode d'abord.");return}
   xFetchAndTranscribe(u,S.title||"Épisode");
 }
 $("xcur").addEventListener("click",xStartFromPlayer);
@@ -4449,7 +4515,7 @@ function ui(force){
   const sub=$("npSub");
   if(!segs.length){sub.querySelector(".o").textContent="";sub.querySelector(".nx").textContent="";sub.querySelector(".t").textContent=S===c&&/introuvable/i.test($("sgStat").textContent)?"Paroles introuvables pour ce titre.":"Recherche des paroles…"}
   else if(force||i!==lastCur){const g=segs[Math.max(0,i)],nx=segs[i+1],h=trHint(c),only=trm==="tr";
-    sub.querySelector(".o").textContent=i<0?"♪":g.o;
+    sub.querySelector(".o").textContent=i<0?"":g.o;
     sub.querySelector(".t").textContent=i<0?(only?"♪":""):(g.tr||(only?g.o:h));
     const n=i<0?segs[0]:nx;sub.querySelector(".nx").textContent=n?(only?(n.tr||n.o):n.o):""}
   // Texte complet
@@ -4653,6 +4719,103 @@ defer(()=>{
   }catch(e){}
 });
 }
+
+// ===================== Unslop : icônes de ligne à la place des emoji (une seule famille, même taille, couleur du texte) =====================
+(function(){
+const P={
+mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+headphones:'<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
+folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2ZM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/>',
+smile:'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+phone:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+flask:'<path d="M10 2v7.31L4.2 19.1A2 2 0 0 0 5.9 22h12.2a2 2 0 0 0 1.7-2.9L14 9.31V2M8.5 2h7M7 16h10"/>',
+hourglass:'<path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2"/>',
+trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+film:'<rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>',
+download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/>',
+trend:'<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+clip:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+mute:'<path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/>',
+ban:'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+shuffle:'<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4M2 6h1.9c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8M18 14l4 4-4 4"/>',
+eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+x:'<path d="M18 6 6 18M6 6l12 12"/>',
+play:'<path d="M7 4v16l13-8z"/>',
+pause:'<path d="M8 4v16M16 4v16"/>',
+prev:'<path d="M19 20 9 12l10-8zM5 19V5"/>',
+next:'<path d="m5 4 10 8-10 8zM19 5v14"/>',
+star:'<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+expand:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+bot:'<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/><circle cx="12" cy="5" r="2"/>'
+};
+const M={"🎙":"mic","🎤":"mic","🎧":"headphones","🎵":"music","🎶":"music","♪":"music","🔑":"key","📝":"file","📄":"file","📂":"folder","📁":"folder","✅":"check","✓":"check","✔":"check","🧠":"bulb","⚙":"settings","📖":"book","📚":"book","🧸":"smile","📱":"phone","🌙":"moon","🕒":"clock","📅":"calendar","⚡":"zap","🧪":"flask","⏳":"hourglass","🗑":"trash","🎬":"film","📲":"download","🔗":"link","📷":"camera","🔥":"trend","🌐":"globe","🔍":"search","🔎":"search","🔢":"hash","💾":"save","📋":"clip","🔧":"wrench","🔇":"mute","⛔":"ban","💬":"chat","🔔":"bell","🖼":"image","🔁":"repeat","📃":"list","🔀":"shuffle","👁":"eye","⚠":"warn","❌":"x","✕":"x","▶":"play","⏸":"pause","⏮":"prev","⏭":"next","⭐":"star","☰":"menu","⛶":"expand","⬆":"upload","🤖":"bot","⏯":"play","▶️":"play"};
+const RE=/(?:[\u{1F1E6}-\u{1F1FF}]{2}|[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B06}\u{23E9}-\u{23FA}\u{25B6}\u{26F6}])️?/u;
+const REG=new RegExp(RE.source,"gu");
+const SKIP="script,style,textarea,input,select,option,svg,.npl,.npsub,#npTx,.txt,.msg,.flow,.pho,.phcard .phr,.dline,.tvc,.txp,.les .ex,.hi .hp,[contenteditable],.sent,#npTitle,#npArtist,#npCtx,.plrow b,.plrow small,.pcard b,.prow b,#sgTitle,#sgArtist,#ctitle";
+const COV=".hcov,.thi,.mpimg";
+function svg(n,cls){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","ei"+(cls?" "+cls:""));s.setAttribute("aria-hidden","true");s.innerHTML=P[n];return s}
+function base(e){return e.replace(/️/g,"")}
+function fixText(tn){
+  const t=tn.nodeValue;if(!t||!RE.test(t))return;
+  const el=tn.parentElement;if(!el||el.closest(SKIP))return;
+  const cov=el.closest(COV);
+  const parts=t.split(REG),ems=t.match(REG)||[];
+  const frag=document.createDocumentFragment();
+  const onlyIcon=!t.replace(REG,"").trim();
+  parts.forEach((p,i)=>{
+    let txt=p;
+    if(i>0){const e=base(ems[i-1]);let n=M[e];if(!n&&cov)n="music";
+      if(n){const at=i-1===0&&!parts[0].trim()?"":(i===parts.length-1&&!p.trim()?"end":"");frag.append(svg(n,onlyIcon?"solo":at+(n==="warn"?" warnc":"")));if(at==="")txt=txt.replace(/^\s+/,"")}
+      else txt=txt.replace(/^\s+/,i===1&&!parts[0].trim()?"":" ")}
+    if(txt)frag.append(document.createTextNode(txt));
+  });
+  tn.replaceWith(frag);
+}
+function fixAttrs(el){["placeholder","title","aria-label"].forEach(a=>{const v=el.getAttribute&&el.getAttribute(a);if(v&&RE.test(v))el.setAttribute(a,v.replace(REG,"").replace(/\s{2,}/g," ").trim())})}
+function fixOption(o){if(RE.test(o.textContent))o.textContent=o.textContent.replace(REG,"").replace(/\s{2,}/g," ").trim()}
+function walk(root){
+  if(root.nodeType===3){fixText(root);return}
+  if(root.nodeType!==1)return;
+  if(root.matches("option"))return fixOption(root);
+  root.querySelectorAll&&root.querySelectorAll("option").forEach(fixOption);
+  fixAttrs(root);root.querySelectorAll&&root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(fixAttrs);
+  if(root.closest&&root.closest(SKIP))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const list=[];let n;while((n=w.nextNode()))if(RE.test(n.nodeValue))list.push(n);
+  list.forEach(fixText);
+}
+let q=new Set(),sch=false;
+function flush(){sch=false;const a=[...q];q.clear();a.forEach(x=>{if(x.isConnected)walk(x)})}
+new MutationObserver(ms=>{ms.forEach(m=>{if(m.type==="characterData")q.add(m.target);else m.addedNodes.forEach(x=>q.add(x));if(m.type==="attributes")q.add(m.target)});if(!sch){sch=true;requestAnimationFrame(flush)}})
+  .observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
+walk(document.body);
+// L'invite du navigateur avant de quitter / les titres d'onglet gardent leurs textes ; le titre du document reste propre
+})();
 </script>
 </body>
 </html>
