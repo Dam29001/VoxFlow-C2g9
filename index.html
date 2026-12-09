@@ -3790,7 +3790,7 @@ async function ytSearchDur(q){
   return out;
 }
 async function songGemini(c,ref){
-  const s=c.song;if(!liveKey())return false;
+  const s=c.song;if(!liveKey())return false;const segs0=c.segs;
   if(S===c)songStat("Paroles : écoute de la chanson par Gemini…");
   let v=null;
   if(s.ytLy){v={id:s.ytLy,dur:s.ytLyDur||0}}
@@ -3811,6 +3811,7 @@ Return ONLY JSON: {"match":true,"lang":"de","langName":"Allemand","lines":[{"s":
     if(o.match===false){s.ytLy="";throw new Error("la vidéo trouvée est une autre chanson")}
     const lines=(o.lines||[]).map(x=>({t:Math.round(tSec(x.s!=null?x.s:(x.t!=null?x.t:x.start))*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o&&isFinite(x.t)).sort((a,b)=>a.t-b.t);
     if(lines.length<2)throw new Error("aucune parole entendue");
+    if(c.segs!==segs0&&c.segs&&c.segs.length)return false; // corrigées entre-temps
     const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
     if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
     if(same)lines.forEach(x=>x.tr="");
@@ -3877,7 +3878,7 @@ window.__vfSameTitle=sameTitle;
 function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)return false;const a=new Set(String(vt).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean));return b.filter(x=>a.has(x)).length/b.length>=0.7}
 window.__vfVidMatch=vidMatch;
 async function songLyrics(c){
-  const s=c.song;songStat("Recherche des paroles synchronisées…");
+  const s=c.song;const segs0=c.segs;songStat("Recherche des paroles synchronisées…");
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
   const clean=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").replace(/\s+(feat\.?|ft\.?|with)\s+.*$/i,"").trim();
   const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
@@ -3915,6 +3916,8 @@ async function songLyrics(c){
   }
   // paroles sans minutage : Gemini écoute la chanson et pose les temps tout seul (le texte trouvé sert de référence)
   if(s.synced===false&&lines.length){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||lines.length*4)-intro*2)/lines.length);lines.forEach((x,i)=>x.t=Math.round(intro+i*step))}
+  // paroles corrigées ou trouvées entre-temps (par toi ou une autre recherche) : on n'écrase rien
+  if(c.segs!==segs0&&c.segs&&c.segs.length)return false;
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
   s.src=lyFrom;s.v=2;s.savedAt=Date.now();save(false);
