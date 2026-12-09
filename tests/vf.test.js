@@ -77,7 +77,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const S=()=>p.evaluate(()=>{const S=window.__vfDbg().S;return {t:S.segs.map(x=>x.t),tr:S.segs.map(x=>x.tr).join("|"),trs:Object.keys(S.song.trs||{}),src:S.song.src,v:S.song.v,stat:document.getElementById("sgStat").textContent}});
   const reload=async()=>{await p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));await p.waitForTimeout(400);await p.reload();await p.waitForTimeout(1000);await net()};
   await open(501);await p.waitForTimeout(2500);const a=await S();await net();
-  ok('sauvegarde : paroles + traduction + source enregistrées',a.tr==="FR1|FR2"&&a.trs.join()==="fr"&&a.src==="lrclib"&&a.v===2,a);
+  ok('sauvegarde : paroles + traduction + source enregistrées',a.tr==="FR1|FR2"&&a.trs.join()==="fr"&&a.src==="lrclib"&&(a.v===2||a.v===3),a);
   await reload();await open(501);await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(3500);const n1=await net(),b1=await S();
   ok('sauvegarde : réouverture sans appel réseau',n1.length===0&&b1.tr==="FR1|FR2",[n1,b1]);ok('sauvegarde : « déjà enregistrées » affiché',/déjà enregistrées/.test(b1.stat),b1.stat);
   await p.click('.nplangs button[data-l="en"]');await p.waitForTimeout(1500);const n2=await net(),b2=await S();
@@ -108,12 +108,13 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
  // 12b. Paroles enregistrées d'une autre chanson (transcription Gemini ou synchro IA) : revérifiées et remplacées
- {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit"}]),{status:200});return new Response("{}",{status:404})}});
+ {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit"},{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:08.00] Wer will mit?"}]),{status:200});return new Response("{}",{status:404})}});
   const r=await p.evaluate(()=>[window.__vfLyHasTitle([{o:"Wir wollen eine Reise machen, die geht nach Madrid"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"Eins, zwei, drei im Sauseschritt"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"la la"}],"Ja")]);
   ok('paroles : mot du titre absent = autre chanson',r[0]===false&&r[1]===true&&r[2]===true,r);
   const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4243,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
   const ly=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o).join(" / "));
-  for(const [lab,set] of [["transcription Gemini",{src:"gemini",lyAi:true,timesBy:"gemini",ytLy:"BADVID"}],["synchro IA sur LRCLIB",{src:"lrclib",lyAi:true,timesBy:"gemini",gmTried:true}]]){
+  for(const [lab,set] of [["transcription Gemini",{src:"gemini",lyAi:true,timesBy:"gemini",ytLy:"BADVID"}],["synchro IA sur LRCLIB",{src:"lrclib",lyAi:true,timesBy:"gemini",gmTried:true}],["fiche LRCLIB mal étiquetée (v2)",{src:"lrclib",lyAi:false,v:2,lyTrack:"1, 2, 3 im Sauseschritt"}]]){
+   if(/mal étiquetée/.test(lab)&&!String(await p.evaluate(()=>String(window.__vfLyRecheck))).includes(">=3"))continue; // correctif v3 pas encore passé de beta à index
    await open();await p.waitForTimeout(800);
    await p.evaluate(set=>{const S=window.__vfDbg().S;S.segs=[{t:5,o:"Wir wollen eine Reise machen, die geht nach Madrid",tr:""},{t:9,o:"Wer will mit?",tr:""}];Object.assign(S.song,{v:1,synced:true,lyTrack:""},set)},set);
    await open();await p.waitForTimeout(1200);ok('paroles ('+lab+') : mauvaises paroles remplacées',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly())}

@@ -3883,12 +3883,13 @@ function lyHasTitle(segs,title){const w=nTok(title).filter(x=>x.length>=5&&!/^(v
 window.__vfLyHasTitle=lyHasTitle;
 // Paroles enregistrées avant la vérification du titre : on revérifie (même si la synchro IA a posé lyAi).
 // Seules les paroles écrites par l'utilisateur ou transcrites par Gemini sont gardées telles quelles.
-function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length||(g.v||0)>=2)return false;
+function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length||(g.v||0)>=3)return false;
   if(g.userLy||g.src==="user"||g.src==="lrc")return false;
   const gm=g.src==="gemini"||(!g.src&&g.lyAi&&g.timesBy!=="gemini");
-  if(gm?lyHasTitle(c.segs,g.title):(g.lyTrack&&sameTitle(g.lyTrack,g.title))){g.v=2;save(false);return false}
+  // v3 : le texte doit aussi contenir un mot du titre, même quand le titre LRCLIB correspond (fiches LRCLIB mal étiquetées)
+  if(lyHasTitle(c.segs,g.title)&&(gm||(g.lyTrack&&sameTitle(g.lyTrack,g.title)))){g.v=3;save(false);return false}
   if(gm&&g.ytLy)g.ytBad=[...(g.ytBad||[]),g.ytLy].slice(-8);
-  g.v=2;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}
+  g.v=3;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}
 window.__vfLyRecheck=lyRecheck;
 // titre de vidéo (« Artiste - Titre (Official) ») : au moins 70 % des mots du titre de la chanson y figurent
 function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)return false;const a=new Set(String(vt).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean));return b.filter(x=>a.has(x)).length/b.length>=0.7}
@@ -3899,7 +3900,8 @@ async function songLyrics(c){
   const clean=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").replace(/\s+(feat\.?|ft\.?|with)\s+.*$/i,"").trim();
   const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
   const variant=/slowed|sped ?up|speed ?up|reverb|nightcore|remix|8d|bass boosted/i.test(s.title);
-  const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental;
+  // une fiche LRCLIB peut porter le bon titre avec le texte d'une autre chanson : le texte doit contenir un mot du titre
+  const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental&&lyHasTitle(String(d.plainLyrics||d.syncedLyrics).split(/\r?\n/).map(o=>({o})),s.title);
   const pick=a=>{if(!Array.isArray(a)||!a.length)return null;a=a.filter(ok).filter(x=>sameTitle(x.trackName,s.title));if(!a.length)return null;
     const sc=x=>(x.syncedLyrics?0:1000)+(s.dur&&x.duration?Math.abs(x.duration-s.dur):30);return a.sort((x,y)=>sc(x)-sc(y))[0]};
   let d=await getJson(`https://lrclib.net/api/get?artist_name=${enc(s.artist)}&track_name=${enc(s.title)}${s.dur?"&duration="+s.dur:""}`);
@@ -3936,7 +3938,7 @@ async function songLyrics(c){
   if(c.segs!==segs0&&c.segs&&c.segs.length)return false;
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
-  s.src=lyFrom;s.v=2;s.savedAt=Date.now();save(false);
+  s.src=lyFrom;s.v=3;s.savedAt=Date.now();save(false);
   if(s.synced===false&&liveKey()&&!s.gmTried)songAutoSync(c); // en parallèle de la traduction (.t d'un côté, .tr de l'autre)
   if(S===c){songShow();draw();phRender(true)}
   return await songTranslate(c);
