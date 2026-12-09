@@ -3767,7 +3767,7 @@ function openSong(r,o){o=o||{};
   setView("chat");setSrcMode("pod");$("podsearch").hidden=true;$("podurl").hidden=true;
   songShow();
   try{if(aplayer.src&&!aplayer.paused)aplayer.pause()}catch(e){}
-  {const g=S.song||{};if(S.segs.length&&(g.v||0)<2&&!g.userLy&&!g.lyAi&&g.src!=="user"&&g.src!=="lrc"&&g.src!=="gemini"){g.v=2;S.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;S.text="";S.trans="";S.trLang="";save(false)}}
+  window.__vfLyRecheck&&window.__vfLyRecheck(S);
   if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true);const g=S.song||{},T=songDst(),hasT=g.same&&g.lang===T||Array.isArray((g.trs||{})[T])&&g.trs[T].length===S.segs.length;
     songStat("Paroles déjà enregistrées"+(g.synced?" · synchronisées":"")+(hasT?" · traduction enregistrée":""));
     // reprise de ce qui manque (app fermée en cours de route) : seulement la partie manquante
@@ -3795,7 +3795,7 @@ async function songGemini(c,ref){
   let v=null;
   if(s.ytLy){v={id:s.ytLy,dur:s.ytLyDur||0}}
   else{
-    const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&(!x.title||vidMatch(x.title,s.title)));
+    const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&!(s.ytBad||[]).includes(x.id)&&(!x.title||vidMatch(x.title,s.title)));
     if(!list.length){if(S===c)songStat("Paroles : chanson introuvable sur YouTube pour l'écoute.");return false}
     const sc=x=>Math.abs(x.dur-(s.dur||x.dur))+(x.topic?0:2.5);list.sort((a,b)=>sc(a)-sc(b));v=list[0];
   }
@@ -3811,6 +3811,7 @@ Return ONLY JSON: {"match":true,"lang":"de","langName":"Allemand","lines":[{"s":
     if(o.match===false){s.ytLy="";throw new Error("la vidéo trouvée est une autre chanson")}
     const lines=(o.lines||[]).map(x=>({t:Math.round(tSec(x.s!=null?x.s:(x.t!=null?x.t:x.start))*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o&&isFinite(x.t)).sort((a,b)=>a.t-b.t);
     if(lines.length<2)throw new Error("aucune parole entendue");
+    if(!lyHasTitle(lines,s.title)){s.ytBad=[...(s.ytBad||[]),v.id].slice(-8);s.ytLy="";save(false);throw new Error("la vidéo trouvée est une autre chanson")}
     if(c.segs!==segs0&&c.segs&&c.segs.length)return false; // corrigées entre-temps
     const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
     if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
@@ -3840,7 +3841,7 @@ async function songAutoSync(c,force){
     let v=null;
     if(c.vid&&c.vid.id)v={id:c.vid.id,dur:0};
     else if(s.ytLy)v={id:s.ytLy,dur:s.ytLyDur||0,topic:s.ytTopic};
-    else{const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&(!x.title||vidMatch(x.title,s.title)));
+    else{const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&!(s.ytBad||[]).includes(x.id)&&(!x.title||vidMatch(x.title,s.title)));
       if(list.length){const sc=x=>Math.abs(x.dur-(s.dur||x.dur))+(x.topic?0:2.5);list.sort((a,b)=>sc(a)-sc(b));v=list[0]}
       else{const id=await ytFind(c);if(id)v={id,dur:0}}}
     if(!v){s.gmTried=true;save(false);if(S===c)songStat("Synchronisation : chanson introuvable sur YouTube. Ouvre la vidéo (menu ⋮ → Plus d'options → lien YouTube) puis réessaie.");return false}
@@ -3874,6 +3875,21 @@ const nTok=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-
 function sameTitle(found,want){const a=nTok(found),b=nTok(want);if(!a.length||!b.length)return false;const A=a.join(" "),B=b.join(" ");if(A===B||A.includes(B)||B.includes(A)&&a.length>=2)return true;
   const sa=new Set(a);const hit=b.filter(x=>sa.has(x)).length;return hit/b.length>=0.7&&hit/a.length>=0.5}
 window.__vfSameTitle=sameTitle;
+// Les paroles d'une chanson pour enfants contiennent presque toujours un mot du titre (ex. « Sauseschritt »).
+// Si aucun mot distinctif du titre (5 lettres ou plus) n'apparaît, c'est une autre chanson.
+function lyHasTitle(segs,title){const w=nTok(title).filter(x=>x.length>=5&&!/^(version|originalversion|remix|remaster|remastered|karaoke|instrumental|live)$/.test(x));if(!w.length)return true;
+  const txt=(segs||[]).map(x=>x.o).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss");
+  return w.some(x=>txt.includes(x)||txt.includes(x.slice(0,6)))}
+window.__vfLyHasTitle=lyHasTitle;
+// Paroles enregistrées avant la vérification du titre : on revérifie (même si la synchro IA a posé lyAi).
+// Seules les paroles écrites par l'utilisateur ou transcrites par Gemini sont gardées telles quelles.
+function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length||(g.v||0)>=2)return false;
+  if(g.userLy||g.src==="user"||g.src==="lrc")return false;
+  const gm=g.src==="gemini"||(!g.src&&g.lyAi&&g.timesBy!=="gemini");
+  if(gm?lyHasTitle(c.segs,g.title):(g.lyTrack&&sameTitle(g.lyTrack,g.title))){g.v=2;save(false);return false}
+  if(gm&&g.ytLy)g.ytBad=[...(g.ytBad||[]),g.ytLy].slice(-8);
+  g.v=2;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}
+window.__vfLyRecheck=lyRecheck;
 // titre de vidéo (« Artiste - Titre (Official) ») : au moins 70 % des mots du titre de la chanson y figurent
 function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)return false;const a=new Set(String(vt).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean));return b.filter(x=>a.has(x)).length/b.length>=0.7}
 window.__vfVidMatch=vidMatch;
@@ -3963,7 +3979,7 @@ async function songTranslate(c){
   }catch(e){if(S===c)songStat("⚠️ Traduction impossible ("+esc(e.message||"Gemini")+") <button class=\"mini\" id=\"sgTr2\">Réessayer</button>");return false}
 }
 // Préparer une chanson de playlist sans l'ouvrir (traduction de toute la playlist)
-window.__vfSongPrep=(r,o)=>{o=o||{};const key="it:"+r.trackId;let f=null;P.forEach(p=>p.chats.forEach(c=>{if(c.song&&c.song.key===key)f=c}));if(f)return f;
+window.__vfSongPrep=(r,o)=>{o=o||{};const key="it:"+r.trackId;let f=null;P.forEach(p=>p.chats.forEach(c=>{if(c.song&&c.song.key===key)f=c}));if(f){lyRecheck(f);return f}
   const p=podProject(o.proj||"🎵 Chansons");const c=mk("de",L[songDst()]?songDst():"fr","song");c.title=(r.trackName+" — "+r.artistName).slice(0,80);
   c.song={key,id:r.trackId,title:r.trackName,artist:r.artistName,img:itCover(r),preview:r.previewUrl||"",dur:Math.round((r.trackTimeMillis||0)/1000),spotify:o.spotify||""};
   c.full=true;c.segs=[];p.chats.push(c);save(false);return c};

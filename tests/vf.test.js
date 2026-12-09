@@ -107,6 +107,18 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Sauseschritt");
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
+ // 12b. Paroles enregistrées d'une autre chanson (transcription Gemini ou synchro IA) : revérifiées et remplacées
+ {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit"}]),{status:200});return new Response("{}",{status:404})}});
+  const r=await p.evaluate(()=>[window.__vfLyHasTitle([{o:"Wir wollen eine Reise machen, die geht nach Madrid"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"Eins, zwei, drei im Sauseschritt"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"la la"}],"Ja")]);
+  ok('paroles : mot du titre absent = autre chanson',r[0]===false&&r[1]===true&&r[2]===true,r);
+  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4243,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
+  const ly=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o).join(" / "));
+  for(const [lab,set] of [["transcription Gemini",{src:"gemini",lyAi:true,timesBy:"gemini",ytLy:"BADVID"}],["synchro IA sur LRCLIB",{src:"lrclib",lyAi:true,timesBy:"gemini",gmTried:true}]]){
+   await open();await p.waitForTimeout(800);
+   await p.evaluate(set=>{const S=window.__vfDbg().S;S.segs=[{t:5,o:"Wir wollen eine Reise machen, die geht nach Madrid",tr:""},{t:9,o:"Wer will mit?",tr:""}];Object.assign(S.song,{v:1,synced:true,lyTrack:""},set)},set);
+   await open();await p.waitForTimeout(1200);ok('paroles ('+lab+') : mauvaises paroles remplacées',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly())}
+  ok('paroles : vidéo fautive écartée',(await p.evaluate(()=>window.__vfDbg().S.song.ytBad||[])).includes("BADVID"));
+  ok('paroles 12b : sans erreur',errs.length===0,errs)}
  // 6b. Mouvement (beta) : la barre d'onglets reste en bas, la pilule suit l'onglet actif
  {const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
   const r=await p.evaluate(()=>{const n=document.querySelector('.btabs'),pl=n.querySelector('.vfpill'),t=document.getElementById('nKids');

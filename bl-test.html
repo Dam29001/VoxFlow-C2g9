@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Better Lyrics (CORS)</title>
+<style>body{font:16px system-ui;margin:20px;background:#111;color:#eee}button{font-size:18px;padding:12px 18px;border-radius:10px}pre{white-space:pre-wrap;font-size:13px;background:#222;padding:10px;border-radius:8px}.ok{color:#6d6}.ko{color:#f66}</style></head>
+<body>
+<!-- Étape 0 du plan Better Lyrics (https://better-lyrics.boidu.dev) : le navigateur peut-il lire l'API depuis GitHub Pages ? -->
+<h2>Test Better Lyrics</h2>
+<p>Appuie sur le bouton, puis envoie une capture.</p>
+<button id="go">Lancer le test</button>
+<pre id="out"></pre>
+<script>
+const out=document.getElementById("out");
+const log=(t,c)=>{const s=document.createElement("div");s.textContent=t;if(c)s.className=c;out.appendChild(s)};
+const T=[["kugou","https://api.betterlyrics.org/kugou/getLyrics?s=Yellow&a=Coldplay&al=Parachutes&d=269"],
+ ["ttml","https://api.betterlyrics.org/getLyrics?s=Yellow&a=Coldplay&al=Parachutes&d=269"],
+ ["qq","https://api.betterlyrics.org/qq/getLyrics?s=Yellow&a=Coldplay&al=Parachutes&d=269"],
+ ["kugou (Jöcker)","https://api.betterlyrics.org/kugou/getLyrics?s="+encodeURIComponent("1, 2, 3 im Sauseschritt")+"&a="+encodeURIComponent("Detlev Jöcker")+"&al=&d=143"]];
+document.getElementById("go").onclick=async()=>{out.textContent="";
+ for(const [n,u] of T){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
+  try{const r=await fetch(u,{signal:ac.signal});const t=await r.text();log(n+" : CORS OK, statut "+r.status+" · "+t.length+" caractères","ok");log(t.slice(0,160))}
+  catch(e){log(n+" : BLOQUÉ ("+(e.name==="AbortError"?"délai 10 s":e.message)+")","ko")}finally{clearTimeout(tm)}}
+ log("Fin du test.")};
+</script></body></html>
