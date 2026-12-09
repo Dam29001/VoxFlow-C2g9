@@ -724,6 +724,11 @@ body:not(.songmode) .sgly{display:none}
 
 .sglyb{display:flex;gap:8px}
 .sglyb button:disabled{opacity:.6}
+
+.npskip{display:flex;gap:8px}
+.npskip button{min-height:28px;padding:0 10px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:transparent;color:rgba(255,255,255,.85);font:500 12px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.npskip button:active{background:rgba(255,255,255,.12)}
+.nptimes{align-items:center}
 </style>
 </head>
 <body>
@@ -3746,6 +3751,7 @@ function openSong(r,o){o=o||{};
   setView("chat");setSrcMode("pod");$("podsearch").hidden=true;$("podurl").hidden=true;
   songShow();
   try{if(aplayer.src&&!aplayer.paused)aplayer.pause()}catch(e){}
+  {const g=S.song||{};if(S.segs.length&&(g.v||0)<2&&!g.userLy&&!g.lyAi&&g.src!=="user"&&g.src!=="lrc"&&g.src!=="gemini"){g.v=2;S.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;S.text="";S.trans="";S.trLang="";save(false)}}
   if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true);const g=S.song||{},T=songDst(),hasT=g.same&&g.lang===T||Array.isArray((g.trs||{})[T])&&g.trs[T].length===S.segs.length;
     songStat("Paroles déjà enregistrées"+(g.synced?" · synchronisées":"")+(hasT?" · traduction enregistrée":""));
     // reprise de ce qui manque (app fermée en cours de route) : seulement la partie manquante
@@ -3843,6 +3849,11 @@ Return ONLY JSON: {"times":[t0,t1,...]} with exactly ${segs.length} values.`;
   finally{syncing.delete(c.id)}
 }
 window.__vfSongAutoSync=(c,force)=>songAutoSync(c,force);
+// même titre ? (sans « - Originalversion », parenthèses, accents, ponctuation) : au moins 70 % des mots du titre cherché
+const nTok=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function sameTitle(found,want){const a=nTok(found),b=nTok(want);if(!a.length||!b.length)return false;const A=a.join(" "),B=b.join(" ");if(A===B||A.includes(B)||B.includes(A)&&a.length>=2)return true;
+  const sa=new Set(a);const hit=b.filter(x=>sa.has(x)).length;return hit/b.length>=0.7&&hit/a.length>=0.5}
+window.__vfSameTitle=sameTitle;
 async function songLyrics(c){
   const s=c.song;songStat("Recherche des paroles synchronisées…");
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
@@ -3850,9 +3861,10 @@ async function songLyrics(c){
   const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
   const variant=/slowed|sped ?up|speed ?up|reverb|nightcore|remix|8d|bass boosted/i.test(s.title);
   const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental;
-  const pick=a=>{if(!Array.isArray(a)||!a.length)return null;a=a.filter(ok);if(!a.length)return null;
+  const pick=a=>{if(!Array.isArray(a)||!a.length)return null;a=a.filter(ok).filter(x=>sameTitle(x.trackName,s.title));if(!a.length)return null;
     const sc=x=>(x.syncedLyrics?0:1000)+(s.dur&&x.duration?Math.abs(x.duration-s.dur):30);return a.sort((x,y)=>sc(x)-sc(y))[0]};
   let d=await getJson(`https://lrclib.net/api/get?artist_name=${enc(s.artist)}&track_name=${enc(s.title)}${s.dur?"&duration="+s.dur:""}`);
+  if(ok(d)&&!sameTitle(d.trackName,s.title))d=null;
   if(!ok(d))d=pick(await getJson(`https://lrclib.net/api/search?track_name=${enc(s.title)}&artist_name=${enc(s.artist)}`));
   const ct=clean(s.title);
   if(!ok(d)&&(ct!==s.title||mainA!==s.artist))d=pick(await getJson(`https://lrclib.net/api/search?track_name=${enc(ct)}&artist_name=${enc(mainA)}`));
@@ -3868,7 +3880,8 @@ async function songLyrics(c){
     if(await songGemini(c,ref))return true;
   }
   if(!ok(d)&&alt)d=alt;
-  let lines=[],lyFrom="lrclib";s.lyDur=0;
+  if(d&&!sameTitle(d.trackName,s.title)&&!(alt&&d===alt))d=null;
+  let lines=[],lyFrom="lrclib";s.lyDur=0;s.lyTrack=d&&d.trackName||"";
   if(d&&d.syncedLyrics&&alt===d)s.synced=false;
   if(d&&d.syncedLyrics&&alt!==d){lines=parseLrc(d.syncedLyrics);s.synced=true;
     // version ralentie / accélérée : les paroles de l'original sont étirées à la durée de la chanson
@@ -3882,7 +3895,7 @@ async function songLyrics(c){
   if(s.synced===false&&lines.length){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||lines.length*4)-intro*2)/lines.length);lines.forEach((x,i)=>x.t=Math.round(intro+i*step))}
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
-  s.src=lyFrom;s.v=1;s.savedAt=Date.now();save(false);
+  s.src=lyFrom;s.v=2;s.savedAt=Date.now();save(false);
   if(s.synced===false&&liveKey()&&!s.gmTried)songAutoSync(c); // en parallèle de la traduction (.t d'un côté, .tr de l'autre)
   if(S===c){songShow();draw();phRender(true)}
   return await songTranslate(c);
@@ -4557,7 +4570,7 @@ np.innerHTML=`<div class="nph"><button id="npDown" aria-label="Réduire">${IC.do
 <div class="npfoot">
   <div class="npinfo"><div><b id="npTitle"></b><span id="npArtist"></span><small id="npLangL" class="nplang"></small></div><button id="npVid" aria-label="Afficher la vidéo">🎬</button></div>
   <input type="range" class="npseek" id="npSeek" min="0" max="1000" value="0" step="1" aria-label="Position">
-  <div class="nptimes"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+  <div class="nptimes"><span id="npCur">0:00</span><span class="npskip"><button id="npB15" aria-label="Reculer de 15 secondes">−15 s</button><button id="npF15" aria-label="Avancer de 15 secondes">+15 s</button></span><span id="npDur">0:00</span></div>
   <div class="npctl"><button class="sm" id="npShuf" aria-label="Aléatoire">${IC.shuf}</button><button id="npPrev" aria-label="Précédent">${IC.prev}</button><button class="pp" id="npPP" aria-label="Lecture">${IC.play}</button><button id="npNext" aria-label="Suivant">${IC.next}</button><button class="sm" id="npRep" aria-label="Répéter">${IC.rep}</button></div>
   <div class="npstat" id="npStat"></div>
 </div>
@@ -4847,6 +4860,8 @@ $("npMore").addEventListener("click",e=>{e.stopPropagation();menuOpen?closeMenu(
 np.addEventListener("click",e=>{if(menuOpen&&!e.target.closest("#npMenu")&&!e.target.closest("#npMore"))closeMenu()});
 $("npPP").addEventListener("click",toggle);
 $("npNext").addEventListener("click",()=>go(1));
+$("npB15").addEventListener("click",()=>{if(!E.kind)return;seek(Math.max(0,time()-15));setTimeout(()=>ui(true),120)});
+$("npF15").addEventListener("click",()=>{if(!E.kind)return;const d=dur();seek(d?Math.min(d-1,time()+15):time()+15);setTimeout(()=>ui(true),120)});
 $("npPrev").addEventListener("click",()=>{if(E.kind&&time()>3){seek(0);return}if(plOf(E.c||S))go(-1);else seek(0)});
 $("npShuf").addEventListener("click",()=>{shuffle=!shuffle;localStorage.setItem("lt-np-shuf",shuffle?"1":"0");toast(shuffle?"Lecture aléatoire activée":"Lecture aléatoire désactivée",false);ui(true)});
 $("npRep").addEventListener("click",()=>{repeat=(repeat+1)%3;localStorage.setItem("lt-np-rep",String(repeat));toast(["Répétition désactivée","Répéter la playlist","Répéter la chanson"][repeat],false);ui(true)});

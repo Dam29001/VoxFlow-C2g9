@@ -77,7 +77,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const S=()=>p.evaluate(()=>{const S=window.__vfDbg().S;return {t:S.segs.map(x=>x.t),tr:S.segs.map(x=>x.tr).join("|"),trs:Object.keys(S.song.trs||{}),src:S.song.src,v:S.song.v,stat:document.getElementById("sgStat").textContent}});
   const reload=async()=>{await p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));await p.waitForTimeout(400);await p.reload();await p.waitForTimeout(1000);await net()};
   await open(501);await p.waitForTimeout(2500);const a=await S();await net();
-  ok('sauvegarde : paroles + traduction + source enregistrées',a.tr==="FR1|FR2"&&a.trs.join()==="fr"&&a.src==="lrclib"&&a.v===1,a);
+  ok('sauvegarde : paroles + traduction + source enregistrées',a.tr==="FR1|FR2"&&a.trs.join()==="fr"&&a.src==="lrclib"&&a.v===2,a);
   await reload();await open(501);await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(3500);const n1=await net(),b1=await S();
   ok('sauvegarde : réouverture sans appel réseau',n1.length===0&&b1.tr==="FR1|FR2",[n1,b1]);ok('sauvegarde : « déjà enregistrées » affiché',/déjà enregistrées/.test(b1.stat),b1.stat);
   await p.click('.nplangs button[data-l="en"]');await p.waitForTimeout(1500);const n2=await net(),b2=await S();
@@ -93,6 +93,20 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const pd=await p.evaluate(()=>{const d=window.__vfDbg();return [d.S.text.length,d.podSkipUntil,document.getElementById("ainfo").textContent]});const n5=await net();
   ok('podcast déjà transcrit : texte gardé, réécoute sans Gemini',pd[0]>10&&pd[1]===95&&!n5.includes("tr"),[pd,n5]);
   ok('sauvegarde : sans erreur',errs.length===0,errs);await ctx.close()}
+ // 12. Paroles : jamais celles d'une autre chanson du même artiste ; anciennes paroles revérifiées une fois
+ {const {p,errs}=await page(b,()=>{window.__q=[];window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/get"))return new Response("{}",{status:404});
+    if(u.includes("lrclib.net/api/search")){window.__q.push(u);const wrong={trackName:"Wir wollen eine Reise machen",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:05.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:09.00] Wer will mit?"};
+      const right={trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit, wir laufen mit"};
+      return new Response(JSON.stringify(window.__right?[wrong,right]:[wrong]),{status:200})}return new Response("{}",{status:404})}});
+  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4242,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
+  const ly=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o).join(" / "));
+  await open();await p.waitForTimeout(1500);ok('paroles : autre chanson du même artiste refusée',!/Madrid/.test(await ly()),await ly());
+  // ancienne chanson enregistrée avec de mauvaises paroles (format v1) : revérifiée à l'ouverture
+  await p.evaluate(()=>{const S=window.__vfDbg().S;S.segs=[{t:5,o:"Wir wollen eine Reise machen, die geht nach Madrid",tr:""}];S.song.v=1;S.song.src="lrclib";S.song.noLy=false;window.__right=1});
+  await open();await p.waitForTimeout(1500);ok('paroles : ancienne erreur corrigée à la réouverture',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly());
+  ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Sauseschritt");
+  await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
+  await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
