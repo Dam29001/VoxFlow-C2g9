@@ -1081,7 +1081,8 @@ const CK="lt-gm-cache";let cache=null;
 function cacheGet(k){try{if(!cache)cache=JSON.parse(localStorage.getItem(CK)||"{}")||{}}catch(e){cache={}}return cache[k]}
 function cachePut(k,v){if(!v||!v.text||v.text.length>40000)return;cacheGet("");cache[k]={text:v.text,finish:v.finish||"",at:Date.now()};
   const ks=Object.keys(cache);if(ks.length>120)ks.sort((a,b)=>cache[a].at-cache[b].at).slice(0,ks.length-120).forEach(x=>delete cache[x]);
-  try{localStorage.setItem(CK,JSON.stringify(cache))}catch(e){cache={};try{localStorage.removeItem(CK)}catch(_){}}}
+  let js=JSON.stringify(cache);while(js.length>1500000&&Object.keys(cache).length>1){const o=Object.keys(cache).sort((a,b)=>cache[a].at-cache[b].at)[0];delete cache[o];js=JSON.stringify(cache)}
+  try{localStorage.setItem(CK,js)}catch(e){cache={};try{localStorage.removeItem(CK)}catch(_){}}}
 function hashOf(str){let h=5381;for(let i=0;i<str.length;i++)h=(h*33^str.charCodeAt(i))>>>0;return h.toString(36)+"_"+str.length}
 function coolMsg(){const n=Math.min(...Object.values(cool).filter(t=>t>Date.now()));if(!isFinite(n))return "Limite Gemini atteinte";const m=Math.ceil((n-Date.now())/60000);return "Limite Gemini atteinte · reprise dans "+(m>=60?Math.round(m/60)+" h":m+" min")}
 window.__vfGeminiStatus=()=>({cooling:Object.entries(cool).filter(([,t])=>t>Date.now()).map(([m,t])=>[m,Math.ceil((t-Date.now())/1000)]),running,queued:waiters.length});
@@ -1278,13 +1279,17 @@ let saveTimer=null;
 function save(touch=true){if(window.__vfRestoring)return;
   if(touch){S.at=Date.now();CP.at=Date.now()}
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{
-    try{
-      localStorage.setItem("pt-proj",JSON.stringify(P));
-      localStorage.setItem("pt-cur",S.id);
-    }catch(e){}
-  },180);
+  saveTimer=setTimeout(saveNow,180);
 }
+function saveNow(){clearTimeout(saveTimer);saveTimer=null;if(window.__vfRestoring)return;
+  const w=()=>{localStorage.setItem("pt-proj",JSON.stringify(P));localStorage.setItem("pt-cur",S.id)};
+  try{w()}catch(e){
+    // mémoire pleine : le cache des réponses Gemini part en premier, les paroles et transcriptions restent
+    try{localStorage.removeItem("lt-gm-cache");w()}catch(e2){if(!saveNow.warned){saveNow.warned=1;try{toast("Mémoire du téléphone pleine : la dernière modification n'est pas enregistrée",false)}catch(_){}}}}
+}
+// l'app passe en arrière-plan ou se ferme : on enregistre tout de suite
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&saveTimer)saveNow()});
+window.addEventListener("pagehide",()=>{if(saveTimer)saveNow()});
 function saveToHistory(chat=S,silent=true){
   if(!chat||(!chat.text.trim()&&!(chat.msgs&&chat.msgs.length)))return;
   const idx=histList.findIndex(h=>h.id===chat.id);
@@ -3742,7 +3747,10 @@ function openSong(r,o){o=o||{};
   setView("chat");setSrcMode("pod");$("podsearch").hidden=true;$("podurl").hidden=true;
   songShow();
   try{if(aplayer.src&&!aplayer.paused)aplayer.pause()}catch(e){}
-  if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true)}
+  if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true);const g=S.song||{},T=songDst(),hasT=g.same&&g.lang===T||Array.isArray((g.trs||{})[T])&&g.trs[T].length===S.segs.length;
+    songStat("Paroles déjà enregistrées"+(g.synced?" · synchronisées":"")+(hasT?" · traduction enregistrée":""));
+    // reprise de ce qui manque (app fermée en cours de route) : seulement la partie manquante
+    if(liveKey()){if(g.synced===false&&!g.gmTried)songAutoSync(S);if(!hasT&&!(g.same&&g.lang===T))songTranslate(S)}}
   if(window.__vfSpAuto&&!o.noAuto)window.__vfSpAuto(S);
 }
 window.__vfOpenSong=openSong;
@@ -3783,7 +3791,7 @@ Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"ori
     const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
     if(lg){s.lang=lg;s.langN=String(o.langName||lg);if(L[lg])c.src=lg}
     if(same)lines.forEach(x=>x.tr="");
-    s.synced=true;s.lyAi=true;s.ytLy=v.id;s.ytLyDur=v.dur;s.noLy=false;s.same=same;
+    s.synced=true;s.lyAi=true;s.ytLy=v.id;s.ytLyDur=v.dur;s.noLy=false;s.same=same;s.src="gemini";s.timesBy="gemini";s.v=1;s.savedAt=Date.now();
     s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;s.lyOff=0;s.trV=2;s.trs=same?{}:{[T]:lines.map(x=>x.tr)};s.ytTopic=!!v.topic;
     c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans=same?"":lines.map(x=>x.tr).join("\n");c.trLang=T;save(false);if(!same)saveToHistory(c,true);
     if(S===c){songShow();draw();phRender(true);songStat("✓ Paroles transcrites par Gemini (écoute de la chanson)")}
@@ -3793,11 +3801,13 @@ Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"ori
 window.__vfSongGemini=(c,ref)=>songGemini(c,ref);
 // Synchronisation seule : Gemini écoute la chanson et donne le temps de début de CHAQUE ligne déjà affichée.
 // Le texte et les traductions ne bougent pas (moins de texte renvoyé = plus rapide, moins de quota).
-const syncing=new Set();
+const syncing=new Set(),syncTried=new Set();
 // temps en secondes depuis 12.3, "12.3", "0:12.3" ou "1:02:03.5" (garde les dixièmes)
 const tSec=x=>{if(typeof x==="number")return x;const m=String(x==null?"":x).trim().match(/^(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)$/);if(m)return (+(m[1]||0))*3600+ +m[2]*60+parseFloat(m[3].replace(",","."));const f=parseFloat(String(x).replace(",","."));return isFinite(f)?f:NaN};
-async function songAutoSync(c){
+async function songAutoSync(c,force){
   if(!c||!c.song||!c.segs||!c.segs.length)return false;
+  if(!force&&syncTried.has(c.id))return false; // une seule tentative automatique par session
+  syncTried.add(c.id);
   if(!liveKey()){if(S===c)songStat("Synchronisation : ajoute ta clé Gemini (Réglages).");return false}
   if(syncing.has(c.id))return false;syncing.add(c.id);
   const s=c.song;
@@ -3809,7 +3819,7 @@ async function songAutoSync(c){
     else{const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur);
       if(list.length){const sc=x=>Math.abs(x.dur-(s.dur||x.dur))+(x.topic?0:2.5);list.sort((a,b)=>sc(a)-sc(b));v=list[0]}
       else{const id=await ytFind(c);if(id)v={id,dur:0}}}
-    if(!v){if(S===c)songStat("Synchronisation : chanson introuvable sur YouTube. Ouvre la vidéo (menu ⋮ → Plus d'options → lien YouTube) puis réessaie.");return false}
+    if(!v){s.gmTried=true;save(false);if(S===c)songStat("Synchronisation : chanson introuvable sur YouTube. Ouvre la vidéo (menu ⋮ → Plus d'options → lien YouTube) puis réessaie.");return false}
     const segs=c.segs;
     const prompt=`This video is the song "${s.title}" by ${s.artist}. Listen to the whole audio.
 Here are the lyric lines in the order they are sung (choruses repeated each time), numbered:
@@ -3827,13 +3837,13 @@ Return ONLY JSON: {"times":[t0,t1,...]} with exactly ${segs.length} values.`;
     for(let i=0;i<ts.length;i++)if(!isFinite(ts[i])){const a=i?ts[i-1]:Math.max(0,(ts.find(isFinite)||4)-4);let j=i+1;while(j<ts.length&&!isFinite(ts[j]))j++;const b=j<ts.length?ts[j]:a+3*(j-i+1);for(let k=i;k<j;k++)ts[k]=a+(b-a)*(k-i+1)/(j-i+1);i=j-1}
     if(c.segs!==segs)return false; // les paroles ont changé entre-temps
     segs.forEach((x,i)=>{x.t=Math.round(ts[i]*10)/10});
-    s.synced=true;s.lyAi=true;s.ytLy=v.id;if(v.dur)s.ytLyDur=v.dur;s.lyOff=0;s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;s.gmTried=true;save(false);
+    s.synced=true;s.lyAi=true;s.ytLy=v.id;if(v.dur)s.ytLyDur=v.dur;s.lyOff=0;s.lyDur=v.dur&&s.dur&&Math.abs(v.dur-s.dur)>1.5?v.dur:0;s.gmTried=true;s.timesBy="gemini";s.v=1;s.savedAt=Date.now();save(false);
     if(S===c){songShow();draw();phRender(true);try{if(c.vid&&typeof vRenderList==="function"){vRenderList();vTick()}}catch(e){}songStat("✓ Paroles synchronisées par Gemini")}
     return true;
-  }catch(e){if(S===c)songStat("Synchronisation impossible ("+esc(e.message||"Gemini")+")");return false}
+  }catch(e){if(!/rate_limited|upstream_error|aborted|not_granted/.test(e.code||"")){s.gmTried=true;save(false)}if(S===c)songStat("Synchronisation impossible ("+esc(e.message||"Gemini")+")"+(/rate_limited/.test(e.code||"")?" · nouvel essai à la prochaine ouverture":""));return false}
   finally{syncing.delete(c.id)}
 }
-window.__vfSongAutoSync=c=>songAutoSync(c);
+window.__vfSongAutoSync=(c,force)=>songAutoSync(c,force);
 async function songLyrics(c){
   const s=c.song;songStat("Recherche des paroles synchronisées…");
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
@@ -3859,7 +3869,7 @@ async function songLyrics(c){
     if(await songGemini(c,ref))return true;
   }
   if(!ok(d)&&alt)d=alt;
-  let lines=[];s.lyDur=0;
+  let lines=[],lyFrom="lrclib";s.lyDur=0;
   if(d&&d.syncedLyrics&&alt===d)s.synced=false;
   if(d&&d.syncedLyrics&&alt!==d){lines=parseLrc(d.syncedLyrics);s.synced=true;
     // version ralentie / accélérée : les paroles de l'original sont étirées à la durée de la chanson
@@ -3867,13 +3877,14 @@ async function songLyrics(c){
   else if(d&&(d.plainLyrics||d.syncedLyrics)){lines=(d.plainLyrics||String(d.syncedLyrics).replace(/^\[[^\]]*\]\s*/gm,"")).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({o:x,tr:""}));s.synced=false}
   if(!lines.length){ // dernier recours : lyrics.ovh (paroles non synchronisées)
     const o=await getJson(`https://api.lyrics.ovh/v1/${enc(mainA)}/${enc(ct)}`);
-    if(o&&o.lyrics){lines=o.lyrics.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^paroles de la chanson/i.test(x)).map(x=>({o:x,tr:""}));s.synced=false}
+    if(o&&o.lyrics){lines=o.lyrics.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^paroles de la chanson/i.test(x)).map(x=>({o:x,tr:""}));s.synced=false;lyFrom="lyrics.ovh"}
   }
   // paroles sans minutage : Gemini écoute la chanson et pose les temps tout seul (le texte trouvé sert de référence)
   if(s.synced===false&&lines.length){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||lines.length*4)-intro*2)/lines.length);lines.forEach((x,i)=>x.t=Math.round(intro+i*step))}
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
-  if(s.synced===false&&liveKey()&&!s.gmTried){s.gmTried=true;songAutoSync(c)} // en parallèle de la traduction (.t d'un côté, .tr de l'autre)
+  s.src=lyFrom;s.v=1;s.savedAt=Date.now();save(false);
+  if(s.synced===false&&liveKey()&&!s.gmTried)songAutoSync(c); // en parallèle de la traduction (.t d'un côté, .tr de l'autre)
   if(S===c){songShow();draw();phRender(true)}
   return await songTranslate(c);
 }
@@ -4834,7 +4845,7 @@ $("npMenu").addEventListener("click",e=>{
   if(a==="ed"){closeMenu();lyEdit(c);return}
   if(a==="vid"){np.classList.toggle("vid");closeMenu();return}
   if(a==="alt"){alt();closeMenu();return}
-  if(a==="ai"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}closeMenu();const ref=(c.segs||[]).map(x=>x.o).join("\n");npStat("Gemini écoute la chanson… (environ 30 s)");(c.segs&&c.segs.length>1?window.__vfSongAutoSync(c):window.__vfSongGemini(c,ref)).then(ok=>{npStat(ok?"":"Synchronisation impossible pour l'instant, réessaie plus tard");if(ok)toast("Paroles synchronisées ✓",false);trTried.add(c.id+"|"+tgt());lastSig="";ui(true)});return}
+  if(a==="ai"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}closeMenu();const ref=(c.segs||[]).map(x=>x.o).join("\n");npStat("Gemini écoute la chanson… (environ 30 s)");(c.segs&&c.segs.length>1?window.__vfSongAutoSync(c,true):window.__vfSongGemini(c,ref)).then(ok=>{npStat(ok?"":"Synchronisation impossible pour l'instant, réessaie plus tard");if(ok)toast("Paroles synchronisées ✓",false);trTried.add(c.id+"|"+tgt());lastSig="";ui(true)});return}
   if(a==="rl"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}c.segs=[];c.song.lyOff=0;c.song.ytLy="";c.song.lyAi=false;c.song.trs={};c.song.lang="";c.song.langN="";trTried.delete(c.id+"|"+tgt());save(false);closeMenu();ui(true);window.__vfSongLyrics(c);return}
   if(a==="yt"){closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}window.__vfSongTr(c).then(()=>ui(true));closeMenu();npStat("Traduction en cours…");return}
@@ -4912,7 +4923,7 @@ $("npTrm").addEventListener("click",()=>trMode(trm==="both"?"orig":trm==="orig"?
 setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c);
   // chanson déjà enregistrée sans minutage : synchronisation automatique une fois
   const s2=c&&c.song;if(s2&&S===c&&!np.hidden&&s2.synced===false&&!s2.lyAi&&!s2.gmTried&&c.segs&&c.segs.length&&window.__vfSongGemini&&!/Gemini|écoute/i.test($("sgStat").textContent)){
-    s2.gmTried=true;save(false);npStat("Synchronisation automatique des paroles…");window.__vfSongAutoSync(c).then(ok=>{npStat(ok?"":"");lastSig="";lastCur=-2;ui(true);if(ok)toast("Paroles synchronisées automatiquement ✓",false)}).catch(()=>npStat(""))}},3000);
+    npStat("Synchronisation automatique des paroles…");window.__vfSongAutoSync(c).then(ok=>{npStat("");lastSig="";lastCur=-2;ui(true);if(ok)toast("Paroles synchronisées automatiquement ✓",false)}).catch(()=>npStat(""))}},3000);
 // ---- Onglet « Playlists » (à la place d'Enfants) : mes playlists importées de Spotify
 const nk=$("nKids");if(nk){const sp=nk.querySelector("span");if(sp)sp.textContent="Playlists";nk.setAttribute("aria-label","Playlists")}
 const p8=$("pane8");const old=document.createElement("div");old.hidden=true;while(p8.firstChild)old.append(p8.firstChild);p8.append(old);
@@ -5071,14 +5082,14 @@ $("lyOk").addEventListener("click",async()=>{const c=lyC;lyEd.hidden=true;if(!c)
   // paroles déjà minutées (format LRC « [0:12.40] texte » ou « 0:12 texte ») : utilisées telles quelles, sans Gemini
   const tm=raw.map(x=>{const m=x.match(/^\[?(\d{1,2}):(\d{2})(?:[.,:](\d{1,3}))?\]?\s*[-–:]?\s*(.+)$/);return m?{t:+m[1]*60+ +m[2]+(m[3]?+("0."+m[3]):0),o:m[4].trim()}:null});
   if(tm.filter(Boolean).length>=Math.max(2,raw.length*0.7)){const segs=tm.filter(x=>x&&x.o).sort((a,b)=>a.t-b.t).map(x=>({t:Math.round(x.t*10)/10,o:x.o,tr:""}));
-    const s2=c.song;c.segs=segs;c.text=segs.map(x=>x.o).join("\n");c.trans="";c.trLang="";s2.synced=true;s2.lyAi=false;s2.userLy=true;s2.gmTried=true;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.noLy=false;save(false);
+    const s2=c.song;c.segs=segs;c.text=segs.map(x=>x.o).join("\n");c.trans="";c.trLang="";s2.synced=true;s2.lyAi=false;s2.userLy=true;s2.gmTried=true;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.noLy=false;s2.src="lrc";s2.timesBy="user";s2.v=1;s2.savedAt=Date.now();save(false);
     lastSig="";lastCur=-2;ui(true);toast("Paroles minutées enregistrées ✓",false);npStat("Traduction…");window.__vfSongTr&&window.__vfSongTr(c).then(()=>{npStat("");lastSig="";ui(true)});return}
   const lines=raw;
   const s2=c.song,old=c.segs||[];const d=s2.dur||lines.length*4,intro=Math.min(15,d*0.06),step=Math.max(2,(d-intro*2)/lines.length);
   c.segs=lines.map((o,i)=>{const m=old[i]&&old[i].o===o?old[i]:null;return{t:Math.round(intro+i*step),o,tr:m?m.tr||"":""}});
-  c.text=lines.join("\n");s2.synced=false;s2.lyAi=false;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.userLy=true;s2.gmTried=true;save(false);lastSig="";lastCur=-2;ui(true);
+  c.text=lines.join("\n");s2.synced=false;s2.lyAi=false;s2.lyOff=0;s2.lyDur=0;s2.trs={};s2.userLy=true;s2.src="user";s2.v=1;s2.savedAt=Date.now();save(false);lastSig="";lastCur=-2;ui(true);
   npStat("Gemini écoute la chanson pour caler tes paroles… (environ 30 s)");
-  const ok=window.__vfSongAutoSync?await window.__vfSongAutoSync(c):false;window.__vfSongTr&&window.__vfSongTr(c).then(()=>ui(true));
+  const ok=window.__vfSongAutoSync?await window.__vfSongAutoSync(c,true):false;window.__vfSongTr&&window.__vfSongTr(c).then(()=>ui(true));
   if(!ok){npStat("Paroles enregistrées · synchro auto indisponible : double-tape une ligne quand elle est chantée");window.__vfSongTr&&window.__vfSongTr(c).then(()=>ui(true))}
   else{npStat("");toast("Paroles corrigées et synchronisées ✓",false)}
   lastSig="";lastCur=-2;ui(true)});
@@ -5094,7 +5105,7 @@ function sgRender(){const c=S;if(!c||!c.song){sgLy.innerHTML="";sgSig="";return}
 setInterval(()=>{if(!document.hidden&&!$("songbox").hidden)sgRender()},500);
 window.__vfSgRefresh=()=>{sgSig="";sgRender()};
 sgLy.addEventListener("click",e=>{const lb=e.target.closest(".sglang button[data-l]");if(lb){window.__vfSetSongDst(lb.dataset.l);langTabs();if(trm==="orig")trMode("both");sgSig="";sgRender();const st=$("sgStat");if(st)st.textContent="Traduction…";langSwitch(S);setTimeout(()=>{if(st&&st.textContent==="Traduction…")st.textContent=""},20000);return}
-  if(e.target.closest("#sgSync")){const b2=e.target.closest("#sgSync");b2.disabled=true;b2.textContent="Gemini écoute…";window.__vfSongAutoSync(S).then(ok=>{sgSig="";sgRender();toast(ok?"Paroles synchronisées ✓":"Synchronisation impossible pour l'instant",false)});return}
+  if(e.target.closest("#sgSync")){const b2=e.target.closest("#sgSync");b2.disabled=true;b2.textContent="Gemini écoute…";window.__vfSongAutoSync(S,true).then(ok=>{sgSig="";sgRender();toast(ok?"Paroles synchronisées ✓":"Synchronisation impossible pour l'instant",false)});return}
   if(e.target.closest("#sgLyFull")){activate();open();return}
   const l=e.target.closest(".sgl[data-i]");if(!l||!S||!S.song)return;const g=(S.segs||[])[+l.dataset.i];activate();open();
   const go2=()=>{if(!g)return;const s2=S.song,d=dur();let x=g.t-off();if(s2.lyDur&&d)x=x*d/s2.lyDur;seek(Math.max(0,x))};

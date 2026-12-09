@@ -1,11 +1,15 @@
 // Tests VoxFlow (Playwright). Lancer : node tests/vf.test.js [index|beta]
 const {chromium,devices}=require('playwright');
 const path=require('path');
-const FILE='file://'+path.resolve(__dirname,'..',(process.argv[2]||'index')+'.html');
+const ROOT=path.resolve(__dirname,'..');
+// servi en http (origine normale, comme GitHub Pages) : en file:// le navigateur de test perd parfois localStorage au rechargement
+const FILE='http://vf.test/'+(process.argv[2]||'index')+'.html';
+async function newCtx(b){const fs=require('fs');const ctx=await b.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+  await ctx.route('http://vf.test/**',r=>{const f=path.join(ROOT,decodeURIComponent(new URL(r.request().url()).pathname));if(f.startsWith(ROOT)&&fs.existsSync(f)&&fs.statSync(f).isFile())r.fulfill({path:f});else r.fulfill({status:404,body:''})});return ctx}
 let fails=0;
 const ok=(name,cond,info)=>{console.log((cond?'OK   ':'FAIL ')+name+(cond||!info?'':'  → '+JSON.stringify(info)));if(!cond)fails++};
 const PL=[{id:"37i9dQZF1EIgSjgoYBB2M6",type:"playlist",name:"Kinderlieder",img:"",at:1,tracks:[{title:"Alle meine Entchen",artist:"Rolf Zuckowski",spid:"",dur:128},{title:"Hänschen klein",artist:"Kinderlieder",spid:"",dur:95},{title:"Kling, Glöckchen",artist:"X",spid:"",dur:120}]}];
-async function page(b,init){const ctx=await b.newContext({...devices['Pixel 7']});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(init||(()=>{}));await p.goto(FILE);await p.waitForTimeout(1200);return {p,ctx,errs}}
 (async()=>{const b=await chromium.launch();
  // 1. Démarrage sans erreur + navigation
@@ -58,6 +62,37 @@ async function page(b,init){const ctx=await b.newContext({...devices['Pixel 7']}
     S.segs=[{t:1,o:"a",tr:"A"},{t:2,o:"b",tr:"B"},{t:3,o:"c",tr:"C"},{t:4,o:"d",tr:"D"}];const ok=await window.__vfSongAutoSync(S);return [ok,S.segs.map(x=>x.t),S.segs.map(x=>x.o+x.tr).join(""),S.song.synced]});
   ok('sync : temps appliqués, « m:ss » lu, trou interpolé, recul corrigé',r[0]&&r[1][0]===7.5&&r[1][1]>7.5&&r[1][1]<15.2&&r[1][2]===15.2&&r[1][3]>15.2,r);
   ok('sync : texte et traductions intacts',r[2]==="aAbBcCdD"&&r[3]===true,r);ok('sync : sans erreur',errs.length===0,errs)}
+ // 11. Sauvegarde : une chanson synchronisée et traduite se rouvre sans aucun appel réseau
+ {const ctx=await newCtx(b);const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  await p.addInitScript(()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");window.__net=[];window.fetch=async(u,o)=>{u=String(u);const t=o&&o.body?String(o.body):"";
+    const k=u.includes("lrclib")?"lrclib":u.includes("lyrics.ovh")?"ovh":u.includes("generativelanguage")?(/times/.test(t)?"sync":"tr"):u.includes("jina")||u.includes("youtube")?"yt":"autre";window.__net.push(k);
+    if(k==="lrclib")return new Response(JSON.stringify(window.__plain?{trackName:"K",artistName:"L",duration:150,plainLyrics:"eins\nzwei\ndrei"}:{trackName:"K",artistName:"L",duration:150,syncedLyrics:"[00:05.00] eins\n[00:09.00] zwei"}),{status:200});
+    if(k==="yt")return new Response('"videoRenderer":{"videoId":"abcdefghijk","lengthText":{"simpleText":"2:30"},"ownerText":{"runs":[{"text":"L - Topic"}]}',{status:200});
+    if(k==="sync"){if(localStorage.getItem("hang"))return new Promise(()=>{});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"times":[4,8.5,13]}'}]}}]}),{status:200})}
+    if(k==="tr"){const L=/into English/.test(t)?"EN":"FR";const n=(t.match(/zwei|drei/g)||[]).length>=2?3:2;return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({lang:"de",langName:"Allemand",tr:[L+"1",L+"2",L+"3"].slice(0,n)})}]}}]}),{status:200})}
+    return new Response("{}",{status:404})}});
+  await p.goto(FILE);await p.waitForTimeout(1000);
+  const open=id=>p.evaluate(id=>window.__vfOpenSong({trackId:id,trackName:"K",artistName:"L",artworkUrl100:"x",previewUrl:"",trackTimeMillis:150000},{noAuto:true}),id);
+  const net=()=>p.evaluate(()=>window.__net.splice(0).filter(x=>x!=="autre"));
+  const S=()=>p.evaluate(()=>{const S=window.__vfDbg().S;return {t:S.segs.map(x=>x.t),tr:S.segs.map(x=>x.tr).join("|"),trs:Object.keys(S.song.trs||{}),src:S.song.src,v:S.song.v,stat:document.getElementById("sgStat").textContent}});
+  const reload=async()=>{await p.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));await p.waitForTimeout(400);await p.reload();await p.waitForTimeout(1000);await net()};
+  await open(501);await p.waitForTimeout(2500);const a=await S();await net();
+  ok('sauvegarde : paroles + traduction + source enregistrées',a.tr==="FR1|FR2"&&a.trs.join()==="fr"&&a.src==="lrclib"&&a.v===1,a);
+  await reload();await open(501);await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(3500);const n1=await net(),b1=await S();
+  ok('sauvegarde : réouverture sans appel réseau',n1.length===0&&b1.tr==="FR1|FR2",[n1,b1]);ok('sauvegarde : « déjà enregistrées » affiché',/déjà enregistrées/.test(b1.stat),b1.stat);
+  await p.click('.nplangs button[data-l="en"]');await p.waitForTimeout(1500);const n2=await net(),b2=await S();
+  ok('sauvegarde : nouvelle langue = 1 seul appel, temps gardés',n2.join()==="tr"&&b2.tr==="EN1|EN2"&&b2.t.join()==="5,9",[n2,b2]);
+  await p.click('.nplangs button[data-l="fr"]');await p.waitForTimeout(800);ok('sauvegarde : retour au français sans appel',(await net()).length===0);
+  // synchro interrompue (app fermée pendant que Gemini écoute) : reprise à la réouverture
+  await p.evaluate(()=>{window.__plain=1;localStorage.setItem("hang","1")});await p.click('#npDown');await open(502);await p.waitForTimeout(2500);const n3=await net();
+  await p.evaluate(()=>localStorage.removeItem("hang"));await reload();await p.evaluate(()=>{window.__plain=1});await open(502);await p.waitForTimeout(3000);const n4=await net(),b4=await S();
+  ok('synchro interrompue : reprise à la réouverture',n3.includes("sync")&&n4.includes("sync")&&!n4.includes("lrclib")&&b4.t.join()==="4,8.5,13",[n3,n4,b4.t]);
+  // podcast déjà transcrit : réécoute sans nouvelle transcription
+  await p.evaluate(()=>{loadPodcastSrc("http://vf.test/ep1.mp3","Folge 1",true,"Easy German");const S=window.__vfDbg().S;S.text="Hallo zusammen. Heute lernen wir.";S.trans="Bonjour.";S.tm=[{t:0,o:0,r:0},{t:20,o:15,r:5}];S.heard=95;window.__vfDbg();});
+  await reload();await p.evaluate(()=>{loadPodcastSrc("http://vf.test/ep1.mp3","Folge 1",true,"Easy German");document.getElementById("aplayer").dispatchEvent(new Event("loadedmetadata"))});await p.waitForTimeout(500);
+  const pd=await p.evaluate(()=>{const d=window.__vfDbg();return [d.S.text.length,d.podSkipUntil,document.getElementById("ainfo").textContent]});const n5=await net();
+  ok('podcast déjà transcrit : texte gardé, réécoute sans Gemini',pd[0]>10&&pd[1]===95&&!n5.includes("tr"),[pd,n5]);
+  ok('sauvegarde : sans erreur',errs.length===0,errs);await ctx.close()}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
