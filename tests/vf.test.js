@@ -107,6 +107,13 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Sauseschritt");
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
+ // 6b. Mouvement (beta) : la barre d'onglets reste en bas, la pilule suit l'onglet actif
+ if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
+  const r=await p.evaluate(()=>{const n=document.querySelector('.btabs'),pl=n.querySelector('.vfpill'),t=document.getElementById('nKids');
+    const a=pl.getBoundingClientRect(),c=t.getBoundingClientRect();return {pos:getComputedStyle(n).position,bottom:Math.round(innerHeight-n.getBoundingClientRect().bottom),dx:Math.round(Math.abs(a.left-c.left)),on:pl.classList.contains('on')}});
+  ok('mouvement : barre d\'onglets fixe en bas',r.pos==='fixed'&&r.bottom<40,r);ok('mouvement : pilule sous l\'onglet actif',r.on&&r.dx<3,r);
+  await p.click('#nHome');await p.waitForTimeout(400);await p.click('#fab');await p.waitForTimeout(600);
+  ok('mouvement : feuille Démarrer ouverte',await p.locator('.vfsheet.on').isVisible());ok('mouvement : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
