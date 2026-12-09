@@ -5782,5 +5782,174 @@ setTimeout(fillAll,1800);addEventListener("online",fillAll);
 const nav1=window.__vfNav;if(typeof nav1==="function")window.__vfNav=function(v){const r=nav1.apply(this,arguments);if(v==="kids"||v==="home"||v==="chat")setTimeout(fillAll,400);return r};
 })();
 </script>
+<style id="vfDesignCss">
+/* ===================== VoxFlow Design : structure et hiérarchie =====================
+   Produit   : apprendre l'allemand en écoutant chansons et podcasts, paroles synchronisées et traduites
+   Caractère : nocturne, chantant, précis
+   Monde     : le lecteur de musique le soir, la chambre d'enfant, le livret de paroles
+   Moments   : la pochette qui devient le décor ; la ligne chantée surlignée au feutre vert
+   Signature : le trait de surligneur vert (ligne chantée, titres de section) */
+:root{--pad:16px}
+.wrap{padding-left:var(--pad);padding-right:var(--pad)}
+
+/* ---------- Grands titres (s'effacent dans la barre en défilant) ---------- */
+.vfbig{display:none;margin:12px 0 16px;font:700 32px/1.05 Figtree,Inter,system-ui,sans-serif;letter-spacing:-.025em;color:var(--ink);transition:opacity .25s var(--ease),transform .35s var(--ease);transform-origin:left bottom}
+body[data-vfv=home] .vfbig[data-v=home],body[data-vfv=settings] .vfbig[data-v=settings],body.vflib .vfbig[data-v=lib]{display:block}
+body.vfbt.vfscr2 .vfbig{opacity:0;transform:translate3d(0,-6px,0) scale(.96)}
+body.vfbt .topbar .tt{opacity:0;transform:translate3d(0,6px,0);transition:opacity .25s var(--ease),transform .3s var(--ease)}
+body.vfbt.vfscr2 .topbar .tt{opacity:1;transform:none}
+.vpl .khead h2{font-size:32px;font-weight:700;letter-spacing:-.025em;line-height:1.05}
+.vpl .khead{margin:12px 0 16px}
+
+/* ---------- Titres de section : le trait de surligneur ---------- */
+.hsec{margin:32px 0 0}
+#hshelves>.hsec:first-child{margin-top:20px}
+.hsec h3,.hsech h3{display:inline-block;margin:0 0 12px;padding:0 2px;background:linear-gradient(transparent 64%,rgba(30,215,96,.32) 64%) no-repeat 0 0/100% 100%}
+.hsech{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:0}
+.hsech .lnk{font-size:13px;font-weight:600;color:var(--soft)}
+
+/* ---------- Rangées horizontales : bord à bord, accroche douce ---------- */
+.hrow{gap:12px;margin-left:calc(var(--pad)*-1);margin-right:calc(var(--pad)*-1);padding:0 var(--pad) 4px;scroll-padding-inline:var(--pad);scroll-snap-type:x proximity}
+.hrow>*{scroll-snap-align:start}
+.pcard{width:148px;gap:8px}
+.pcard .th{width:148px!important;height:148px!important;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.pcard .th:has(.vfmosa) .thi{display:none}
+.pcard b{font-size:14px;line-height:1.3}
+.pcard small{font-size:13px}
+.hcard{width:168px;background:transparent!important;border:0!important;padding:0;gap:8px}
+.hcard .th{border-radius:8px}
+
+/* ---------- Reprendre : la dernière écoute en grand, sa pochette en décor ---------- */
+.rgrid{gap:8px}
+.rtile{background:#181818!important;border-radius:8px;height:56px}
+.rtile b{font-size:13px;font-weight:600}
+.rtile.vfhero{grid-column:1/-1;position:relative;isolation:isolate;height:auto;min-height:176px;display:flex;align-items:flex-end;gap:16px;padding:16px;border-radius:16px;overflow:hidden;background:#111!important}
+.rtile.vfhero::before{content:"";position:absolute;inset:-48px;z-index:-2;background:var(--vfcov) center/cover no-repeat;filter:blur(34px) saturate(1.6) brightness(.6);transform:scale(1.1)}
+.rtile.vfhero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.1) 75%)}
+.rtile.vfhero .th{width:112px!important;height:112px!important;border-radius:8px!important;flex:none;box-shadow:0 14px 30px rgba(0,0,0,.55)}
+.rtile.vfhero>b{display:none}
+.vfht{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:56px}
+.vfht b{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0}
+.vfht span{font-size:13px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vfplay{position:absolute;right:16px;bottom:16px;width:52px;height:52px;border-radius:50%;background:var(--gb);color:#000;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .4s var(--spring)}
+.vfplay svg{width:22px;height:22px;margin-left:2px}
+.rtile.vfhero:active .vfplay{transform:scale(.9)}
+
+/* ---------- Enfants : cartes plus calmes ---------- */
+.kgrid{gap:12px}
+.kcard{background:transparent!important;border:0!important;padding:0;gap:8px}
+.kcard .hcov{border-radius:8px}
+
+/* ---------- Playlists : la liste ---------- */
+.vpl .imp{display:flex;gap:8px;margin-bottom:20px}
+.vpl .imp input{flex:1;height:44px;border-radius:10px;background:#121212;border:1px solid var(--line);color:var(--ink);padding:0 14px;font-size:15px}
+.vpl .prow{padding:8px 0;gap:14px}
+.vpl .prow .vfmosa,.vpl .prow>img{width:64px!important;height:64px!important;border-radius:6px}
+
+/* ---------- Playlist ouverte : en-tête façon pochette de disque ---------- */
+.vpl:has(.plhead){position:relative;isolation:isolate}
+.vpl:has(.plhead)::before{content:"";position:absolute;left:calc(var(--pad)*-1);right:calc(var(--pad)*-1);top:-60px;height:420px;z-index:-1;background:var(--vfcov,none) center/cover no-repeat;filter:blur(50px) saturate(1.6) brightness(.5);opacity:.9;-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent);pointer-events:none}
+.plhead{flex-direction:column;align-items:stretch;text-align:left;gap:16px;margin:8px 0 8px}
+.plhead>.vfmosa,.plhead>img{width:min(60vw,232px)!important;height:min(60vw,232px)!important;align-self:center;border-radius:8px!important;box-shadow:0 24px 50px rgba(0,0,0,.65)}
+.plhead b{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.plhead small{font-size:13px;color:var(--soft)}
+.vpl .vpbar{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:nowrap}
+.vpl .vpbar .pbtn{height:40px;min-width:40px;padding:0 12px;border-radius:20px;background:transparent!important;border:1px solid var(--line2)!important;color:var(--soft)!important;box-shadow:none!important;font-size:13px;font-weight:600!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.vpl .vpbar #vpShuf,.vpl .vpbar #vpDel,.vpl .vpbar #vpUpd{width:40px;padding:0;font-size:0!important;overflow:hidden}
+.vpl .vpbar .ei,.vpl .vpbar svg{width:18px!important;height:18px!important;margin:0!important;flex:none}
+.vpl .vpbar #vpAdd .ei{margin-right:2px!important}
+.vpl .vpbar #vpUpd:not(:has(svg))::before{content:"↻";font-size:20px;line-height:1}
+.vpl .vpbar #vpPlay{order:9;margin-left:auto;width:56px;height:56px;padding:0;border-radius:50%;border:0!important;background:var(--gb)!important;color:#000!important;box-shadow:0 10px 26px rgba(30,215,96,.35)!important;font-size:0}
+.vpl .vpbar #vpPlay svg,.vpl .vpbar #vpPlay .ei{width:24px;height:24px;margin:0 0 0 2px}
+.vpl .tip{font-size:13px;color:var(--mut);margin:12px 0 4px}
+.vpl .vptr{font-size:13px;color:var(--soft)}
+/* titres */
+.vpl .plrow{padding:8px 0;gap:12px;min-height:64px}
+.vpl .plrow .n{display:none}
+.vpl .plimg{width:48px!important;height:48px!important;border-radius:4px!important}
+.vpl .plrow b{font-size:15px;font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vpl .plrow small{font-size:13px}
+.vpl .plrow>small{font-variant-numeric:tabular-nums;margin-left:auto;padding-left:8px}
+.vpl .plrow.cur b{color:var(--gb)}
+.vpl .plrow>div{flex:1;min-width:0}
+
+/* ---------- Égaliseur : seulement quand le son joue vraiment ---------- */
+.vfeq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:6px;vertical-align:-1px}
+.vfeq i{display:block;width:3px;height:4px;border-radius:1px;background:var(--gb)}
+body.vfplaying .vfeq i:nth-child(1){animation:vfEq1 .8s ease-in-out infinite}
+body.vfplaying .vfeq i:nth-child(2){animation:vfEq2 .62s ease-in-out infinite}
+body.vfplaying .vfeq i:nth-child(3){animation:vfEq3 .9s ease-in-out infinite}
+@keyframes vfEq1{0%,100%{height:4px}50%{height:12px}}@keyframes vfEq2{0%,100%{height:11px}50%{height:3px}}@keyframes vfEq3{0%,100%{height:6px}50%{height:10px}}
+
+/* ---------- Fiche du Lecteur : pochette, titre, une action ---------- */
+body.songmode .songbox{padding:16px!important;border-radius:16px;border:1px solid var(--line)}
+.songbox .sgtop{gap:16px;align-items:center}
+.songbox img#sgImg{width:88px!important;height:88px!important;border-radius:8px!important;box-shadow:0 12px 28px rgba(0,0,0,.55)}
+.sgmeta b{font-size:19px!important;font-weight:700;letter-spacing:-.01em}
+.sgmeta span{font-size:13px}
+.sgl{padding:10px 0!important}
+.sgl .o{font-size:20px!important;line-height:1.35!important}
+.sgl .t{font-size:14px!important;margin-top:4px!important}
+
+/* ---------- Lecteur plein écran : la pochette respire avec la musique ---------- */
+.np:not(.vid) .npart{transition:transform .6s var(--spring),box-shadow .6s var(--ease)}
+.np:not(.vid):not(.vfplay) .npart{transform:scale(.86);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.np.vfplay:not(.vid) .npart{box-shadow:0 28px 60px rgba(0,0,0,.6)}
+.npinfo b{font-size:24px!important;font-weight:700!important;letter-spacing:-.02em}
+.npinfo span{font-size:15px!important;color:rgba(255,255,255,.7)!important}
+
+/* ---------- Mini lecteur : pochette + égaliseur ---------- */
+.mplayer{border-radius:12px!important;padding:8px!important}
+.mpimg{border-radius:6px!important;width:44px!important;height:44px!important}
+.mpt b{font-size:14px!important;display:flex;align-items:center}
+
+/* ---------- Réglages : sections nettes ---------- */
+#pane9 .psec{margin:28px 0 8px;font-size:13px;color:var(--mut);font-weight:600}
+@media(prefers-reduced-motion:reduce){.vfbig,.topbar .tt{transition:none!important}}
+</style>
+<script id="vfDesignJs">
+(function(){
+"use strict";
+const $$=id=>document.getElementById(id);
+const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+// ---------- grands titres ----------
+function big(v,txt,before){if(!before||document.querySelector(`.vfbig[data-v="${v}"]`))return;const h=document.createElement("h1");h.className="vfbig";h.dataset.v=v;h.textContent=txt;before.parentNode.insertBefore(h,before)}
+big("home","Découvrir",$$("pane7")&&$$("pane7").firstElementChild);
+big("settings","Réglages",$$("pane9")&&$$("pane9").firstElementChild);
+big("lib","Bibliothèque",$$("libnav"));
+const BIGV=new Set(["home","settings","kids","history","transcribe","text","lessons"]);
+function setV(v){document.body.dataset.vfv=v;document.body.classList.toggle("vfbt",BIGV.has(v));document.body.classList.toggle("vflib",["history","transcribe","text","lessons"].includes(v))}
+let s2=false;addEventListener("scroll",()=>{const s=scrollY>44;if(s!==s2){s2=s;document.body.classList.toggle("vfscr2",s)}},{passive:true});
+const nav=window.__vfNav;if(typeof nav==="function")window.__vfNav=function(v){setV(v);const r=nav.apply(this,arguments);requestAnimationFrame(deco);return r};
+setV(window.__vfView?window.__vfView():"home");
+
+// ---------- le son joue-t-il vraiment ? ----------
+const playing=()=>[...document.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended&&m.currentTime>0);
+let pq=0;const upPlay=()=>{clearTimeout(pq);pq=setTimeout(()=>{const p=playing();document.body.classList.toggle("vfplaying",p);const np=$$("np");if(np)np.classList.toggle("vfplay",p)},60)};
+["play","playing","pause","ended","emptied"].forEach(ev=>document.addEventListener(ev,upPlay,true));
+
+// ---------- décor : héros Reprendre, égaliseur, fond de playlist ----------
+function cov(src,title){return src||(window.__vfGenCover?window.__vfGenCover(title):"")}
+function deco(){
+  // Reprendre : la première tuile devient le héros
+  const row=$$("hResumeRow");const t=row&&row.querySelector(".rtile");
+  if(t&&!t.classList.contains("vfhero")){
+    const full=(t.querySelector("b")||{}).textContent||"";const [ti,ar]=full.split(" — ");
+    const im=t.querySelector(".th img");const src=cov(im&&im.getAttribute("src"),ti);
+    t.classList.add("vfhero");if(src)t.style.setProperty("--vfcov",`url("${src.replace(/"/g,"%22")}")`);
+    const tx=document.createElement("span");tx.className="vfht";tx.innerHTML="<b></b><span></span>";tx.firstChild.textContent=ti||full;tx.lastChild.textContent=ar||"";
+    const pl=document.createElement("span");pl.className="vfplay";pl.innerHTML=PLAY;pl.setAttribute("aria-hidden","true");t.append(tx,pl);
+  }
+  // titre en cours dans une playlist : égaliseur
+  document.querySelectorAll(".vpl .plrow.cur b").forEach(b=>{if(!b.querySelector(".vfeq"))b.insertAdjacentHTML("afterbegin",'<span class="vfeq" aria-hidden="true"><i></i><i></i><i></i></span>')});
+  const mb=$$("mpTitle");if(mb&&!mb.querySelector(".vfeq")&&mb.textContent)mb.insertAdjacentHTML("afterbegin",'<span class="vfeq" aria-hidden="true"><i></i><i></i><i></i></span>');
+  // en-tête de playlist : sa pochette en décor
+  const vp=document.querySelector(".vpl");const hi=vp&&vp.querySelector(".plhead img");
+  if(vp){const s=hi&&hi.getAttribute("src");if(s)vp.style.setProperty("--vfcov",`url("${s.replace(/"/g,"%22")}")`);else vp.style.removeProperty("--vfcov")}
+}
+let dq=0;new MutationObserver(()=>{if(dq)return;dq=setTimeout(()=>{dq=0;try{deco()}catch(e){}},120)}).observe(document.body,{childList:true,subtree:true});
+deco();
+})();
+</script>
 </body>
 </html>
