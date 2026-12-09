@@ -124,6 +124,13 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.click('#nPlay');await p.waitForTimeout(700);
   const src=await p.evaluate(()=>document.getElementById('sgImg').getAttribute('src')||'');
   ok('pochettes : jamais d\'image vide dans le Lecteur',src.length>10,src.slice(0,40));ok('pochettes : sans erreur',errs.length===0,errs)}
+ // 6d. Lecteur direct (beta) : une chanson touchée dans Découvrir ouvre le plein écran, la fermeture ramène à Découvrir
+ if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:7,trackName:"La-Le-Lu",artistName:"Heinz Rühmann",artworkUrl100:"",previewUrl:"",trackTimeMillis:90000},{noAuto:true});window.__vfDbg().S.song.gmTried=true});
+  await p.click('#nHome');await p.waitForTimeout(500);const card=p.locator('#hSongsRow .hcard, #hResumeRow .rtile').first();
+  if(await card.count()){await card.click();await p.waitForTimeout(800);ok('lecteur direct : plein écran ouvert depuis Découvrir',await p.locator('#np').isVisible());
+   await p.click('#npDown');await p.waitForTimeout(700);ok('lecteur direct : retour sur Découvrir',await p.evaluate(()=>window.__vfView()==='home'))}
+  else ok('lecteur direct : carte chanson trouvée',false);ok('lecteur direct : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
