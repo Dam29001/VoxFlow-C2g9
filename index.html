@@ -6061,7 +6061,9 @@ let tap=null; // dernière carte touchée : sa pochette et sa place
 document.addEventListener("pointerdown",e=>{const el=e.target.closest(TAPPABLE);if(!el||!el.closest(ORIGIN))return;
   const im=el.querySelector(".th img,.plimg,.vfmosa img,img");let r=null,src="";
   if(im&&im.offsetWidth&&getComputedStyle(im).visibility!=="hidden"){r=im.getBoundingClientRect();src=im.currentSrc||im.src}
-  tap={t:Date.now(),r,src};el.classList.add("vftap");setTimeout(()=>el.classList.remove("vftap"),180);
+  let cid="";try{const c0=window.__vfCurChat&&window.__vfCurChat();cid=c0?c0.id:""}catch(_){}
+  const did=(el.closest("[data-id]")||{}).dataset?.id||"";
+  tap={t:Date.now(),r,src,cid,did};el.classList.add("vftap");setTimeout(()=>el.classList.remove("vftap"),180);
   if(src&&!RM)np.classList.add("vfflip");setTimeout(()=>{if(np.hidden)np.classList.remove("vfflip")},1600);
 },true);
 
@@ -6071,7 +6073,7 @@ const NAVBTN={home:"nHome",kids:"nKids",biblio:"nLib",cours:"nCours",settings:"n
 const nav=window.__vfNav;
 if(typeof nav==="function")window.__vfNav=function(v){const prev=cur;cur=v;const r=nav.apply(this,arguments);
   try{const c=window.__vfCurChat&&window.__vfCurChat();
-    if(v==="chat"&&c&&c.song&&tap&&Date.now()-tap.t<1500&&prev!=="chat"){back=prev;setTimeout(()=>{try{NPAPI().open()}catch(e){}},30)}}catch(e){}
+    if(v==="chat"&&c&&c.song&&tap&&Date.now()-tap.t<1500&&prev!=="chat"&&(c.id!==tap.cid||tap.did===c.id)){back=prev;setTimeout(()=>{try{NPAPI().open()}catch(e){}},30)}}catch(e){}
   return r};
 // en fermant le lecteur, on revient là d'où on venait (pas sur la fiche intermédiaire)
 let wasOpen=!np.hidden;
@@ -6083,7 +6085,8 @@ new MutationObserver(()=>{const open=!np.hidden;if(open===wasOpen)return;wasOpen
 // ---------- la pochette vole jusqu'au lecteur ----------
 function onOpen(){
   const t=tap;tap=null;const img=$$("npImg");
-  if(!t||!t.r||!t.src||Date.now()-t.t>1600||RM||!img){np.classList.remove("vfflip");return}
+  let cc=null;try{cc=window.__vfCurChat&&window.__vfCurChat()}catch(_){}
+  if(!t||!t.r||!t.src||Date.now()-t.t>1600||RM||!img||!cc||!cc.song||(cc.id===t.cid&&t.did!==cc.id)){np.classList.remove("vfflip");return}
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     const to=img.getBoundingClientRect();if(!to.width){np.classList.remove("vfflip");return}
     const f=document.createElement("img");f.className="vffly";f.src=t.src;f.alt="";
@@ -6353,7 +6356,8 @@ function renderCours(){
   const sb=$$("rSumBox"),c=curChat();if(sb&&c&&sumCache[c.id])sb.innerHTML=sumHtml(sumCache[c.id]);
   if(!RM)PC.querySelectorAll(".vfrow,.vfread p").forEach((r,i)=>{if(i<14){r.style.setProperty("--i",i);r.classList.add("vfst");setTimeout(()=>r.classList.remove("vfst"),1200)}});
 }
-function goSearch(q){try{setView("home")}catch(e){}const hq=$$("hq");if(!hq)return;hq.value=q;hq.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));window.scrollTo(0,0)}
+function goSearch(q,kind){try{setView("home")}catch(e){}const hq=$$("hq");if(!hq)return;hq.value=q;hq.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));window.scrollTo(0,0);
+  const f=kind==="pod"?"pod":kind==="song"?"song":"";if(f)setTimeout(()=>{const b=document.querySelector(`#hpills button[data-f="${f}"]`);if(b&&!b.classList.contains("on"))b.click()},60)}
 // résumé : seulement pour les podcasts
 let sumCache={};try{sumCache=JSON.parse(localStorage.getItem("vf-sums")||"{}")}catch(e){}
 const sumHtml=o=>`<div class="vfsum"><h4>Résumé · niveau ${esc(lvl)}</h4>${esc(o.sum||"")}${o.mots&&o.mots.length?`<ul>${o.mots.map(m=>`<li><b>${esc(m.de||"")}</b> · ${esc(m.fr||"")}</li>`).join("")}</ul>`:""}</div>`;
@@ -6367,7 +6371,7 @@ async function doSum(){const c=curChat();const box=$$("rSumBox");if(!c||!box)ret
 PC.addEventListener("click",e=>{
   const s=e.target.closest("#cSeg button");if(s){cTab=s.dataset.k;renderCours();return}
   const l=e.target.closest("#lSeg button");if(l){lvl=l.dataset.l;try{localStorage.setItem("vf-level",lvl)}catch(_){}renderCours();return}
-  const r=e.target.closest(".vfrow[data-q]");if(r){goSearch(r.dataset.q);return}
+  const r=e.target.closest(".vfrow[data-q]");if(r){goSearch(r.dataset.q,r.dataset.k);return}
   if(e.target.closest("#rTr")){showTr=!showTr;e.target.closest("#rTr").classList.toggle("on",showTr);$$("vfRead").classList.toggle("notr",!showTr);return}
   if(e.target.closest("#rSum")){doSum();return}});
 

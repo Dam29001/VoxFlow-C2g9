@@ -173,6 +173,14 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.waitForTimeout(400);await p.click('#npMore');await p.click('#npMenu button[data-a="ed"]');await p.fill('#lyTxt',"un\ndeux\ntrois\nquatre");await p.click('#lyOk');await p.waitForTimeout(4000);
   const segs=await p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o));
   ok('paroles corrigées : pas écrasées par une recherche lente',segs.join()==="un,deux,trois,quatre",segs);ok('paroles corrigées : sans erreur',errs.length===0,errs)}
+ // 6h. Une chanson en cours puis un podcast touché dans Découvrir : le lecteur de la chanson ne s'ouvre pas
+ {const {p,errs}=await page(b);
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:8,trackName:"Tiliseb, tiiseb aisakell",artistName:"VALOA",artworkUrl100:"",previewUrl:"",trackTimeMillis:150000},{noAuto:true});window.__vfDbg().S.song.gmTried=true});
+  await p.click('#nHome');await p.waitForTimeout(500);
+  const pc=p.locator('#pane7 .pcard:not([data-pl])').first();
+  if(await pc.count()){await pc.click();await p.waitForTimeout(900);ok('podcast touché : le lecteur de la chanson reste fermé',!(await p.locator('#np').isVisible()))}
+  else{await p.click('#nCours');await p.click('#paneCours .vfrow[data-k="pod"]');await p.waitForTimeout(900);ok('podcast touché : le lecteur de la chanson reste fermé',!(await p.locator('#np').isVisible()))}
+  ok('podcast touché : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
