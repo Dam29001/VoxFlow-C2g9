@@ -3498,17 +3498,17 @@ window.__vfThumb=function(c,p,cls){
   return `<span class="th ${cls||""}${a.v?" v":""}" style="background:linear-gradient(145deg,${bg},#0D110F)">${inner}${d}${pr}</span>`;
 };
 // Pochettes manquantes des podcasts (anciens projets) : recherche iTunes, une fois
-const AC="lt-artcache";let cache={};try{cache=JSON.parse(localStorage.getItem(AC)||"{}")}catch(e){}
+const AC="lt-artcache2";let cache={};try{cache=JSON.parse(localStorage.getItem(AC)||"{}")}catch(e){}
 let busy=false;
 window.__vfFillArt=async function(names,after){
   if(busy)return;busy=true;let changed=false;
   for(const n of names.slice(0,8)){
     if(cache[n]!==undefined)continue;
     try{
-      const u="https://itunes.apple.com/search?media=podcast&entity=podcast&limit=1&term="+encodeURIComponent(n);
+      const u="https://itunes.apple.com/search?media=podcast&entity=podcast&limit=6&term="+encodeURIComponent(n);
       let d=null;try{const r=await fetch(u);if(r.ok)d=await r.json()}catch(e){}
       if(!d)try{d=await jsonp(u)}catch(e){}
-      const x=d&&d.results&&d.results[0];cache[n]=x?(x.artworkUrl600||x.artworkUrl100||""):"";changed=true;
+      const nn=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");const N=nn(n);const x=(d&&d.results||[]).find(x=>{const c=nn(x.collectionName);return c&&(c===N||c.includes(N)||N.includes(c))});cache[n]=x?(x.artworkUrl600||x.artworkUrl100||""):"";changed=true;
     }catch(e){cache[n]=""}
   }
   try{localStorage.setItem(AC,JSON.stringify(cache))}catch(e){}
@@ -3795,18 +3795,20 @@ async function songGemini(c,ref){
   let v=null;
   if(s.ytLy){v={id:s.ytLy,dur:s.ytLyDur||0}}
   else{
-    const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur);
+    const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&(!x.title||vidMatch(x.title,s.title)));
     if(!list.length){if(S===c)songStat("Paroles : chanson introuvable sur YouTube pour l'écoute.");return false}
     const sc=x=>Math.abs(x.dur-(s.dur||x.dur))+(x.topic?0:2.5);list.sort((a,b)=>sc(a)-sc(b));v=list[0];
   }
   const T=window.__vfSongDst();const SLx=window.__vfSongLangs;
-  const prompt=`This video is the song "${s.title}" by ${s.artist}. Listen carefully and transcribe the SUNG lyrics line by line, exactly as sung, in the original language (repeat each chorus every time it is sung). Never invent words; skip instrumental parts.
+  const prompt=`This video should be the song "${s.title}" by ${s.artist}. FIRST check that it really is this exact song (not another song by the same artist, not a medley). If it is not, return ONLY {"match":false}.
+Otherwise listen carefully and transcribe the SUNG lyrics line by line, exactly as sung, in the original language (repeat each chorus every time it is sung). Never invent words; skip instrumental parts.
 ${ref?`Reference lyrics (maybe from another recording of the same song): use them for correct spelling, but follow what is actually sung here.\n---\n${ref.slice(0,4000)}\n---\n`:""}For each line give "s", its start time in seconds from the beginning of the video, as precisely as possible (to 0.1 s).
 Detect the language of the lyrics (ISO 639-1 code and its name in French). Translate each line into ${SLx[T][1]} (natural meaning, keep names); if the song is already in that language, "tr" is "".
-Return ONLY JSON: {"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"original line","tr":"translation"}]}`;
+Return ONLY JSON: {"match":true,"lang":"de","langName":"Allemand","lines":[{"s":12.3,"o":"original line","tr":"translation"}]}`;
   try{
     const r=await window.__ltGeminiSample(prompt,{modelTier:"default",json:true,relaxed:true,parts:[{fileData:{fileUri:"https://www.youtube.com/watch?v="+v.id}}],gen:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:16000}});
     let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
+    if(o.match===false){s.ytLy="";throw new Error("la vidéo trouvée est une autre chanson")}
     const lines=(o.lines||[]).map(x=>({t:Math.round(tSec(x.s!=null?x.s:(x.t!=null?x.t:x.start))*10)/10,o:String(x.o||"").trim(),tr:String(x.tr||"").trim()})).filter(x=>x.o&&isFinite(x.t)).sort((a,b)=>a.t-b.t);
     if(lines.length<2)throw new Error("aucune parole entendue");
     const lg=String(o.lang||"").toLowerCase().slice(0,3),same=!!lg&&lg===T;
@@ -3837,18 +3839,19 @@ async function songAutoSync(c,force){
     let v=null;
     if(c.vid&&c.vid.id)v={id:c.vid.id,dur:0};
     else if(s.ytLy)v={id:s.ytLy,dur:s.ytLyDur||0,topic:s.ytTopic};
-    else{const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur);
+    else{const list=[...await ytSearchDur(s.artist+" "+s.title+" topic"),...await ytSearchDur(s.artist+" "+s.title+" audio")].filter(x=>x.dur&&(!x.title||vidMatch(x.title,s.title)));
       if(list.length){const sc=x=>Math.abs(x.dur-(s.dur||x.dur))+(x.topic?0:2.5);list.sort((a,b)=>sc(a)-sc(b));v=list[0]}
       else{const id=await ytFind(c);if(id)v={id,dur:0}}}
     if(!v){s.gmTried=true;save(false);if(S===c)songStat("Synchronisation : chanson introuvable sur YouTube. Ouvre la vidéo (menu ⋮ → Plus d'options → lien YouTube) puis réessaie.");return false}
     const segs=c.segs;
-    const prompt=`This video is the song "${s.title}" by ${s.artist}. Listen to the whole audio.
+    const prompt=`This video should be the song "${s.title}" by ${s.artist}. If it is clearly another song, return ONLY {"match":false}. Otherwise listen to the whole audio.
 Here are the lyric lines in the order they are sung (choruses repeated each time), numbered:
 ${segs.map((x,i)=>i+": "+x.o).join("\n").slice(0,6000)}
 For EACH numbered line, give the exact time in seconds (decimal, 0.1 s precision) from the start of the video when that line starts being sung. Lines are in order, so times must increase. Use null only if a line is really not sung.
 Return ONLY JSON: {"times":[t0,t1,...]} with exactly ${segs.length} values.`;
     const r=await window.__ltGeminiSample(prompt,{modelTier:"default",json:true,relaxed:true,parts:[{fileData:{fileUri:"https://www.youtube.com/watch?v="+v.id}}],gen:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:4096}});
     let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
+    if(o.match===false){s.ytLy="";throw new Error("la vidéo trouvée est une autre chanson")}
     if(!Array.isArray(o.times))throw new Error("réponse illisible");
     let ts=segs.map((_,i)=>{const x=o.times[i];const n=x==null?NaN:tSec(x);return isFinite(n)&&n>=0?n:NaN});
     // ordre croissant : une valeur qui recule est considérée comme fausse
@@ -3870,6 +3873,9 @@ const nTok=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-
 function sameTitle(found,want){const a=nTok(found),b=nTok(want);if(!a.length||!b.length)return false;const A=a.join(" "),B=b.join(" ");if(A===B||A.includes(B)||B.includes(A)&&a.length>=2)return true;
   const sa=new Set(a);const hit=b.filter(x=>sa.has(x)).length;return hit/b.length>=0.7&&hit/a.length>=0.5}
 window.__vfSameTitle=sameTitle;
+// titre de vidéo (« Artiste - Titre (Official) ») : au moins 70 % des mots du titre de la chanson y figurent
+function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)return false;const a=new Set(String(vt).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean));return b.filter(x=>a.has(x)).length/b.length>=0.7}
+window.__vfVidMatch=vidMatch;
 async function songLyrics(c){
   const s=c.song;songStat("Recherche des paroles synchronisées…");
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
@@ -4275,12 +4281,15 @@ function showPlaylist(pl){
   plFillArt(pl);
 }
 // Pochette de chaque titre : oEmbed Spotify (ou iTunes si pas d'identifiant)
-const SPA="lt-sparts";let spArt={};try{spArt=JSON.parse(localStorage.getItem(SPA)||"{}")}catch(e){}
+const SPA="lt-sparts2";let spArt={};try{spArt=JSON.parse(localStorage.getItem(SPA)||"{}")}catch(e){}
 async function trackArt(t){
   const k=t.spid||("q:"+t.title+"|"+t.artist);if(spArt[k]!==undefined)return spArt[k];
   let u="";
   if(t.spid){try{const r=await fetch("https://open.spotify.com/oembed?url="+enc("https://open.spotify.com/track/"+t.spid));if(r.ok){const j=await r.json();u=j.thumbnail_url||""}}catch(e){}}
-  if(!u){try{const u2="https://itunes.apple.com/search?media=music&entity=song&limit=1&term="+enc(t.title+" "+t.artist);let d=null;try{const r=await fetch(u2);if(r.ok)d=await r.json()}catch(e){}if(!d)try{d=await jsonp(u2)}catch(e){}const x=d&&d.results&&d.results[0];if(x)u=(x.artworkUrl100||"").replace(/\d+x\d+bb/,"300x300bb")}catch(e){}}
+  if(!u){try{const u2="https://itunes.apple.com/search?media=music&entity=song&limit=8&term="+enc(t.title+" "+t.artist);let d=null;try{const r=await fetch(u2);if(r.ok)d=await r.json()}catch(e){}if(!d)try{d=await jsonp(u2)}catch(e){}
+    const st=window.__vfSameTitle||((a,b)=>String(a).toLowerCase()===String(b).toLowerCase());const na=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");const A=na(String(t.artist||"").split(/,|&/)[0]);
+    const rs=(d&&d.results||[]).filter(x=>st(x.trackName,t.title));const x=rs.find(x=>A&&A.length>=3&&(na(x.artistName).includes(A)||A.includes(na(x.artistName))))||(/kinderlieder|various|divers/i.test(t.artist||"")||!A?rs[0]:null);
+    if(x)u=(x.artworkUrl100||"").replace(/\d+x\d+bb/,"300x300bb")}catch(e){}}
   spArt[k]=u;try{localStorage.setItem(SPA,JSON.stringify(spArt))}catch(e){}
   return u;
 }
@@ -6278,7 +6287,7 @@ function renderBib(){
   const by={songs:[],pods:[],dicta:[]};all.forEach(x=>by[kindOf(x.c)].push(x));Object.values(by).forEach(a=>a.sort((a,b)=>(b.c.at||0)-(a.c.at||0)));
   const tabs=[["songs","Chansons"],["pods","Podcasts"],["dicta","Dictaphone"]];
   const list=by[bTab];
-  const sub={songs:x=>x.c.song.artist||"",pods:x=>[x.p&&x.p.name!=="Mes projets"?x.p.name:"",when(x.c.at)].filter(Boolean).join(" · "),dicta:x=>when(x.c.at)+(x.c.text?" · "+x.c.text.split(/\s+/).length+" mots":"")};
+  const sub={songs:x=>[x.c.song.artist||"",x.c.song.noLy?"sans paroles":x.c.segs&&x.c.segs.length?(x.c.song.synced===false?"paroles à caler":"paroles synchro"):"paroles pas encore cherchées"].filter(Boolean).join(" · "),pods:x=>[x.p&&x.p.name!=="Mes projets"?x.p.name:"",when(x.c.at)].filter(Boolean).join(" · "),dicta:x=>when(x.c.at)+(x.c.text?" · "+x.c.text.split(/\s+/).length+" mots":"")};
   const empty={songs:["Aucune chanson","Touche une chanson dans Découvrir ou Playlists : elle sera rangée ici."],pods:["Aucun podcast","Cherche un podcast dans Découvrir ou dans Cours."],dicta:["Aucune dictée","Le micro vert de Découvrir enregistre une histoire ou une Tonie."]};
   PB.innerHTML=`<h1 class="vfh1">Bibliothèque</h1><div class="vfseg" id="bSeg">${tabs.map(([k,n])=>`<button data-k="${k}" class="${k===bTab?"on":""}">${n}<small>${by[k].length}</small></button>`).join("")}</div>`+
     (list.length?`<div class="vflist">${list.map(x=>`<button class="vfrow" data-id="${esc(x.c.id)}"><img class="cv${bTab==="dicta"?" round":""}" src="${esc(cover(x.c))}" alt="" loading="lazy"><span class="tx"><b>${esc(x.c.song?x.c.song.title:x.c.title)}</b><small>${esc(sub[bTab](x))}</small></span>${CHEV}</button>`).join("")}</div>`
@@ -6413,6 +6422,46 @@ setTimeout(async()=>{if(!window.__vfTrackArt||!navigator.onLine)return;let n=0;
   for(const {c} of chats()){if(n>=20)break;if(!c.song||c.song.img||!c.song.title)continue;n++;
     try{const u=await window.__vfTrackArt({title:c.song.title,artist:c.song.artist||"",spid:c.song.spotify||""});const f=window.find&&find(c.id);if(u&&f&&f.c.song){f.c.song.img=u}}catch(e){}}
   if(n)try{save(false)}catch(e){}},2500);
+})();
+</script>
+<style id="vfLyCss">
+/* ===================== Paroles : disponibles ou non, affiché à l'avance ===================== */
+.vfly{display:inline-flex;align-items:center;gap:5px;margin-left:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.vfly::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.vfly.ok{color:#6BB38A}.vfly.half{color:#C9A54A}.vfly.no{color:#8a8a8a}.vfly.wait{color:#5a5a5a}
+.vpl .plrow small{display:flex;align-items:center;flex-wrap:nowrap;overflow:hidden}
+</style>
+<script id="vfLyJs">
+(function(){
+"use strict";
+// une seule fois : les pochettes trouvées par iTunes avant la vérification du titre sont recherchées à nouveau
+try{if(!localStorage.getItem("vf-art-v2")){const a=JSON.parse(localStorage.getItem("lt-playlists")||"[]");let ch=false;
+  a.forEach(pl=>(pl.tracks||[]).forEach(x=>{if(x.img&&/mzstatic\.com/.test(x.img)&&!x.spid){x.img="";ch=true}}));
+  if(ch)localStorage.setItem("lt-playlists",JSON.stringify(a));localStorage.setItem("vf-art-v2","1")}}catch(e){}
+
+const KEY="vf-lyav";let av={};try{av=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const k=(t)=>(String(t.title||"")+"|"+String(t.artist||"")).toLowerCase();
+const LBL={saved:["ok","Paroles enregistrées"],synced:["ok","Paroles synchro"],plain:["half","Paroles · à caler"],gemini:["no","Paroles : écoute Gemini"],wait:["wait","Paroles…"]};
+function saved(){const m={};try{JSON.parse(localStorage.getItem("pt-proj")||"[]").forEach(p=>(p.chats||[]).forEach(c=>{if(c.song&&c.segs&&c.segs.length&&!c.song.noLy)m[(String(c.song.title||"")+"|"+String(c.song.artist||"")).toLowerCase()]=c.song.synced===false?"plain":"saved"}))}catch(e){}return m}
+const st=(a,b)=>(window.__vfSameTitle?window.__vfSameTitle(a,b):String(a).toLowerCase()===String(b).toLowerCase());
+async function check(t){
+  const u="https://lrclib.net/api/search?track_name="+encodeURIComponent(t.title)+(t.artist&&!/kinderlieder|various/i.test(t.artist)?"&artist_name="+encodeURIComponent(t.artist):"");
+  let a=null;try{const r=await fetch(u);if(r.ok)a=await r.json()}catch(e){return null}
+  if(!Array.isArray(a))return null;const m=a.filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics)&&st(x.trackName,t.title));
+  return m.some(x=>x.syncedLyrics)?"synced":m.length?"plain":"gemini"}
+let busy=false;const q=[];
+async function pump(){if(busy)return;busy=true;try{while(q.length){const t=q.shift();const kk=k(t);if(av[kk]&&Date.now()-av[kk].at<7*864e5)continue;
+  const s=await check(t);if(s){av[kk]={s,at:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(av))}catch(e){}paint()}else break}}finally{busy=false}}
+function state(t,sv){const kk=k(t);return sv[kk]||(av[kk]&&av[kk].s)||null}
+function badge(el,s){let b=el.querySelector(".vfly");if(!b){b=document.createElement("span");b.className="vfly";el.append(b)}const [c,l]=LBL[s];if(b.textContent!==l){b.className="vfly "+c;b.textContent=l}}
+function paint(){
+  const head=document.querySelector(".vpl .plhead b");if(!head)return;const pls=JSON.parse(localStorage.getItem("lt-playlists")||"[]");const pl=pls.find(x=>x.name===head.textContent);if(!pl)return;
+  const sv=saved();document.querySelectorAll(".vpl .plrow[data-i]").forEach(r=>{const t=pl.tracks[+r.dataset.i];if(!t)return;const sm=r.querySelector("div small");if(!sm)return;
+    const s=state(t,sv);badge(sm,s||"wait");if(!s&&!q.includes(t))q.push(t)});
+  if(navigator.onLine)pump();
+}
+window.__vfLyState=t=>state(t,saved());
+let pq=0;new MutationObserver(()=>{if(pq)return;pq=setTimeout(()=>{pq=0;try{paint()}catch(e){}},200)}).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 </body>

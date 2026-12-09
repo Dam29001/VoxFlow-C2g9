@@ -108,14 +108,14 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
  // 6b. Mouvement (beta) : la barre d'onglets reste en bas, la pilule suit l'onglet actif
- if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
+ {const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
   const r=await p.evaluate(()=>{const n=document.querySelector('.btabs'),pl=n.querySelector('.vfpill'),t=document.getElementById('nKids');
     const a=pl.getBoundingClientRect(),c=t.getBoundingClientRect();return {pos:getComputedStyle(n).position,bottom:Math.round(innerHeight-n.getBoundingClientRect().bottom),dx:Math.round(Math.abs(a.left-c.left)),on:pl.classList.contains('on')}});
   ok('mouvement : barre d\'onglets fixe en bas',r.pos==='fixed'&&r.bottom<40,r);ok('mouvement : pilule sous l\'onglet actif',r.on&&r.dx<3,r);
   await p.click('#nHome');await p.waitForTimeout(400);await p.click('#fab');await p.waitForTimeout(600);
   ok('mouvement : feuille Démarrer ouverte',await p.locator('.vfsheet.on').isVisible());ok('mouvement : sans erreur',errs.length===0,errs)}
  // 6c. Pochettes (beta) : titres sans image complétés, jamais d'image vide dans le Lecteur
- if((process.argv[2]||'index')==='beta'){const IMG='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+ {const IMG='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const {p,errs}=await page(b);await p.evaluate(img=>{window.__vfTrackArt=async t=>img},IMG);
   await p.evaluate(pl=>localStorage.setItem("lt-playlists",pl),JSON.stringify(PL));await p.waitForTimeout(2600);
   const got=await p.evaluate(()=>JSON.parse(localStorage.getItem("lt-playlists"))[0].tracks.map(t=>t.img));
@@ -125,14 +125,14 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const src=await p.evaluate(()=>document.getElementById('sgImg').getAttribute('src')||'');
   ok('pochettes : jamais d\'image vide dans le Lecteur',src.length>10,src.slice(0,40));ok('pochettes : sans erreur',errs.length===0,errs)}
  // 6d. Lecteur direct (beta) : une chanson touchée dans Découvrir ouvre le plein écran, la fermeture ramène à Découvrir
- if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);
+ {const {p,errs}=await page(b);
   await p.evaluate(()=>{window.__vfOpenSong({trackId:7,trackName:"La-Le-Lu",artistName:"Heinz Rühmann",artworkUrl100:"",previewUrl:"",trackTimeMillis:90000},{noAuto:true});window.__vfDbg().S.song.gmTried=true});
   await p.click('#nHome');await p.waitForTimeout(500);const card=p.locator('#hSongsRow .hcard, #hResumeRow .rtile').first();
   if(await card.count()){await card.click();await p.waitForTimeout(800);ok('lecteur direct : plein écran ouvert depuis Découvrir',await p.locator('#np').isVisible());
    await p.click('#npDown');await p.waitForTimeout(700);ok('lecteur direct : retour sur Découvrir',await p.evaluate(()=>window.__vfView()==='home'))}
   else ok('lecteur direct : carte chanson trouvée',false);ok('lecteur direct : sans erreur',errs.length===0,errs)}
  // 6e. Navigation v4 (beta) : Cours, Bibliothèque, Réglages en haut, bulle mot
- if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);
+ {const {p,errs}=await page(b);
   await p.click('#nCours');await p.waitForTimeout(500);ok('nav : Cours affiché',await p.locator('#paneCours').isVisible());
   await p.click('#lSeg button[data-l="B1"]');await p.waitForTimeout(300);ok('nav : niveau B1',(await p.locator('#paneCours .lv').first().textContent())==='B1');
   await p.click('#nLib');await p.waitForTimeout(500);ok('nav : Bibliothèque affichée',await p.locator('#paneBib').isVisible()&&!(await p.locator('#paneCours').isVisible()));
@@ -141,6 +141,18 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.click('#nCours');await p.click('#cSeg button[data-k="read"]');await p.waitForTimeout(400);
   const box=await p.locator('#vfRead p').first().boundingBox();if(box)await p.mouse.click(box.x+20,box.y+12);await p.waitForTimeout(400);
   ok('bulle mot : ouverte au-dessus du texte',await p.locator('.vfwp:not([hidden])').count()===1);ok('nav v4 : sans erreur',errs.length===0,errs)}
+ // 6f. Paroles : la bonne chanson seulement, état affiché à l'avance
+ {const {p,errs}=await page(b,()=>{const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("lrclib.net/api/search")){const n=decodeURIComponent((u.match(/track_name=([^&]*)/)||[])[1]||"");
+    const body=/Entchen/.test(n)?[{trackName:"Alle meine Entchen",artistName:"Rolf Zuckowski",syncedLyrics:"[00:01.00] Alle meine Entchen",plainLyrics:"x"}]:/Hänschen/.test(n)?[{trackName:"Hänschen klein",plainLyrics:"Hänschen klein"}]:[{trackName:"Eine ganz andere Chanson",syncedLyrics:"[00:01.00] x"}];
+    return new Response(JSON.stringify(body),{status:200,headers:{"content-type":"application/json"}})}return of(u,o)}});
+  const vm=await p.evaluate(()=>[window.__vfVidMatch("Rolf Zuckowski - In der Weihnachtsbäckerei (Official)","Alle meine Entchen"),window.__vfVidMatch("Rolf Zuckowski – Alle meine Entchen | Kinderlieder","Alle meine Entchen")]);
+  ok('paroles : une autre chanson du même artiste est refusée pour l\'écoute Gemini',vm[0]===false&&vm[1]===true,vm);
+  if(await p.evaluate(()=>!!window.__vfLyState)){
+   await p.evaluate(pl=>localStorage.setItem("lt-playlists",pl),JSON.stringify(PL));await p.reload();await p.waitForTimeout(1200);
+   await p.click('#nKids');await p.waitForTimeout(300);await p.click('.prow');await p.waitForTimeout(1500);
+   const bs=await p.evaluate(()=>[...document.querySelectorAll('.vpl .plrow .vfly')].map(x=>x.textContent));
+   ok('paroles : état affiché avant d\'ouvrir (synchro / à caler / écoute Gemini)',bs[0]==="Paroles synchro"&&bs[1]==="Paroles · à caler"&&bs[2]==="Paroles : écoute Gemini",bs)}
+  ok('paroles (état) : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
