@@ -4801,13 +4801,11 @@ function setTab(t){tab=t;np.querySelectorAll(".nptabs button").forEach(b=>b.clas
 function closeMenu(){menuOpen=false;$("npMenu").hidden=true}
 function openMenu(){
   const c=view_();if(!c||!c.song)return;menuOpen=true;const m=$("npMenu");m.hidden=false;
-  const o=off();
+
   const ai=c.song.lyAi,sy=c.song.synced;
   m.innerHTML=`<small>Paroles · ${ai?"synchronisées par Gemini":sy?"synchronisées":"non synchronisées"}</small>
   <button data-a="ai">Synchroniser automatiquement</button>
   <button data-a="ed">Corriger les paroles</button>
-  <small>Décalage : ${o>0?"+":""}${o.toFixed(1).replace(".",",")} s · ou double tap sur une ligne</small>
-  <div class="row"><button data-a="o-">− 0,5 s</button><button data-a="o0">0</button><button data-a="o+">+ 0,5 s</button></div>
   <small>Traduction</small><div class="row"><select id="npLang">${Object.entries(window.__vfSongLangs||{}).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select><button data-a="tr" style="flex:none;padding:0 12px">Retraduire</button></div>
   <details class="npmore"><summary>Plus d'options</summary>
   <button data-a="rl">Chercher d'autres paroles</button>
@@ -4826,7 +4824,6 @@ $("npMenu").addEventListener("click",e=>{
   if(a==="rl"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}c.segs=[];c.song.lyOff=0;c.song.ytLy="";c.song.lyAi=false;c.song.trs={};c.song.lang="";c.song.langN="";trTried.delete(c.id+"|"+tgt());save(false);closeMenu();ui(true);window.__vfSongLyrics(c);return}
   if(a==="yt"){closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="tr"){if(S!==c){toast("Ouvre d'abord la chanson",false);closeMenu();return}window.__vfSongTr(c).then(()=>ui(true));closeMenu();npStat("Traduction en cours…");return}
-  if(a==="o-"||a==="o+"||a==="o0"){c.song.lyOff=a==="o0"?0:Math.round(((+c.song.lyOff||0)+(a==="o+"?0.5:-0.5))*10)/10;save(false);openMenu();ui(true);return}
   if(a==="lnk"){const id=ytIdOf($("npLnk").value);if(!id){toast("Lien YouTube non reconnu",false);return}c.song.yts=[id];save(false);closeMenu();start(c,{reload:true,yt:true});return}
   if(a==="pl"){plCur=c.song.pl.id;close();setView("kids");return}
 });
