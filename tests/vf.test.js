@@ -114,6 +114,16 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok('mouvement : barre d\'onglets fixe en bas',r.pos==='fixed'&&r.bottom<40,r);ok('mouvement : pilule sous l\'onglet actif',r.on&&r.dx<3,r);
   await p.click('#nHome');await p.waitForTimeout(400);await p.click('#fab');await p.waitForTimeout(600);
   ok('mouvement : feuille Démarrer ouverte',await p.locator('.vfsheet.on').isVisible());ok('mouvement : sans erreur',errs.length===0,errs)}
+ // 6c. Pochettes (beta) : titres sans image complétés, jamais d'image vide dans le Lecteur
+ if((process.argv[2]||'index')==='beta'){const IMG='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const {p,errs}=await page(b);await p.evaluate(img=>{window.__vfTrackArt=async t=>img},IMG);
+  await p.evaluate(pl=>localStorage.setItem("lt-playlists",pl),JSON.stringify(PL));await p.waitForTimeout(2600);
+  const got=await p.evaluate(()=>JSON.parse(localStorage.getItem("lt-playlists"))[0].tracks.map(t=>t.img));
+  ok('pochettes : titres de playlist complétés',got.every(x=>x&&x.startsWith('data:image/gif')),got);
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:9,trackName:"Hänschen klein",artistName:"X",artworkUrl100:"",previewUrl:"",trackTimeMillis:60000},{noAuto:true})});
+  await p.click('#nPlay');await p.waitForTimeout(700);
+  const src=await p.evaluate(()=>document.getElementById('sgImg').getAttribute('src')||'');
+  ok('pochettes : jamais d\'image vide dans le Lecteur',src.length>10,src.slice(0,40));ok('pochettes : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
