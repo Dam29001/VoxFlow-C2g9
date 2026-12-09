@@ -131,6 +131,16 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   if(await card.count()){await card.click();await p.waitForTimeout(800);ok('lecteur direct : plein écran ouvert depuis Découvrir',await p.locator('#np').isVisible());
    await p.click('#npDown');await p.waitForTimeout(700);ok('lecteur direct : retour sur Découvrir',await p.evaluate(()=>window.__vfView()==='home'))}
   else ok('lecteur direct : carte chanson trouvée',false);ok('lecteur direct : sans erreur',errs.length===0,errs)}
+ // 6e. Navigation v4 (beta) : Cours, Bibliothèque, Réglages en haut, bulle mot
+ if((process.argv[2]||'index')==='beta'){const {p,errs}=await page(b);
+  await p.click('#nCours');await p.waitForTimeout(500);ok('nav : Cours affiché',await p.locator('#paneCours').isVisible());
+  await p.click('#lSeg button[data-l="B1"]');await p.waitForTimeout(300);ok('nav : niveau B1',(await p.locator('#paneCours .lv').first().textContent())==='B1');
+  await p.click('#nLib');await p.waitForTimeout(500);ok('nav : Bibliothèque affichée',await p.locator('#paneBib').isVisible()&&!(await p.locator('#paneCours').isVisible()));
+  await p.click('#nSet');await p.waitForTimeout(500);ok('nav : Réglages depuis la barre du haut',await p.evaluate(()=>window.__vfView()==='settings'));
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:3,trackName:"Hänschen klein",artistName:"K",artworkUrl100:"",previewUrl:"",trackTimeMillis:60000},{noAuto:true});const S=window.__vfDbg().S;S.song.gmTried=true;S.segs=[{t:0,o:"Hänschen klein ging allein",tr:"Petit Jean"}]});
+  await p.click('#nCours');await p.click('#cSeg button[data-k="read"]');await p.waitForTimeout(400);
+  const box=await p.locator('#vfRead p').first().boundingBox();if(box)await p.mouse.click(box.x+20,box.y+12);await p.waitForTimeout(400);
+  ok('bulle mot : ouverte au-dessus du texte',await p.locator('.vfwp:not([hidden])').count()===1);ok('nav v4 : sans erreur',errs.length===0,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}

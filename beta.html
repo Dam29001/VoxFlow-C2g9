@@ -5396,7 +5396,7 @@ async function showWord(hit,el){
 }
 // npSub : un tap = mot ; deux taps rapides = synchronisation (comme avant)
 let pend=null,lastTap=0;
-document.addEventListener("click",e=>{
+document.addEventListener("click",e=>{if(window.__vfWordPop)return;
   const el=e.target.closest&&e.target.closest(ZONES);if(!el||e.target.closest("button,a,input,select,textarea"))return;
   if(window.getSelection&&String(window.getSelection()).length>1)return;
   const hit=wordAt(e.clientX,e.clientY);
@@ -5600,14 +5600,15 @@ function pill(box,sel){
   new ResizeObserver(sched).observe(box);
   sched();
 }
+window.__vfPill=pill;
 pill(document.querySelector(".btabs"),".btab");
 pill($$("libnav"),".lnb");
 pill($$("hpills"),"button");
 pill(document.querySelector("#np .nptabs"),"button");
 
 // ---------- sens du changement d'écran + cascade + petit retour haptique ----------
-const ORDER={home:0,dicta:.5,kids:1,chat:2,talk:2,history:3,transcribe:3.1,text:3.2,lessons:3.3,settings:4};
-const TAB={home:"nHome",kids:"nKids",chat:"nPlay",talk:"nPlay",settings:"nSet",history:"nLib",transcribe:"nLib",text:"nLib",lessons:"nLib"};
+const ORDER={home:0,dicta:.5,kids:1,chat:2,talk:2,cours:2.6,biblio:3,history:3,transcribe:3.1,text:3.2,lessons:3.3,settings:4};
+const TAB={home:"nHome",kids:"nKids",chat:"nPlay",talk:"nPlay",cours:"nCours",biblio:"nLib",settings:"nSet",history:"nLib",transcribe:"nLib",text:"nLib",lessons:"nLib"};
 let prev=window.__vfView?window.__vfView():"home";
 const CARDS=".hsec h3,.hcard,.kcard,.pcard,.tile,.prow,.plrow,.xrow,.crow,.sgl,.psec,.lsh,.songbox,.rh";
 function cascade(){
@@ -6026,8 +6027,8 @@ const $$=id=>document.getElementById(id);
 const np=$$("np");if(!np)return;
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NPAPI=()=>window.__vfNP||{};
-const TAPPABLE=".hcard,.rtile,.pcard,.kcard,.plrow,.prow,.tile,.xrow,.crow,.vfgrid button,#hres button";
-const ORIGIN="#pane7,#pane8,#hres,.vpl,.vfsheet";
+const TAPPABLE=".hcard,.rtile,.pcard,.kcard,.plrow,.prow,.tile,.xrow,.crow,.vfrow,.vfgrid button,#hres button";
+const ORIGIN="#pane7,#pane8,#hres,.vpl,.vfsheet,#paneBib,#paneCours";
 let tap=null; // dernière carte touchée : sa pochette et sa place
 document.addEventListener("pointerdown",e=>{const el=e.target.closest(TAPPABLE);if(!el||!el.closest(ORIGIN))return;
   const im=el.querySelector(".th img,.plimg,.vfmosa img,img");let r=null,src="";
@@ -6038,7 +6039,7 @@ document.addEventListener("pointerdown",e=>{const el=e.target.closest(TAPPABLE);
 
 // ---------- une chanson touchée dans Découvrir / Playlists : directement le lecteur plein écran ----------
 let cur=window.__vfView?window.__vfView():"home",back=null;
-const NAVBTN={home:"nHome",kids:"nKids",settings:"nSet",history:"nLib",transcribe:"nLib",text:"nLib",lessons:"nLib"};
+const NAVBTN={home:"nHome",kids:"nKids",biblio:"nLib",cours:"nCours",settings:"nSet",history:"nLib",transcribe:"nLib",text:"nLib",lessons:"nLib"};
 const nav=window.__vfNav;
 if(typeof nav==="function")window.__vfNav=function(v){const prev=cur;cur=v;const r=nav.apply(this,arguments);
   try{const c=window.__vfCurChat&&window.__vfCurChat();
@@ -6078,22 +6079,22 @@ np.addEventListener("touchstart",e=>{const el=e.target;if(el.closest("#npTx,#npM
   if(!el.closest(".nph,.npart,.npsub,.npinfo,.nptabs,.nplangs"))return;
   const p=e.touches[0];g={x:p.clientX,y:p.clientY,dx:0,dy:0,mode:"",cov:!!el.closest(".npart")}},{passive:true});
 np.addEventListener("touchmove",e=>{if(!g)return;const p=e.touches[0];g.dx=p.clientX-g.x;g.dy=p.clientY-g.y;
-  if(!g.mode){if(Math.abs(g.dy)>10&&Math.abs(g.dy)>Math.abs(g.dx)&&g.dy>0)g.mode="down";else if(g.cov&&Math.abs(g.dx)>12&&Math.abs(g.dx)>Math.abs(g.dy))g.mode="side";else return}
+  if(!g.mode){if(Math.abs(g.dy)>10&&Math.abs(g.dy)>Math.abs(g.dx)&&g.dy>0)g.mode="down";else return}
   if(g.mode==="down"){np.classList.add("vfdrag");const d=Math.max(0,g.dy);np.style.transform=`translate3d(0,${d}px,0) scale(${1-Math.min(d,400)/4000})`}
   else{const a=np.querySelector(".npart");a.style.transition="none";a.style.transform=`translate3d(${g.dx*.6}px,0,0) rotate(${g.dx/60}deg)`;a.style.opacity=String(1-Math.min(Math.abs(g.dx),240)/400)}
 },{passive:true});
-np.addEventListener("touchend",()=>{if(!g)return;const s=g;g=null;
+const npEnd=()=>{if(!g)return;const s=g;g=null;
   if(s.mode==="down"){np.classList.remove("vfdrag");if(s.dy>120){const b=$$("npDown");np.style.transform="";if(b)b.click()}else np.style.transform=""}
   else if(s.mode==="side"){const a=np.querySelector(".npart");a.style.transition="";a.style.transform="";a.style.opacity="";
     if(Math.abs(s.dx)>70){const next=s.dx<0;const b=$$(next?"npNext":"npPrev");if(b&&!b.disabled){a.classList.add(next?"vfout-l":"vfout-r");
       setTimeout(()=>{b.click();a.classList.remove("vfout-l","vfout-r");a.classList.add(next?"vfin-l":"vfin-r");setTimeout(()=>a.classList.remove("vfin-l","vfin-r"),420);try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}},200)}}}
-},{passive:true});
+};np.addEventListener("touchend",npEnd,{passive:true});np.addEventListener("touchcancel",npEnd,{passive:true});
 
 // ---------- mini lecteur : le tirer vers le haut l'ouvre ----------
 document.querySelectorAll("#npMini,#mp").forEach(m=>{let y=null,dy=0;
   m.addEventListener("touchstart",e=>{y=e.touches[0].clientY;dy=0},{passive:true});
   m.addEventListener("touchmove",e=>{if(y==null)return;dy=e.touches[0].clientY-y;if(dy<0){m.classList.add("vfdrag");m.style.transform=`translate3d(0,${Math.max(dy,-80)}px,0)`}},{passive:true});
-  m.addEventListener("touchend",()=>{m.classList.remove("vfdrag");m.style.transform="";if(dy<-50){m.click()}y=null},{passive:true});
+  const me=()=>{m.classList.remove("vfdrag");m.style.transform="";if(dy<-50){m.click()}y=null,dy=0};m.addEventListener("touchend",me,{passive:true});m.addEventListener("touchcancel",me,{passive:true});
 });
 
 // ---------- sous-titres visibles même avant la lecture ----------
@@ -6107,10 +6108,311 @@ function pre(){if(!sub||np.hidden)return;const o=sub.querySelector(".o");let box
 setInterval(pre,600);
 // ---------- astuce gestes : affichée une seule fois ----------
 let hinted=false;try{hinted=!!localStorage.getItem("vf-hint-np")}catch(e){}
-function hint(){if(hinted)return;hinted=true;try{localStorage.setItem("vf-hint-np","1")}catch(e){}
+function hint(){return;if(hinted)return;hinted=true;try{localStorage.setItem("vf-hint-np","1")}catch(e){}
   const a=np.querySelector(".npart");if(!a)return;const h=document.createElement("div");h.className="vfhint";h.textContent="Glisse la pochette pour changer de titre";
   a.parentNode.style.position="relative";a.parentNode.append(h);setTimeout(()=>h.remove(),3200)}
 new MutationObserver(()=>{if(!np.hidden)setTimeout(hint,900)}).observe(np,{attributes:true,attributeFilter:["hidden"]});
+})();
+</script>
+<style id="vfV4Css">
+/* ===================== VoxFlow v4 : navigation de streaming, Cours, Bibliothèque, pop-up mot ===================== */
+/* --- barre du bas : Découvrir · Playlists · Lecteur · Cours · Biblio ; Réglages passe en haut --- */
+.topbar #nSet{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:10px;background:transparent;color:var(--soft);padding:0}
+.topbar #nSet span{display:none}.topbar #nSet svg{width:20px;height:20px}
+.topbar #nSet.on{color:var(--gb)}
+/* --- Découvrir : plus de rubrique Enfants --- */
+.hsec:has(#hKids){display:none!important}
+/* --- vues ajoutées --- */
+.vfpane{animation:vfPaneUp .36s var(--ease) both}
+body[data-vfdir=r] .vfpane{animation-name:vfPaneR}body[data-vfdir=l] .vfpane{animation-name:vfPaneL}
+.vfh1{margin:12px 0 16px;font:700 32px/1.05 Figtree,Inter,system-ui,sans-serif;letter-spacing:-.025em}
+.vfseg{position:relative;display:flex;gap:4px;padding:4px;border-radius:12px;background:#121212;border:1px solid var(--line);margin-bottom:16px}
+.vfseg button{flex:1;height:36px;border-radius:9px;color:var(--mut);font-weight:600;font-size:14px;position:relative;z-index:1;background:transparent;border:0}
+.vfseg button.on{color:#fff}
+.vfseg .vfpill{background:var(--gf)!important;border-radius:9px!important;box-shadow:none!important}
+.vfseg small{font-weight:500;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
+.vflist{display:flex;flex-direction:column}
+.vfrow{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 0;border:0;background:transparent;color:var(--ink);text-align:left;border-bottom:1px solid var(--line)}
+.vfrow:last-child{border-bottom:0}
+.vfrow .cv{width:52px;height:52px;flex:none;border-radius:6px;object-fit:cover;background:#1a1a1a}
+.vfrow .cv.round{border-radius:50%}
+.vfrow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vfrow .tx b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vfrow .tx small{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vfrow .lv{flex:none;font-size:12px;font-weight:600;color:var(--gb);border:1px solid rgba(107,179,138,.35);border-radius:6px;padding:2px 6px}
+.vfrow svg.chev{width:18px;height:18px;color:var(--mut);flex:none}
+.vfempty{padding:40px 8px;text-align:center;color:var(--mut);font-size:15px;line-height:1.5}
+.vfempty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.vfsec{margin:28px 0 8px;font-size:20px;font-weight:700;letter-spacing:-.015em}
+.vfsec small{display:block;font-size:13px;font-weight:400;color:var(--mut);letter-spacing:0;margin-top:2px}
+/* --- Cours : niveau, suggestions, lecture --- */
+.vflevel{display:grid;grid-template-columns:repeat(4,1fr)}
+.vflevel button{font-size:15px}
+.vfread{font:400 21px/1.75 "Source Serif 4",Georgia,serif;color:#e9e9e9;padding:4px 0 24px;-webkit-user-select:none;user-select:none}
+.vfread p{margin:0 0 18px}
+.vfread .tr{display:block;font:400 15px/1.5 Figtree,Inter,system-ui,sans-serif;color:var(--mut);margin-top:4px}
+.vfread.notr .tr{display:none}
+.vfreadbar{display:flex;align-items:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.vfreadbar .rt{flex:1;min-width:0}
+.vfreadbar .rt b{display:block;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vfreadbar .rt small{font-size:13px;color:var(--mut)}
+.vfchipb{height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line2);background:transparent;color:var(--soft);font-size:13px;font-weight:600}
+.vfchipb.on{background:var(--gf);border-color:var(--gf);color:#fff}
+.vfsum{margin:0 0 20px;padding:16px;border-radius:14px;background:#121212;border:1px solid var(--line);font-size:15px;line-height:1.55;color:#ddd}
+.vfsum h4{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--gb)}
+.vfsum ul{margin:8px 0 0;padding-left:18px}.vfsum li{margin:2px 0}
+.vfsum .vfskl{height:12px;margin:8px 0}
+
+/* --- pop-up mot : petite bulle au-dessus du mot --- */
+.vfwp{position:fixed;z-index:9500;width:min(300px,calc(100vw - 24px));background:#1c1c1c;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.6);padding:12px 14px;transform-origin:var(--ox,50%) 100%;
+  transition:opacity .18s var(--ease),transform .26s var(--ease),scale .26s var(--ease)}
+.vfwp.below{transform-origin:var(--ox,50%) 0}
+.vfwp[data-st=in]{opacity:1;transform:none}
+.vfwp[data-st=out]{opacity:0;transform:translate3d(0,6px,0) scale(.92);pointer-events:none}
+@starting-style{.vfwp[data-st=in]{opacity:0;transform:translate3d(0,6px,0) scale(.92)}}
+.vfwp::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:#1c1c1c;border-right:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);transform:rotate(45deg)}
+.vfwp.below::after{bottom:auto;top:-6px;transform:rotate(225deg)}
+.vfwp .r1{display:flex;align-items:center;gap:10px}
+.vfwp .w{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.vfwp .pos{font-size:12px;color:var(--mut)}
+.vfwp .sp{flex:1}
+.vfwp .say{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--soft);background:transparent;border:0}
+.vfwp .say svg{width:18px;height:18px}
+.vfwp .def{height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(107,179,138,.5);background:transparent;color:var(--gb);font-size:13px;font-weight:700}
+.vfwp .def[aria-expanded=true]{background:var(--gf);border-color:var(--gf);color:#fff}
+.vfwp .tr{margin:6px 0 0;font-size:16px;color:#cfe8d9;min-height:22px}
+.vfwp .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s var(--ease-drawer)}
+.vfwp.open .more{grid-template-rows:1fr}
+.vfwp .more>div{overflow:hidden;opacity:0;transform:translate3d(0,-4px,0);transition:opacity .25s var(--ease) .05s,transform .3s var(--ease) .05s}
+.vfwp.open .more>div{opacity:1;transform:none}
+.vfwp .more p{margin:10px 0 0;font-size:14px;line-height:1.5;color:#d6d6d6}
+.vfwp .more p b{color:var(--gb);font-weight:600}
+.vfwp .vfskl{height:10px;margin:8px 0}
+::highlight(vfword2){background:rgba(64,145,104,.55);color:#fff}
+
+/* --- Lecteur : −15 s / +15 s dans la rangée de commandes --- */
+.np .npctl{justify-content:space-between}
+.np .npctl .vfsk15{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:rgba(255,255,255,.9);display:grid;place-items:center;position:relative;min-height:0;padding:0;font-size:0}
+.np .npctl .vfsk15 svg{width:28px;height:28px}
+.np .npctl .vfsk15 i{position:absolute;inset:0;display:grid;place-items:center;font:700 10px/1 Figtree,Inter,sans-serif;font-style:normal;padding-top:2px}
+.np .npctl .sm{display:none}
+.np .npskip{display:none}
+/* le geste « tirer vers le bas » part de l'en-tête ou de la pochette */
+.np .nph,.np .npart{touch-action:none}
+
+/* --- menu ☰ : nouveau chat en premier, le reste rangé --- */
+.drawer{width:min(88vw,340px)!important;padding:0!important}
+.drawer .dhead{padding:16px 16px 8px!important}
+.drawer .dhead b{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.drawer .dnew{display:flex!important;flex-direction:column;gap:4px;padding:8px 16px 12px!important}
+.drawer #dnewc{height:48px;justify-content:center;border-radius:12px!important;background:var(--gf)!important;color:#fff!important;font-size:15px;font-weight:700;border:0!important;gap:8px}
+.drawer #dnewc svg{color:#fff}
+.vfmore{margin-top:4px}
+.vfmore summary{list-style:none;display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 4px;color:var(--soft);font-size:14px;font-weight:600;cursor:pointer}
+.vfmore summary::-webkit-details-marker{display:none}
+.vfmore summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .25s var(--ease);margin-right:6px}
+.vfmore[open] summary::after{transform:rotate(225deg)}
+.drawer .dhead b{font-family:Figtree,Inter,system-ui,sans-serif}
+.vfmore .dbtn{height:40px;border-radius:10px!important;background:transparent!important;border:0!important;justify-content:flex-start;padding:0 8px!important;color:var(--soft)!important;font-size:14px}
+.vfmore[open]>.dbtn{animation:vfItem .3s var(--ease) both}
+.drawer .dlabel{padding:16px 16px 6px!important;font-size:13px!important;font-weight:600!important;color:var(--mut)!important;text-transform:none!important;letter-spacing:0!important}
+.drawer .dlist{padding:0 8px 24px!important}
+.drawer .prow .pt{font-weight:600;font-size:14px}
+.drawer .crow{min-height:48px;border-radius:10px;padding-right:4px}
+.drawer .crow.cur{background:#1a1a1a!important;box-shadow:inset 3px 0 0 var(--gb)}
+.drawer .crow .ct span{font-size:14px;font-weight:500}
+.drawer .crow .ct small{font-size:12px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.vfwp,.vfwp .more,.vfwp .more>div{transition:none}}
+</style>
+<script id="vfV4Js">
+(function(){
+"use strict";
+window.__vfWordPop=true;
+const $$=id=>document.getElementById(id);
+const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+const ICO={cours:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>',
+  spk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+  fwd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>'};
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ======================= données enregistrées =======================
+function chats(){let P=[];try{P=JSON.parse(localStorage.getItem("pt-proj")||"[]")}catch(e){}const out=[];P.forEach(p=>(p.chats||[]).forEach(c=>out.push({c,p})));return out}
+const cover=c=>(c.song&&c.song.img)||c.art||(c.vid&&c.vid.type==="yt"&&c.vid.id?`https://i.ytimg.com/vi/${c.vid.id}/hqdefault.jpg`:"")||(window.__vfGenCover?window.__vfGenCover(c.title):"");
+const when=t=>{try{return new Date(t).toLocaleDateString("fr-CH",{day:"numeric",month:"short"})}catch(e){return ""}};
+function openSaved(id){const f=window.find&&find(id);if(!f)return;try{window.__vfTapOpen=Date.now()}catch(e){}openChat(f.c,f.p);
+  if(f.c.song)setTimeout(()=>{try{window.__vfNP.open()}catch(e){}},60)}
+
+// ======================= vues ajoutées (Cours, Bibliothèque) =======================
+const wrap=$$("pane1").parentNode;
+function pane(id){const d=document.createElement("div");d.id=id;d.className="vfpane";d.hidden=true;wrap.insertBefore(d,$$("pane1"));return d}
+const PB=pane("paneBib"),PC=pane("paneCours");
+let mine=null; // "biblio" | "cours" | null
+function show(v){mine=v;try{setView(v)}catch(e){}}
+
+// bouton Cours dans la barre du bas, Réglages dans la barre du haut
+const bt=document.querySelector(".btabs");const nLib=$$("nLib"),nSet=$$("nSet"),nPlay=$$("nPlay");
+const nC=document.createElement("button");nC.className="btab";nC.id="nCours";nC.setAttribute("role","tab");nC.innerHTML=ICO.cours+"<span>Cours</span>";
+if(bt&&nLib)bt.insertBefore(nC,nLib);
+const tb=document.querySelector(".topbar");if(tb&&nSet){nSet.classList.remove("btab");nSet.classList.add("ic");nSet.setAttribute("aria-label","Réglages");tb.append(nSet)}
+nC.addEventListener("click",()=>show("cours"));
+if(nLib)nLib.addEventListener("click",e=>{e.stopImmediatePropagation();show("biblio")},true);
+
+const nav=window.__vfNav;
+if(typeof nav==="function")window.__vfNav=function(v){const r=nav.apply(this,arguments);
+  const isB=v==="biblio",isC=v==="cours";if(!isB&&!isC)mine=null;
+  PB.hidden=!isB;PC.hidden=!isC;
+  if(isB||isC){$$("libnav").hidden=true;document.querySelectorAll(".btabs .btab").forEach(b=>b.classList.remove("on"));(isB?nLib:nC).classList.add("on");
+    const ct=$$("ctitle");if(ct){ct.value=isB?"Bibliothèque":"Cours";ct.readOnly=true}
+    document.body.classList.add("vfbt");document.body.dataset.vfv=v;
+    if(isB)renderBib();else renderCours()}
+  if(nSet)nSet.classList.toggle("on",v==="settings");
+  return r};
+
+// ======================= Bibliothèque : Chansons · Podcasts · Dictaphone =======================
+let bTab="songs";
+function kindOf(c){return c.song?"songs":c.kind==="podcast"?"pods":(c.dicta||/Tonie|Dictée/.test(c.title||""))?"dicta":(c.vid?"pods":"dicta")}
+function renderBib(){
+  const all=chats().filter(({c})=>c.song||c.text||(c.segs&&c.segs.length)||c.kind==="podcast"||c.dicta);
+  const by={songs:[],pods:[],dicta:[]};all.forEach(x=>by[kindOf(x.c)].push(x));Object.values(by).forEach(a=>a.sort((a,b)=>(b.c.at||0)-(a.c.at||0)));
+  const tabs=[["songs","Chansons"],["pods","Podcasts"],["dicta","Dictaphone"]];
+  const list=by[bTab];
+  const sub={songs:x=>x.c.song.artist||"",pods:x=>[x.p&&x.p.name!=="Mes projets"?x.p.name:"",when(x.c.at)].filter(Boolean).join(" · "),dicta:x=>when(x.c.at)+(x.c.text?" · "+x.c.text.split(/\s+/).length+" mots":"")};
+  const empty={songs:["Aucune chanson","Touche une chanson dans Découvrir ou Playlists : elle sera rangée ici."],pods:["Aucun podcast","Cherche un podcast dans Découvrir ou dans Cours."],dicta:["Aucune dictée","Le micro vert de Découvrir enregistre une histoire ou une Tonie."]};
+  PB.innerHTML=`<h1 class="vfh1">Bibliothèque</h1><div class="vfseg" id="bSeg">${tabs.map(([k,n])=>`<button data-k="${k}" class="${k===bTab?"on":""}">${n}<small>${by[k].length}</small></button>`).join("")}</div>`+
+    (list.length?`<div class="vflist">${list.map(x=>`<button class="vfrow" data-id="${esc(x.c.id)}"><img class="cv${bTab==="dicta"?" round":""}" src="${esc(cover(x.c))}" alt="" loading="lazy"><span class="tx"><b>${esc(x.c.song?x.c.song.title:x.c.title)}</b><small>${esc(sub[bTab](x))}</small></span>${CHEV}</button>`).join("")}</div>`
+      :`<div class="vfempty"><b>${empty[bTab][0]}</b>${empty[bTab][1]}</div>`);
+  if(window.__vfPill)window.__vfPill($$("bSeg"),"button");
+  if(!RM)PB.querySelectorAll(".vfrow").forEach((r,i)=>{if(i<12){r.style.setProperty("--i",i);r.classList.add("vfst");setTimeout(()=>r.classList.remove("vfst"),1200)}});
+}
+PB.addEventListener("click",e=>{const s=e.target.closest("#bSeg button");if(s){bTab=s.dataset.k;renderBib();return}
+  const r=e.target.closest(".vfrow[data-id]");if(r)openSaved(r.dataset.id)});
+
+// ======================= Cours : niveau → suggestions, Lecture, Résumé =======================
+const LV={
+ A1:{pods:[["Coffee Break German","Leçons courtes, explications en anglais"],["Deutsch – warum nicht?","Cours de la Deutsche Welle, pas à pas"],["GermanPod101","Dialogues du quotidien"]],
+     songs:[["Alle meine Entchen","Kinderlieder"],["Hänschen klein","Kinderlieder"],["Bruder Jakob","Kinderlieder"],["Kopf, Schulter, Knie und Fuß","Kinderlieder"]]},
+ A2:{pods:[["Slow German","Sujets du quotidien, débit lent"],["Easy German","Interviews dans la rue, sous-titrées"],["Gute Nacht Geschichten","Histoires du soir"]],
+     songs:[["Der Mond ist aufgegangen","Kinderlieder"],["Weißt du, wie viel Sternlein stehen","Kinderlieder"],["In der Weihnachtsbäckerei","Rolf Zuckowski"],["Laterne, Laterne","Kinderlieder"]]},
+ B1:{pods:[["Langsam gesprochene Nachrichten","Actualités de la DW, lues lentement"],["Easy German","Discussions et expressions courantes"],["Auf Deutsch gesagt","Conversations sur la langue"]],
+     songs:[["99 Luftballons","Nena"],["Chöre","Mark Forster"],["Auf uns","Andreas Bourani"]]},
+ B2:{pods:[["Tagesschau in 100 Sekunden","Journal télévisé en bref"],["Der Tag","Deutschlandfunk, l'actualité du jour"],["Zeit Verbrechen","Récits de faits divers"]],
+     songs:[["Haus am See","Peter Fox"],["Mensch","Herbert Grönemeyer"],["Gewinner","Clueso"]]}};
+let lvl="A1",cTab="sugg",showTr=true;try{lvl=localStorage.getItem("vf-level")||"A1"}catch(e){}
+function curChat(){try{return window.__vfCurChat&&window.__vfCurChat()}catch(e){return null}}
+function readText(c){if(!c)return [];if(c.segs&&c.segs.length)return c.segs.map(x=>({o:x.o||"",tr:x.tr||""}));
+  const o=String(c.text||"").split(/(?<=[.!?…])\s+|\n+/).filter(s=>s.trim());const t=String(c.trans||"").split(/(?<=[.!?…])\s+|\n+/).filter(s=>s.trim());
+  return o.map((s,i)=>({o:s,tr:o.length===t.length?t[i]:""}))}
+function renderCours(){
+  const tabs=[["sugg","Suggestions"],["read","Lecture"]];
+  let h=`<h1 class="vfh1">Cours</h1><div class="vfseg" id="cSeg">${tabs.map(([k,n])=>`<button data-k="${k}" class="${k===cTab?"on":""}">${n}</button>`).join("")}</div>`;
+  if(cTab==="sugg"){
+    h+=`<div class="vfseg vflevel" id="lSeg">${Object.keys(LV).map(k=>`<button data-l="${k}" class="${k===lvl?"on":""}">${k}</button>`).join("")}</div>`;
+    const L=LV[lvl];
+    h+=`<div class="vfsec">Podcasts<small>Avec transcription et résumé</small></div><div class="vflist">${L.pods.map(([n,d])=>`<button class="vfrow" data-q="${esc(n)}" data-k="pod"><img class="cv" src="${esc(window.__vfGenCover?window.__vfGenCover(n):"")}" alt=""><span class="tx"><b>${esc(n)}</b><small>${esc(d)}</small></span><span class="lv">${lvl}</span>${CHEV}</button>`).join("")}</div>`;
+    h+=`<div class="vfsec">Chansons<small>Paroles synchronisées et traduites</small></div><div class="vflist">${L.songs.map(([n,a])=>`<button class="vfrow" data-q="${esc(n+" "+a)}" data-k="song"><img class="cv" src="${esc(window.__vfGenCover?window.__vfGenCover(n):"")}" alt=""><span class="tx"><b>${esc(n)}</b><small>${esc(a)}</small></span><span class="lv">${lvl}</span>${CHEV}</button>`).join("")}</div>`;
+  }else{
+    const c=curChat();const lines=readText(c);const isPod=c&&!c.song&&(c.kind==="podcast"||c.vid);
+    if(!lines.length)h+=`<div class="vfempty"><b>Rien à lire pour l'instant</b>Ouvre un podcast ou une chanson : son texte s'affiche ici, sans rien autour. Touche un mot pour sa traduction.</div>`;
+    else{
+      h+=`<div class="vfreadbar"><span class="rt"><b>${esc(c.song?c.song.title:c.title)}</b><small>${esc(c.song?c.song.artist:"Podcast")} · touche un mot</small></span><button class="vfchipb${showTr?" on":""}" id="rTr">Traduction</button>${isPod?`<button class="vfchipb" id="rSum">Résumé</button>`:""}</div>`;
+      h+=`<div id="rSumBox"></div><div class="vfread${showTr?"":" notr"}" id="vfRead">${lines.map(x=>`<p>${esc(x.o)}${x.tr?`<span class="tr">${esc(x.tr)}</span>`:""}</p>`).join("")}</div>`;
+    }
+  }
+  PC.innerHTML=h;
+  if(window.__vfPill){window.__vfPill($$("cSeg"),"button");if($$("lSeg"))window.__vfPill($$("lSeg"),"button")}
+  const sb=$$("rSumBox"),c=curChat();if(sb&&c&&sumCache[c.id])sb.innerHTML=sumHtml(sumCache[c.id]);
+  if(!RM)PC.querySelectorAll(".vfrow,.vfread p").forEach((r,i)=>{if(i<14){r.style.setProperty("--i",i);r.classList.add("vfst");setTimeout(()=>r.classList.remove("vfst"),1200)}});
+}
+function goSearch(q){try{setView("home")}catch(e){}const hq=$$("hq");if(!hq)return;hq.value=q;hq.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));window.scrollTo(0,0)}
+// résumé : seulement pour les podcasts
+let sumCache={};try{sumCache=JSON.parse(localStorage.getItem("vf-sums")||"{}")}catch(e){}
+const sumHtml=o=>`<div class="vfsum"><h4>Résumé · niveau ${esc(lvl)}</h4>${esc(o.sum||"")}${o.mots&&o.mots.length?`<ul>${o.mots.map(m=>`<li><b>${esc(m.de||"")}</b> · ${esc(m.fr||"")}</li>`).join("")}</ul>`:""}</div>`;
+async function doSum(){const c=curChat();const box=$$("rSumBox");if(!c||!box)return;
+  if(sumCache[c.id]){box.innerHTML=box.innerHTML?"":sumHtml(sumCache[c.id]);return}
+  box.innerHTML='<div class="vfsum"><h4>Résumé</h4><div class="vfskl"></div><div class="vfskl" style="width:80%"></div><div class="vfskl" style="width:60%"></div></div>';
+  try{const txt=readText(c).map(x=>x.o).join(" ").slice(0,12000);
+    const o=await gem(`German podcast transcript below. For a French-speaking learner at CEFR level ${lvl}: 1) summarize it in simple French in 3-4 sentences, 2) list 6 useful German words or expressions from it with their French translation. Return ONLY JSON {"sum":"…","mots":[{"de":"…","fr":"…"}]}.\nTranscript:\n${txt}`,"default");
+    sumCache[c.id]=o;try{localStorage.setItem("vf-sums",JSON.stringify(sumCache))}catch(e){}box.innerHTML=sumHtml(o)}
+  catch(e){box.innerHTML=`<div class="vfsum">${esc(e.message||"Résumé impossible")}</div>`}}
+PC.addEventListener("click",e=>{
+  const s=e.target.closest("#cSeg button");if(s){cTab=s.dataset.k;renderCours();return}
+  const l=e.target.closest("#lSeg button");if(l){lvl=l.dataset.l;try{localStorage.setItem("vf-level",lvl)}catch(_){}renderCours();return}
+  const r=e.target.closest(".vfrow[data-q]");if(r){goSearch(r.dataset.q);return}
+  if(e.target.closest("#rTr")){showTr=!showTr;e.target.closest("#rTr").classList.toggle("on",showTr);$$("vfRead").classList.toggle("notr",!showTr);return}
+  if(e.target.closest("#rSum")){doSum();return}});
+
+// ======================= Gemini =======================
+async function gem(prompt,tier){
+  if(!window.__ltGeminiSample)throw new Error("Gemini indisponible");
+  let k="";try{k=localStorage.getItem("lt-gemini-key")||""}catch(e){}
+  if(!k)throw new Error("Ajoute ta clé Gemini dans Réglages");
+  const r=await window.__ltGeminiSample(prompt,{modelTier:tier||"quick",json:true,relaxed:true});
+  const t=r&&r.text||"";return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}
+
+// ======================= pop-up mot : au-dessus du mot, sobre, « Déf » l'agrandit =======================
+const ZONES="#vfRead,#dO,#dT,#dList,#npSub .o,#npSub .t,#npSub .vfpre,#out,#tr";
+function wordAt(x,y){let r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset)}}
+  if(!r||!r.startContainer||r.startContainer.nodeType!==3)return null;const n=r.startContainer,t=n.textContent;let a=r.startOffset,b=a;const W=ch=>/[\p{L}\p{N}'’-]/u.test(ch);
+  if(a>=t.length||!W(t[a])){if(a>0&&W(t[a-1]))a--,b=a;else return null}while(a>0&&W(t[a-1]))a--;while(b<t.length&&W(t[b]))b++;
+  const w=t.slice(a,b).replace(/^['’-]+|['’-]+$/g,"");if(!w||/^\d+$/.test(w))return null;const rg=document.createRange();rg.setStart(n,a);rg.setEnd(n,b);
+  let s0=a,s1=b;while(s0>0&&!/[.!?…\n]/.test(t[s0-1]))s0--;while(s1<t.length&&!/[.!?…\n]/.test(t[s1]))s1++;
+  return {w,rg,sent:t.slice(s0,Math.min(t.length,s1+1)).trim().slice(0,300)}}
+function tLang(el){if(el.closest("#dO,#dT,#dList")){const v=$$("dDst")&&$$("dDst").value;if(v)return v}if(el.closest("#npSub")&&window.__vfSongDst)return window.__vfSongDst();const c=curChat();return (c&&c.dst)||"fr"}
+const pop=document.createElement("div");pop.className="vfwp";pop.hidden=true;pop.setAttribute("role","dialog");document.body.append(pop);
+const wcache={};let curHit=null;
+function place(){if(!curHit||pop.hidden)return;const r=curHit.rg.getBoundingClientRect();if(!r.width&&!r.height){closePop();return}
+  const W=pop.offsetWidth,H=pop.offsetHeight,cx=r.left+r.width/2;let left=Math.max(12,Math.min(innerWidth-W-12,cx-W/2));
+  const below=r.top-H-12<56;pop.classList.toggle("below",below);
+  pop.style.left=left+"px";pop.style.top=(below?r.bottom+10:r.top-H-10)+"px";const ax=Math.max(16,Math.min(W-16,cx-left));pop.style.setProperty("--ax",ax+"px");pop.style.setProperty("--ox",ax+"px")}
+function closePop(){if(pop.hidden)return;pop.dataset.st="out";try{CSS.highlights&&CSS.highlights.delete("vfword2")}catch(e){}setTimeout(()=>{if(pop.dataset.st==="out")pop.hidden=true},260);curHit=null}
+function speak(w,lang){try{const u=new SpeechSynthesisUtterance(w);if(lang)u.lang=lang;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+async function openPop(hit,el){
+  curHit=hit;const T=tLang(el),TN=(window.__vfSongLangs||{})[T]||["Français","French"];const key=hit.w.toLowerCase()+"|"+T+"|"+hit.sent.slice(0,80);
+  try{if(window.Highlight&&CSS.highlights)CSS.highlights.set("vfword2",new Highlight(hit.rg))}catch(e){}
+  pop.classList.remove("open");pop.innerHTML=`<div class="r1"><span class="w">${esc(hit.w)}</span><span class="pos" id="vpPos"></span><span class="sp"></span><button class="say" id="vpSay" aria-label="Écouter">${ICO.spk}</button><button class="def" id="vpDef" aria-expanded="false">Déf</button></div><p class="tr" id="vpTr"><span class="vfskl" style="display:block;width:55%"></span></p><div class="more"><div id="vpMore"></div></div>`;
+  pop.hidden=false;pop.dataset.st="";place();void pop.offsetWidth;pop.dataset.st="in";
+  let lang="";$$("vpSay").onclick=()=>speak(hit.w,lang);
+  $$("vpDef").onclick=async()=>{const b=$$("vpDef"),m=$$("vpMore");const open=!pop.classList.contains("open");pop.classList.toggle("open",open);b.setAttribute("aria-expanded",String(open));setTimeout(place,10);setTimeout(place,360);
+    if(!open||m.dataset.done)return;m.innerHTML='<div class="vfskl"></div><div class="vfskl" style="width:75%"></div>';
+    try{const o=wcache[key+"|d"]||(wcache[key+"|d"]=await gem(`Explain the word "${hit.w}" as used in: "${hit.sent}". Answer in simple French for a learner: a short definition (1-2 sentences), what it means exactly here, and one short example in the word's own language with its French translation. Return ONLY JSON {"def":"…","ici":"…","ex":"…","exFr":"…"}.`,"default"));
+      if(!m.isConnected)return;m.innerHTML=`<p><b>Définition</b> · ${esc(o.def||"")}</p>${o.ici?`<p><b>Ici</b> · ${esc(o.ici)}</p>`:""}${o.ex?`<p><b>Exemple</b> · ${esc(o.ex)}${o.exFr?` (${esc(o.exFr)})`:""}</p>`:""}`;m.dataset.done="1";setTimeout(place,20)}
+    catch(e){m.innerHTML=`<p>${esc(e.message||"Erreur Gemini")}</p>`}};
+  try{const o=wcache[key]||(wcache[key]=await gem(`Word "${hit.w}" in the sentence: "${hit.sent}". Give its translation into ${TN[1]} as used in THIS sentence (1-4 words), its part of speech in French (with der/die/das for German nouns) and the BCP-47 code of the word's language. Return ONLY JSON {"tr":"…","pos":"…","lang":"de-DE"}.`));
+    if(curHit!==hit)return;lang=o.lang||"";$$("vpTr").textContent=o.tr||"";$$("vpPos").textContent=o.pos||"";place()}
+  catch(e){if(curHit===hit){$$("vpTr").textContent=e.message||"Erreur Gemini";place()}}}
+// passe avant l'ancienne feuille du bas ; le double tap sur le sous-titre reste la synchro
+let pend=null,lastTap=0;
+window.addEventListener("click",e=>{
+  if(e.target.closest(".vfwp"))return;
+  const el=e.target.closest&&e.target.closest(ZONES);
+  if(!el||e.target.closest("button,a,input,select,textarea")){if(!pop.hidden&&!e.target.closest(".vfwp"))closePop();return}
+  if(window.getSelection&&String(window.getSelection()).length>1)return;
+  const hit=wordAt(e.clientX,e.clientY);
+  if(el.closest("#npSub")){const now=Date.now();clearTimeout(pend);if(now-lastTap<330){lastTap=0;closePop();return}lastTap=now;if(hit)pend=setTimeout(()=>openPop(hit,el),340);return}
+  e.stopPropagation();if(hit)openPop(hit,el);else closePop()},true);
+addEventListener("scroll",()=>{if(!pop.hidden)place()},{passive:true,capture:true});
+addEventListener("resize",place);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePop()});
+
+// ======================= Lecteur : −15 s / +15 s à côté de lecture =======================
+function skipBtns(){const ctl=document.querySelector("#np .npctl"),b=$$("npB15"),f=$$("npF15"),pp=$$("npPP");if(!ctl||!b||!f||!pp||b.classList.contains("vfsk15"))return;
+  b.classList.add("vfsk15");f.classList.add("vfsk15");b.innerHTML=ICO.back+"<i>15</i>";f.innerHTML=ICO.fwd+"<i>15</i>";
+  ctl.insertBefore(b,$$("npPrev")||pp);ctl.insertBefore(f,($$("npNext")||pp).nextSibling)}
+skipBtns();
+
+// ======================= menu ☰ : Nouveau chat d'abord, le reste dans « Plus » =======================
+function tidyDrawer(){const dn=$$("dnew");if(!dn)return;let d=dn.querySelector(".vfmore");if(!d){d=document.createElement("details");d.className="vfmore";d.innerHTML="<summary>Plus</summary>";dn.append(d)}
+  ["dnewp","dles","dinst","dexp","gkey","dpref"].forEach(id=>{const b=$$(id);if(b&&b.parentNode!==d)d.append(b)});
+  const lab=document.querySelector("#drawer .dlabel");if(lab)lab.textContent="Mes conversations"}
+tidyDrawer();const mn=$$("menu");if(mn)mn.addEventListener("click",()=>setTimeout(tidyDrawer,0));
+
+// ======================= pochettes : chansons enregistrées sans image (correctif) =======================
+setTimeout(async()=>{if(!window.__vfTrackArt||!navigator.onLine)return;let n=0;
+  for(const {c} of chats()){if(n>=20)break;if(!c.song||c.song.img||!c.song.title)continue;n++;
+    try{const u=await window.__vfTrackArt({title:c.song.title,artist:c.song.artist||"",spid:c.song.spotify||""});const f=window.find&&find(c.id);if(u&&f&&f.c.song){f.c.song.img=u}}catch(e){}}
+  if(n)try{save(false)}catch(e){}},2500);
 })();
 </script>
 </body>
