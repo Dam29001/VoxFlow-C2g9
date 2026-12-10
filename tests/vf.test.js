@@ -96,30 +96,39 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
  // 12. Paroles : jamais celles d'une autre chanson du même artiste ; anciennes paroles revérifiées une fois
  {const {p,errs}=await page(b,()=>{window.__q=[];window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/get"))return new Response("{}",{status:404});
     if(u.includes("lrclib.net/api/search")){window.__q.push(u);const wrong={trackName:"Wir wollen eine Reise machen",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:05.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:09.00] Wer will mit?"};
-      const right={trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit, wir laufen mit"};
+      const right={trackName:"1, 2, 3 im Hopsaschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Hopsaschritt\n[00:08.00] Läuft die Zeit, wir laufen mit"};
       return new Response(JSON.stringify(window.__right?[wrong,right]:[wrong]),{status:200})}return new Response("{}",{status:404})}});
-  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4242,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
+  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4242,trackName:"1, 2, 3 im Hopsaschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
   const ly=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o).join(" / "));
   await open();await p.waitForTimeout(1500);ok('paroles : autre chanson du même artiste refusée',!/Madrid/.test(await ly()),await ly());
   // ancienne chanson enregistrée avec de mauvaises paroles (format v1) : revérifiée à l'ouverture
   await p.evaluate(()=>{const S=window.__vfDbg().S;S.segs=[{t:5,o:"Wir wollen eine Reise machen, die geht nach Madrid",tr:""}];S.song.v=1;S.song.src="lrclib";S.song.noLy=false;window.__right=1});
-  await open();await p.waitForTimeout(1500);ok('paroles : ancienne erreur corrigée à la réouverture',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly());
-  ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Sauseschritt");
+  await open();await p.waitForTimeout(1500);ok('paroles : ancienne erreur corrigée à la réouverture',/Hopsaschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly());
+  ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Hopsaschritt");
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
  // 12b. Paroles enregistrées d'une autre chanson (transcription Gemini ou synchro IA) : revérifiées et remplacées
- {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Sauseschritt\n[00:08.00] Läuft die Zeit"},{trackName:"1, 2, 3 im Sauseschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:08.00] Wer will mit?"}]),{status:200});return new Response("{}",{status:404})}});
-  const r=await p.evaluate(()=>[window.__vfLyHasTitle([{o:"Wir wollen eine Reise machen, die geht nach Madrid"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"Eins, zwei, drei im Sauseschritt"}],"1, 2, 3 im Sauseschritt - Originalversion"),window.__vfLyHasTitle([{o:"la la"}],"Ja")]);
+ {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Hopsaschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Hopsaschritt\n[00:08.00] Läuft die Zeit"},{trackName:"1, 2, 3 im Hopsaschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:08.00] Wer will mit?"}]),{status:200});return new Response("{}",{status:404})}});
+  const r=await p.evaluate(()=>[window.__vfLyHasTitle([{o:"Wir wollen eine Reise machen, die geht nach Madrid"}],"1, 2, 3 im Hopsaschritt - Originalversion"),window.__vfLyHasTitle([{o:"Eins, zwei, drei im Hopsaschritt"}],"1, 2, 3 im Hopsaschritt - Originalversion"),window.__vfLyHasTitle([{o:"la la"}],"Ja")]);
   ok('paroles : mot du titre absent = autre chanson',r[0]===false&&r[1]===true&&r[2]===true,r);
-  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4243,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
+  const open=()=>p.evaluate(()=>window.__vfOpenSong({trackId:4243,trackName:"1, 2, 3 im Hopsaschritt - Originalversion",artistName:"Detlev Jöcker",artworkUrl100:"x",previewUrl:"",trackTimeMillis:143000},{noAuto:true}));
   const ly=()=>p.evaluate(()=>window.__vfDbg().S.segs.map(x=>x.o).join(" / "));
-  for(const [lab,set] of [["transcription Gemini",{src:"gemini",lyAi:true,timesBy:"gemini",ytLy:"BADVID"}],["synchro IA sur LRCLIB",{src:"lrclib",lyAi:true,timesBy:"gemini",gmTried:true}],["fiche LRCLIB mal étiquetée (v2)",{src:"lrclib",lyAi:false,v:2,lyTrack:"1, 2, 3 im Sauseschritt"}]]){
+  for(const [lab,set] of [["transcription Gemini",{src:"gemini",lyAi:true,timesBy:"gemini",ytLy:"BADVID"}],["synchro IA sur LRCLIB",{src:"lrclib",lyAi:true,timesBy:"gemini",gmTried:true}],["fiche LRCLIB mal étiquetée (v2)",{src:"lrclib",lyAi:false,v:2,lyTrack:"1, 2, 3 im Hopsaschritt"}]]){
    if(/mal étiquetée/.test(lab)&&!String(await p.evaluate(()=>String(window.__vfLyRecheck))).includes(">=3"))continue; // correctif v3 pas encore passé de beta à index
    await open();await p.waitForTimeout(800);
    await p.evaluate(set=>{const S=window.__vfDbg().S;S.segs=[{t:5,o:"Wir wollen eine Reise machen, die geht nach Madrid",tr:""},{t:9,o:"Wer will mit?",tr:""}];Object.assign(S.song,{v:1,synced:true,lyTrack:""},set)},set);
-   await open();await p.waitForTimeout(1200);ok('paroles ('+lab+') : mauvaises paroles remplacées',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly())}
+   await open();await p.waitForTimeout(1200);ok('paroles ('+lab+') : mauvaises paroles remplacées',/Hopsaschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly())}
   ok('paroles : vidéo fautive écartée',(await p.evaluate(()=>window.__vfDbg().S.song.ytBad||[])).includes("BADVID"));
   ok('paroles 12b : sans erreur',errs.length===0,errs)}
+ // 12d. Paroles vérifiées intégrées (Sauseschritt) : remplacent des paroles enregistrées fausses, même en v3
+ {const {p,errs}=await page(b);
+  const has=await p.evaluate(()=>document.documentElement.outerHTML.includes('LY_KNOWN'));
+  if(has){const r=await p.evaluate(async()=>{const c=window.__vfSongPrep({trackId:4243,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",trackTimeMillis:143000});
+     c.segs=[{t:4,o:"Wir wollen eine Reise machen, die geht nach Madrid"}];Object.assign(c.song,{src:"lrclib",v:3,lyTrack:"1, 2, 3 im Sauseschritt",gmTried:true});
+     const c2=window.__vfSongPrep({trackId:4243,trackName:"1, 2, 3 im Sauseschritt - Originalversion",artistName:"Detlev Jöcker",trackTimeMillis:143000});
+     await window.__vfSongLyrics(c2).catch(()=>{});return {n:c2.segs.length,first:(c2.segs[0]||{}).o,src:c2.song.src,again:(window.__vfSongPrep({trackId:4243,trackName:"x",artistName:"y"}).segs||[]).length}});
+   ok('paroles vérifiées : Sauseschritt remplacé par le bon texte (30 lignes) et gardé',r.n===30&&r.first==="Eins, zwei, drei im Sauseschritt"&&r.src==="voxflow"&&r.again===30,r);
+   ok('paroles vérifiées : sans erreur',errs.length===0,errs)}}
  // 12c. Lecteur pendant la lecture : garde toute la largeur (bug : classe « vfplay » partagée avec le bouton rond des cartes)
  {const {p,errs}=await page(b);
   await p.evaluate(()=>{window.__vfOpenSong({trackId:77,trackName:"Test",artistName:"X",artworkUrl100:"",previewUrl:"",trackTimeMillis:60000},{noAuto:true});window.__vfNP.open();

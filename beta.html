@@ -3883,8 +3883,13 @@ function lyHasTitle(segs,title){const w=nTok(title).filter(x=>x.length>=5&&!/^(v
 window.__vfLyHasTitle=lyHasTitle;
 // Paroles enregistrées avant la vérification du titre : on revérifie (même si la synchro IA a posé lyAi).
 // Seules les paroles écrites par l'utilisateur ou transcrites par Gemini sont gardées telles quelles.
-function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length||(g.v||0)>=3)return false;
+// paroles vérifiées à la main (fournies par Damien) : utilisées en priorité, Gemini ne fait que poser les temps
+const LY_KNOWN=[{m:t=>/sauseschritt/.test(t),txt:"Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Peter ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Die Ute ist jetzt an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Daniel ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Die Claudia ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Simon ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n"}];
+function lyKnown(g){const t=String(g&&g.title||"").toLowerCase();const k=LY_KNOWN.find(x=>x.m(t));return k?k.txt.split("|"):null}
+function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length)return false;
   if(g.userLy||g.src==="user"||g.src==="lrc")return false;
+  {const k=lyKnown(g);if(k&&g.src!=="voxflow"){g.v=3;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}}
+  if((g.v||0)>=3)return false;
   const gm=g.src==="gemini"||(!g.src&&g.lyAi&&g.timesBy!=="gemini");
   // v3 : le texte doit aussi contenir un mot du titre, même quand le titre LRCLIB correspond (fiches LRCLIB mal étiquetées)
   if(lyHasTitle(c.segs,g.title)&&(gm||(g.lyTrack&&sameTitle(g.lyTrack,g.title)))){g.v=3;save(false);return false}
@@ -3896,6 +3901,9 @@ function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)r
 window.__vfVidMatch=vidMatch;
 async function songLyrics(c){
   const s=c.song;const segs0=c.segs;songStat("Recherche des paroles synchronisées…");
+  {const k=lyKnown(s);if(k){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||k.length*4)-intro*2)/k.length);
+    const lines=k.map((o,i)=>({o,tr:"",t:Math.round(intro+i*step)}));s.synced=false;s.lyTrack=s.title;s.trs={};c.segs=lines;c.text=k.join("\n");c.trans="";c.trLang="";s.src="voxflow";s.v=3;s.savedAt=Date.now();s.noLy=false;save(false);
+    if(liveKey()&&!s.gmTried)songAutoSync(c);if(S===c){songShow();draw();phRender(true)}return await songTranslate(c)}}
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
   const clean=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").replace(/\s+(feat\.?|ft\.?|with)\s+.*$/i,"").trim();
   const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
