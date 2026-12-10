@@ -2237,7 +2237,7 @@ function renderDrawer(){
     inp.addEventListener("blur",done);
   }
 }
-function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
+function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);try{if(c.song&&window.__vfLyRecheck&&window.__vfLyRecheck(c))window.__vfSongLyrics(c)}catch(e){}setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
 function newChat(p=CP){if(p===CP&&!S.text&&!S.trans&&!S.sum&&view==="chat"){closeDrawer();return}const c=mk(S.src,S.dst);p.chats.push(c);p.open=true;openChat(c,p);save()}
 function moveChat(c,from,to){
   from.chats=from.chats.filter(x=>x!==c);to.chats.push(c);to.open=true;to.at=Date.now();
@@ -4851,7 +4851,8 @@ function ui(force){
   const on=E.c===c&&!!E.kind,t=on?time():0,d=on?dur():(s.dur||0);
   if(!seeking){$("npSeek").value=d?Math.round(t/d*1000):0;$("npSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("npCur").textContent=fmtT(t)}
   $("npDur").textContent=fmtT(d);
-  const pz=!on||paused();$("npPP").innerHTML=pz?IC.play:IC.pause;$("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  const pz=!on||paused();{const h=pz?IC.play:IC.pause,b=$("npPP");if(b.__ic!==h){b.__ic=h;b.innerHTML=h}} // réécrit seulement si l'icône change (sinon l'animation repart toutes les 250 ms : scintillement)
+  $("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
   const q=plOf(c);$("npNext").disabled=!q;$("npPrev").disabled=!q&&!on;
   $("npShuf").classList.toggle("on",shuffle);$("npRep").classList.toggle("on",!!repeat);$("npRep").innerHTML=IC.rep+(repeat===2?'<span class="one">1</span>':"");
   const segs=c.segs||[],tt=lyT(t),i=on?lineAt(segs,tt):-1;
@@ -4879,7 +4880,7 @@ function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
   mini.hidden=!show;
   if(!show)return;
-  const s=E.c.song;$("npmImg").innerHTML=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵";$("npmTitle").textContent=s.title+" · "+s.artist;
+  const s=E.c.song;{const h=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵",m=$("npmImg");if(m.__h!==h){m.__h=h;m.innerHTML=h}}$("npmTitle").textContent=s.title+" · "+s.artist;
   const segs=E.c.segs||[];const k=E.c===c?i:lineAt(segs,lyT(time()));const g=segs[k];$("npmLine").textContent=g?(g.tr||g.o):"";
   $("npmBtn").textContent=paused()?"▶":"⏸";const dd=dur();$("npmFill").style.width=dd?Math.min(100,time()/dd*100)+"%":"0%";
 }
@@ -5117,7 +5118,7 @@ function lsUi(){const on=pod();document.body.classList.toggle("lsn",on);lsh.hidd
   const t=aplayer.currentTime||0,d=isFinite(aplayer.duration)?aplayer.duration:0;
   if(!seekingL){$("lsSeek").value=d?Math.round(t/d*1000):0;$("lsSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("lsCur").textContent=fmtT(t)}
   $("lsDur").textContent=d?"−"+fmtT(Math.max(0,d-t)):"0:00";
-  const pz=aplayer.paused;$("lsPP").innerHTML=pz?IC.play:IC.pause;$("lsPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  const pz=aplayer.paused;{const h=pz?IC.play:IC.pause,b=$("lsPP");if(b.__ic!==h){b.__ic=h;b.innerHTML=h}}$("lsPP").setAttribute("aria-label",pz?"Lecture":"Pause");
   $("lsSpeed").textContent=$("aspeed").textContent;$("lsSync").classList.toggle("on",asyncBtn.classList.contains("on"));
   $("lsAll").hidden=$("adl").hidden;$("phCard").querySelectorAll(".phempty").forEach(x=>{const w="Appuie sur lecture : chaque phrase s'affiche ici avec sa traduction, au rythme de la voix.";if(x.textContent!==w)x.textContent=w})}
 ["timeupdate","play","pause","loadedmetadata","emptied","durationchange"].forEach(ev=>aplayer.addEventListener(ev,lsUi));

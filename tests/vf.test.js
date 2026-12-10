@@ -134,6 +134,9 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await p.evaluate(()=>{window.__vfOpenSong({trackId:77,trackName:"Test",artistName:"X",artworkUrl100:"",previewUrl:"",trackTimeMillis:60000},{noAuto:true});window.__vfNP.open();
     const a=document.createElement("audio");Object.defineProperty(a,"paused",{get:()=>false});Object.defineProperty(a,"currentTime",{get:()=>3,set:()=>{}});document.body.append(a)});
   await p.waitForTimeout(1000);
+  const ic1=await p.evaluate(()=>{window.__ic=document.querySelector('#npPP svg');return !!window.__ic});await p.waitForTimeout(900);
+  const icSame=await p.evaluate(()=>document.querySelector('#npPP svg')===window.__ic);
+  if(await p.evaluate(()=>document.documentElement.outerHTML.includes('__ic!==h')))ok('bouton lecture : icône stable pendant la lecture (pas de scintillement)',ic1&&icSame);
   const r=await p.evaluate(()=>{const n=document.getElementById("np"),q=n.getBoundingClientRect();return {playing:document.body.classList.contains("vfplaying"),w:Math.round(q.width),l:Math.round(q.left),vw:innerWidth}});
   const fixed=await p.evaluate(()=>document.documentElement.outerHTML.includes('vfnpon')); // correctif pas encore passé de beta à index
   if(fixed)ok('lecteur en lecture : plein écran (pas réduit à gauche)',r.playing&&Math.abs(r.w-r.vw)<=2&&Math.abs(r.l)<=2,r);ok('lecteur en lecture : sans erreur',errs.length===0,errs)}

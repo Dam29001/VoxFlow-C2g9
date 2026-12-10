@@ -2237,7 +2237,7 @@ function renderDrawer(){
     inp.addEventListener("blur",done);
   }
 }
-function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
+function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);try{if(c.song&&window.__vfLyRecheck&&window.__vfLyRecheck(c))window.__vfSongLyrics(c)}catch(e){}setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
 function newChat(p=CP){if(p===CP&&!S.text&&!S.trans&&!S.sum&&view==="chat"){closeDrawer();return}const c=mk(S.src,S.dst);p.chats.push(c);p.open=true;openChat(c,p);save()}
 function moveChat(c,from,to){
   from.chats=from.chats.filter(x=>x!==c);to.chats.push(c);to.open=true;to.at=Date.now();
@@ -3883,23 +3883,33 @@ function lyHasTitle(segs,title){const w=nTok(title).filter(x=>x.length>=5&&!/^(v
 window.__vfLyHasTitle=lyHasTitle;
 // Paroles enregistrées avant la vérification du titre : on revérifie (même si la synchro IA a posé lyAi).
 // Seules les paroles écrites par l'utilisateur ou transcrites par Gemini sont gardées telles quelles.
-function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length||(g.v||0)>=2)return false;
+// paroles vérifiées à la main (fournies par Damien) : utilisées en priorité, Gemini ne fait que poser les temps
+const LY_KNOWN=[{m:t=>/sauseschritt/.test(t),txt:"Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Peter ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Die Ute ist jetzt an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Daniel ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Die Claudia ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n|Eins, zwei, drei im Sauseschritt|Gehen alle Kinder mit|Der Simon ist nun an der Rei'|Und läuft an uns vorbei|Bücken, strecken, rundum dreh'n|Viermal klatschen, stampfen, steh'n"}];
+function lyKnown(g){const t=String(g&&g.title||"").toLowerCase();const k=LY_KNOWN.find(x=>x.m(t));return k?k.txt.split("|"):null}
+function lyRecheck(c){const g=c&&c.song;if(!g||!c.segs||!c.segs.length)return false;
   if(g.userLy||g.src==="user"||g.src==="lrc")return false;
+  {const k=lyKnown(g);if(k&&g.src!=="voxflow"){g.v=3;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}}
+  if((g.v||0)>=3)return false;
   const gm=g.src==="gemini"||(!g.src&&g.lyAi&&g.timesBy!=="gemini");
-  if(gm?lyHasTitle(c.segs,g.title):(g.lyTrack&&sameTitle(g.lyTrack,g.title))){g.v=2;save(false);return false}
+  // v3 : le texte doit aussi contenir un mot du titre, même quand le titre LRCLIB correspond (fiches LRCLIB mal étiquetées)
+  if(lyHasTitle(c.segs,g.title)&&(gm||(g.lyTrack&&sameTitle(g.lyTrack,g.title)))){g.v=3;save(false);return false}
   if(gm&&g.ytLy)g.ytBad=[...(g.ytBad||[]),g.ytLy].slice(-8);
-  g.v=2;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}
+  g.v=3;c.segs=[];g.trs={};g.gmTried=false;g.synced=undefined;g.lyOff=0;g.lyDur=0;g.lyAi=false;g.timesBy="";g.ytLy="";c.text="";c.trans="";c.trLang="";save(false);return true}
 window.__vfLyRecheck=lyRecheck;
 // titre de vidéo (« Artiste - Titre (Official) ») : au moins 70 % des mots du titre de la chanson y figurent
 function vidMatch(vt,want){if(!vt)return false;const b=nTok(want);if(!b.length)return false;const a=new Set(String(vt).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ß/g,"ss").split(/[^\p{L}\p{N}]+/u).filter(Boolean));return b.filter(x=>a.has(x)).length/b.length>=0.7}
 window.__vfVidMatch=vidMatch;
 async function songLyrics(c){
   const s=c.song;const segs0=c.segs;songStat("Recherche des paroles synchronisées…");
+  {const k=lyKnown(s);if(k){const intro=Math.min(15,(s.dur||200)*0.06),step=Math.max(2,((s.dur||k.length*4)-intro*2)/k.length);
+    const lines=k.map((o,i)=>({o,tr:"",t:Math.round(intro+i*step)}));s.synced=false;s.lyTrack=s.title;s.trs={};c.segs=lines;c.text=k.join("\n");c.trans="";c.trLang="";s.src="voxflow";s.v=3;s.savedAt=Date.now();s.noLy=false;save(false);
+    if(liveKey()&&!s.gmTried)songAutoSync(c);if(S===c){songShow();draw();phRender(true)}return await songTranslate(c)}}
   // titre « nettoyé » : sans (Slowed), (Sped Up), - Remastered, feat.… ; artiste principal seul
   const clean=t=>String(t||"").replace(/\s*[\(\[][^\)\]]*[\)\]]/g,"").replace(/\s+-\s+.*$/,"").replace(/\s+(feat\.?|ft\.?|with)\s+.*$/i,"").trim();
   const mainA=String(s.artist||"").split(/,|&| x | feat\.?| ft\.?/i)[0].trim();
   const variant=/slowed|sped ?up|speed ?up|reverb|nightcore|remix|8d|bass boosted/i.test(s.title);
-  const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental;
+  // une fiche LRCLIB peut porter le bon titre avec le texte d'une autre chanson : le texte doit contenir un mot du titre
+  const ok=d=>d&&(d.syncedLyrics||d.plainLyrics)&&!d.instrumental&&lyHasTitle(String(d.plainLyrics||d.syncedLyrics).split(/\r?\n/).map(o=>({o})),s.title);
   const pick=a=>{if(!Array.isArray(a)||!a.length)return null;a=a.filter(ok).filter(x=>sameTitle(x.trackName,s.title));if(!a.length)return null;
     const sc=x=>(x.syncedLyrics?0:1000)+(s.dur&&x.duration?Math.abs(x.duration-s.dur):30);return a.sort((x,y)=>sc(x)-sc(y))[0]};
   let d=await getJson(`https://lrclib.net/api/get?artist_name=${enc(s.artist)}&track_name=${enc(s.title)}${s.dur?"&duration="+s.dur:""}`);
@@ -3936,7 +3946,7 @@ async function songLyrics(c){
   if(c.segs!==segs0&&c.segs&&c.segs.length)return false;
   if(!lines.length){c.song.noLy=true;save(false);if(S===c)songStat('Paroles introuvables pour ce titre (morceau instrumental ?). <button class="mini" id="sgX">📝 Transcrire l\'extrait</button>');return}
   s.trs={};c.segs=lines;c.text=lines.map(x=>x.o).join("\n");c.trans="";c.trLang="";save(false);
-  s.src=lyFrom;s.v=2;s.savedAt=Date.now();save(false);
+  s.src=lyFrom;s.v=3;s.savedAt=Date.now();save(false);
   if(s.synced===false&&liveKey()&&!s.gmTried)songAutoSync(c); // en parallèle de la traduction (.t d'un côté, .tr de l'autre)
   if(S===c){songShow();draw();phRender(true)}
   return await songTranslate(c);
@@ -4841,7 +4851,8 @@ function ui(force){
   const on=E.c===c&&!!E.kind,t=on?time():0,d=on?dur():(s.dur||0);
   if(!seeking){$("npSeek").value=d?Math.round(t/d*1000):0;$("npSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("npCur").textContent=fmtT(t)}
   $("npDur").textContent=fmtT(d);
-  const pz=!on||paused();$("npPP").innerHTML=pz?IC.play:IC.pause;$("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  const pz=!on||paused();{const h=pz?IC.play:IC.pause,b=$("npPP");if(b.__ic!==h){b.__ic=h;b.innerHTML=h}} // réécrit seulement si l'icône change (sinon l'animation repart toutes les 250 ms : scintillement)
+  $("npPP").setAttribute("aria-label",pz?"Lecture":"Pause");
   const q=plOf(c);$("npNext").disabled=!q;$("npPrev").disabled=!q&&!on;
   $("npShuf").classList.toggle("on",shuffle);$("npRep").classList.toggle("on",!!repeat);$("npRep").innerHTML=IC.rep+(repeat===2?'<span class="one">1</span>':"");
   const segs=c.segs||[],tt=lyT(t),i=on?lineAt(segs,tt):-1;
@@ -4869,7 +4880,7 @@ function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
   mini.hidden=!show;
   if(!show)return;
-  const s=E.c.song;$("npmImg").innerHTML=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵";$("npmTitle").textContent=s.title+" · "+s.artist;
+  const s=E.c.song;{const h=s.img?`<img src="${esc(s.img)}" alt="">`:"🎵",m=$("npmImg");if(m.__h!==h){m.__h=h;m.innerHTML=h}}$("npmTitle").textContent=s.title+" · "+s.artist;
   const segs=E.c.segs||[];const k=E.c===c?i:lineAt(segs,lyT(time()));const g=segs[k];$("npmLine").textContent=g?(g.tr||g.o):"";
   $("npmBtn").textContent=paused()?"▶":"⏸";const dd=dur();$("npmFill").style.width=dd?Math.min(100,time()/dd*100)+"%":"0%";
 }
@@ -5107,7 +5118,7 @@ function lsUi(){const on=pod();document.body.classList.toggle("lsn",on);lsh.hidd
   const t=aplayer.currentTime||0,d=isFinite(aplayer.duration)?aplayer.duration:0;
   if(!seekingL){$("lsSeek").value=d?Math.round(t/d*1000):0;$("lsSeek").style.setProperty("--p",(d?t/d*100:0)+"%");$("lsCur").textContent=fmtT(t)}
   $("lsDur").textContent=d?"−"+fmtT(Math.max(0,d-t)):"0:00";
-  const pz=aplayer.paused;$("lsPP").innerHTML=pz?IC.play:IC.pause;$("lsPP").setAttribute("aria-label",pz?"Lecture":"Pause");
+  const pz=aplayer.paused;{const h=pz?IC.play:IC.pause,b=$("lsPP");if(b.__ic!==h){b.__ic=h;b.innerHTML=h}}$("lsPP").setAttribute("aria-label",pz?"Lecture":"Pause");
   $("lsSpeed").textContent=$("aspeed").textContent;$("lsSync").classList.toggle("on",asyncBtn.classList.contains("on"));
   $("lsAll").hidden=$("adl").hidden;$("phCard").querySelectorAll(".phempty").forEach(x=>{const w="Appuie sur lecture : chaque phrase s'affiche ici avec sa traduction, au rythme de la voix.";if(x.textContent!==w)x.textContent=w})}
 ["timeupdate","play","pause","loadedmetadata","emptied","durationchange"].forEach(ev=>aplayer.addEventListener(ev,lsUi));
@@ -5922,8 +5933,8 @@ body.songmode .songbox{padding:16px!important;border-radius:16px;border:1px soli
 
 /* ---------- Lecteur plein écran : la pochette respire avec la musique ---------- */
 .np:not(.vid) .npart{transition:transform .6s var(--spring),box-shadow .6s var(--ease)}
-.np:not(.vid):not(.vfplay) .npart{transform:scale(.86);box-shadow:0 10px 24px rgba(0,0,0,.4)}
-.np.vfplay:not(.vid) .npart{box-shadow:0 28px 60px rgba(0,0,0,.6)}
+.np:not(.vid):not(.vfnpon) .npart{transform:scale(.86);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.np.vfnpon:not(.vid) .npart{box-shadow:0 28px 60px rgba(0,0,0,.6)}
 .npinfo b{font-size:24px!important;font-weight:700!important;letter-spacing:-.02em}
 .npinfo span{font-size:15px!important;color:rgba(255,255,255,.7)!important}
 
@@ -5954,7 +5965,7 @@ setV(window.__vfView?window.__vfView():"home");
 
 // ---------- le son joue-t-il vraiment ? ----------
 const playing=()=>[...document.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended&&m.currentTime>0);
-let pq=0;const upPlay=()=>{clearTimeout(pq);pq=setTimeout(()=>{const p=playing();document.body.classList.toggle("vfplaying",p);const np=$$("np");if(np)np.classList.toggle("vfplay",p)},60)};
+let pq=0;const upPlay=()=>{clearTimeout(pq);pq=setTimeout(()=>{const p=playing();document.body.classList.toggle("vfplaying",p);const np=$$("np");if(np)np.classList.toggle("vfnpon",p)},60)};
 ["play","playing","pause","ended","emptied"].forEach(ev=>document.addEventListener(ev,upPlay,true));
 
 // ---------- décor : héros Reprendre, égaliseur, fond de playlist ----------
@@ -6102,7 +6113,7 @@ function onOpen(){
 // ---------- le son joue-t-il ? (marche aussi avec YouTube) ----------
 setInterval(()=>{let p=false;try{const s=NPAPI().state&&NPAPI().state();p=!!(s&&s.kind&&!s.paused)}catch(e){}
   if(!p)p=[...document.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended&&m.currentTime>0);
-  document.body.classList.toggle("vfplaying",p);np.classList.toggle("vfplay",p)},400);
+  document.body.classList.toggle("vfplaying",p);np.classList.toggle("vfnpon",p)},400);
 
 // ---------- gestes dans le lecteur : tirer vers le bas pour fermer, glisser la pochette pour changer ----------
 let g=null;
