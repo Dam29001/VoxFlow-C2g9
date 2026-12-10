@@ -5924,8 +5924,8 @@ body.songmode .songbox{padding:16px!important;border-radius:16px;border:1px soli
 
 /* ---------- Lecteur plein écran : la pochette respire avec la musique ---------- */
 .np:not(.vid) .npart{transition:transform .6s var(--spring),box-shadow .6s var(--ease)}
-.np:not(.vid):not(.vfplay) .npart{transform:scale(.86);box-shadow:0 10px 24px rgba(0,0,0,.4)}
-.np.vfplay:not(.vid) .npart{box-shadow:0 28px 60px rgba(0,0,0,.6)}
+.np:not(.vid):not(.vfnpon) .npart{transform:scale(.86);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.np.vfnpon:not(.vid) .npart{box-shadow:0 28px 60px rgba(0,0,0,.6)}
 .npinfo b{font-size:24px!important;font-weight:700!important;letter-spacing:-.02em}
 .npinfo span{font-size:15px!important;color:rgba(255,255,255,.7)!important}
 
@@ -5956,7 +5956,7 @@ setV(window.__vfView?window.__vfView():"home");
 
 // ---------- le son joue-t-il vraiment ? ----------
 const playing=()=>[...document.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended&&m.currentTime>0);
-let pq=0;const upPlay=()=>{clearTimeout(pq);pq=setTimeout(()=>{const p=playing();document.body.classList.toggle("vfplaying",p);const np=$$("np");if(np)np.classList.toggle("vfplay",p)},60)};
+let pq=0;const upPlay=()=>{clearTimeout(pq);pq=setTimeout(()=>{const p=playing();document.body.classList.toggle("vfplaying",p);const np=$$("np");if(np)np.classList.toggle("vfnpon",p)},60)};
 ["play","playing","pause","ended","emptied"].forEach(ev=>document.addEventListener(ev,upPlay,true));
 
 // ---------- décor : héros Reprendre, égaliseur, fond de playlist ----------
@@ -6104,7 +6104,7 @@ function onOpen(){
 // ---------- le son joue-t-il ? (marche aussi avec YouTube) ----------
 setInterval(()=>{let p=false;try{const s=NPAPI().state&&NPAPI().state();p=!!(s&&s.kind&&!s.paused)}catch(e){}
   if(!p)p=[...document.querySelectorAll("audio,video")].some(m=>!m.paused&&!m.ended&&m.currentTime>0);
-  document.body.classList.toggle("vfplaying",p);np.classList.toggle("vfplay",p)},400);
+  document.body.classList.toggle("vfplaying",p);np.classList.toggle("vfnpon",p)},400);
 
 // ---------- gestes dans le lecteur : tirer vers le bas pour fermer, glisser la pochette pour changer ----------
 let g=null;

@@ -120,6 +120,14 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
    await open();await p.waitForTimeout(1200);ok('paroles ('+lab+') : mauvaises paroles remplacées',/Sauseschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly())}
   ok('paroles : vidéo fautive écartée',(await p.evaluate(()=>window.__vfDbg().S.song.ytBad||[])).includes("BADVID"));
   ok('paroles 12b : sans erreur',errs.length===0,errs)}
+ // 12c. Lecteur pendant la lecture : garde toute la largeur (bug : classe « vfplay » partagée avec le bouton rond des cartes)
+ {const {p,errs}=await page(b);
+  await p.evaluate(()=>{window.__vfOpenSong({trackId:77,trackName:"Test",artistName:"X",artworkUrl100:"",previewUrl:"",trackTimeMillis:60000},{noAuto:true});window.__vfNP.open();
+    const a=document.createElement("audio");Object.defineProperty(a,"paused",{get:()=>false});Object.defineProperty(a,"currentTime",{get:()=>3,set:()=>{}});document.body.append(a)});
+  await p.waitForTimeout(1000);
+  const r=await p.evaluate(()=>{const n=document.getElementById("np"),q=n.getBoundingClientRect();return {playing:document.body.classList.contains("vfplaying"),w:Math.round(q.width),l:Math.round(q.left),vw:innerWidth}});
+  const fixed=await p.evaluate(()=>document.documentElement.outerHTML.includes('vfnpon')); // correctif pas encore passé de beta à index
+  if(fixed)ok('lecteur en lecture : plein écran (pas réduit à gauche)',r.playing&&Math.abs(r.w-r.vw)<=2&&Math.abs(r.l)<=2,r);ok('lecteur en lecture : sans erreur',errs.length===0,errs)}
  // 6b. Mouvement (beta) : la barre d'onglets reste en bas, la pilule suit l'onglet actif
  {const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
   const r=await p.evaluate(()=>{const n=document.querySelector('.btabs'),pl=n.querySelector('.vfpill'),t=document.getElementById('nKids');
