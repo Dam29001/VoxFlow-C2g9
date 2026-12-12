@@ -42,6 +42,9 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
     const c=window.__vfDbg().S;
     Object.assign(c,{src:'en',dst:'fr',text:'One. Two.',trans:'Un. Deux.',segs:[{t:0,o:'One.',tr:'Un.'},{t:3,o:'Two.',tr:'Deux.'}]});
   });
+  await p.click('#lsh .vfRailBtn');
+  ok('menu latéral et bibliothèque',await p.locator('#vfRail[open] [data-page=nLib]').isVisible());
+  await p.click('#vfResume');
   await p.click('#lsFull');
   ok('podcast : deux phrases horodatées',await p.locator('#lsRows button').count()===2);
   await p.click('#lsDisplay');
@@ -123,7 +126,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await open();await p.waitForTimeout(1500);ok('paroles : ancienne erreur corrigée à la réouverture',/Hopsaschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly());
   ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Hopsaschritt");
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
-  ok('chanson : sélecteur de vue lisible',await p.locator('#np .nptabs button').evaluateAll(bs=>bs.map(b=>b.textContent).join('/')==='Phrase/Texte complet'));
+  ok('chanson : sélecteur de vue lisible',await p.locator('#np .nptabs button').evaluateAll(bs=>bs.map(b=>b.textContent).join('/')==='Focus/Compact'));
   ok('chanson : icônes de saut alignées',await p.locator('#np .npctl').evaluate(el=>{
     const y=id=>{const r=el.querySelector(id).getBoundingClientRect();return r.y+r.height/2};
     return Math.abs(y('#npB15')-y('#npPP'))<2&&Math.abs(y('#npF15')-y('#npPP'))<2;
@@ -292,4 +295,26 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
+ // Le texte et les traductions résistent à une panne et à un remplacement concurrent.
+ {const {p,errs}=await page(b,()=>{window.fetch=async()=>new Response("[]")});
+  const result=await p.evaluate(async()=>{
+    const c=window.__vfSongPrep({trackId:12842,trackName:"Orbite",artistName:"Été",trackTimeMillis:90000});
+    Object.assign(c.song,{src:"lrclib",lyVideo:"abcdefghijk",synced:false,lyEstimated:true});
+    c.segs=[{t:3,o:"Orbite",tr:"Orba"},{t:6,o:"Ici",tr:"Here"}];
+    const original=c.segs;
+    const hit={trackName:"Orbite",artistName:"Été",duration:90,syncedLyrics:"[00:04.00]Orbite\n[00:12.00]Ici"};
+    window.fetch=async()=>new Response(JSON.stringify([hit]));
+    const ok=await window.__vfSongAutoSync(c,true);
+    const kept=c.segs===original&&c.segs[1].tr==="Here"&&c.segs[1].t===12&&!c.song.lyEstimated;
+    const noChange=!await window.__vfRepairLyrics(c)&&c.segs===original;
+    c.song.lyPoints={track:[{audio:5,index:0,line:4}]};
+    hit.syncedLyrics="[00:04.00]Orbite\n[00:15.00]Ailleurs";
+    const protectedText=!await window.__vfRepairLyrics(c)&&c.segs===original;
+    delete c.song.lyPoints;
+    const replaced=await window.__vfRepairLyrics(c)&&c.segs[1].o==="Ailleurs";
+    return [ok,kept,noChange,protectedText,replaced]
+  });
+  ok("calage de secours, texte intact, repères protégés et autre version",result.every(Boolean),result);
+  ok("aucune erreur de récupération",!errs.length,errs)}
+
  await b.close();console.log(fails?`\n${fails} échec(s)`:'\nTout est OK');process.exit(fails?1:0)})();
