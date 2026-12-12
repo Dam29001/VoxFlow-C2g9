@@ -37,6 +37,21 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
  // 5. Lecteur podcast « En lecture »
  {const {p,errs}=await page(b);await p.click('#nPlay');await p.evaluate(()=>loadPodcastSrc("file:///nope.mp3","Folge 1",true,"Easy German"));await p.waitForTimeout(900);
   ok('lecteur podcast : carte visible',await p.locator('#lsh').isVisible());ok('lecteur podcast : recherche rangée',!(await p.locator('#podbox').isVisible()));
+  ok('podcast : ouverture en plein écran',await p.locator('#lsh.immersive').isVisible());
+  await p.evaluate(()=>{
+    const c=window.__vfDbg().S;
+    Object.assign(c,{src:'en',dst:'fr',text:'One. Two.',trans:'Un. Deux.',segs:[{t:0,o:'One.',tr:'Un.'},{t:3,o:'Two.',tr:'Deux.'}]});
+  });
+  await p.click('#lsFull');
+  ok('podcast : deux phrases horodatées',await p.locator('#lsRows button').count()===2);
+  await p.click('#lsDisplay');
+  ok('podcast : traduction masquée',await p.locator('#lsRows button span').count()===0);
+  await p.click('#lsSentence');await p.click('#lsDisplay');
+  ok('podcast : retour sur la première phrase bilingue',(await p.textContent('#lsOriginal'))==='One.'&&(await p.textContent('#lsTranslation'))==='Un.');
+  await p.click('#lsClose');
+  ok('podcast : vue réduite',await p.locator('#lsExpand').isVisible()&&(await p.textContent('#vseg [data-v="phrase"]'))==='Phrase');
+  await p.click('#lsExpand');
+  ok('podcast : réouverture sans défilement horizontal',await p.locator('#lsh').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await p.click('#lsChg');await p.waitForTimeout(300);ok('lecteur podcast : « Changer » rouvre la recherche',await p.locator('#podbox').isVisible(),errs)}
  // 6. Garde-fou Gemini : bascule de modèle sur 429 + cache
  {const {p,errs}=await page(b,()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");window.__calls=[];const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("generativelanguage")){const m=u.split("models/")[1].split(":")[0];window.__calls.push(m);
@@ -108,6 +123,11 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   await open();await p.waitForTimeout(1500);ok('paroles : ancienne erreur corrigée à la réouverture',/Hopsaschritt/.test(await ly())&&!/Madrid/.test(await ly()),await ly());
   ok('paroles : titre trouvé gardé',(await p.evaluate(()=>window.__vfDbg().S.song.lyTrack))==="1, 2, 3 im Hopsaschritt");
   await p.evaluate(()=>window.__vfNP.open());await p.waitForTimeout(300);ok('lecteur : boutons −15 s / +15 s visibles',await p.locator('#npB15').isVisible()&&await p.locator('#npF15').isVisible());
+  ok('chanson : sélecteur de vue lisible',await p.locator('#np .nptabs button').evaluateAll(bs=>bs.map(b=>b.textContent).join('/')==='Phrase/Texte complet'));
+  ok('chanson : icônes de saut alignées',await p.locator('#np .npctl').evaluate(el=>{
+    const y=id=>{const r=el.querySelector(id).getBoundingClientRect();return r.y+r.height/2};
+    return Math.abs(y('#npB15')-y('#npPP'))<2&&Math.abs(y('#npF15')-y('#npPP'))<2;
+  }));
   await p.click('#npB15');await p.click('#npF15');ok('paroles + ±15 : sans erreur',errs.length===0,errs)}
  // 12b. Paroles enregistrées d'une autre chanson (transcription Gemini ou synchro IA) : revérifiées et remplacées
  {const {p,errs}=await page(b,()=>{window.fetch=async u=>{u=String(u);if(u.includes("lrclib.net/api/search"))return new Response(JSON.stringify([{trackName:"1, 2, 3 im Hopsaschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Eins, zwei, drei im Hopsaschritt\n[00:08.00] Läuft die Zeit"},{trackName:"1, 2, 3 im Hopsaschritt",artistName:"Detlev Jöcker",duration:143,syncedLyrics:"[00:04.00] Wir wollen eine Reise machen, die geht nach Madrid\n[00:08.00] Wer will mit?"}]),{status:200});return new Response("{}",{status:404})}});
