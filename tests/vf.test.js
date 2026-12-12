@@ -5,6 +5,8 @@ const ROOT=path.resolve(__dirname,'..');
 // servi en http (origine normale, comme GitHub Pages) : en file:// le navigateur de test perd parfois localStorage au rechargement
 const FILE='http://vf.test/'+(process.argv[2]||'index')+'.html';
 async function newCtx(b){const fs=require('fs');const ctx=await b.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+  // Les services externes sont simulés dans la page. Aucune recherche réelle en CI.
+  await ctx.route('**/*',r=>r.abort());
   await ctx.route('http://vf.test/**',r=>{const f=path.join(ROOT,decodeURIComponent(new URL(r.request().url()).pathname));if(f.startsWith(ROOT)&&fs.existsSync(f)&&fs.statSync(f).isFile())r.fulfill({path:f});else r.fulfill({status:404,body:''})});return ctx}
 let fails=0;
 const ok=(name,cond,info)=>{console.log((cond?'OK   ':'FAIL ')+name+(cond||!info?'':'  → '+JSON.stringify(info)));if(!cond)fails++};
@@ -229,6 +231,44 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   });
   ok("transcription audio confirmée uniquement, minutage invalide refusé",JSON.stringify(auto)==='[true,"6.5,11",false,"6.5,11"]',auto);
   ok("contrôles de synchronisation sans erreur",!errs.length,errs)}
+ // Double appui, persistance et relecture avec une horloge YouTube contrôlée
+ {const {p,errs}=await page(b,()=>{
+    window.fetch=async()=>new Response("[]");
+    window.YT={Player:class{
+      constructor(_,opts){window.video=opts.videoId}
+      getCurrentTime(){return window.clock}
+      getDuration(){return 143}
+      seekTo(t){window.clock=t}
+      playVideo(){}
+    }};
+  });
+  const start=()=>p.evaluate(async()=>{
+    window.clock=7;
+    window.__vfOpenSong({trackId:925,trackName:"1, 2, 3 im Sauseschritt (Originalversion)",artistName:"Detlev Jöcker",trackTimeMillis:143000},{noAuto:true});
+    window.__vfNP.open();
+    await window.__vfNP.start(window.__vfDbg().S,{yt:true});
+    document.querySelector('.nptabs [data-t="tx"]').click();
+  });
+  await start();
+  const marked=await p.evaluate(()=>{
+    function mark(i,t){
+      window.clock=t;
+      const el=document.querySelector('#npTx .npl[data-i="'+i+'"]');
+      el.click();el.click()
+    }
+    mark(0,7);mark(6,35);mark(3,40);
+    const c=window.__vfDbg().S;
+    return [window.video,c.segs.length,c.song.lyPoints["yt:"+window.video].length];
+  });
+  ok("calage de la version originale et refus d’un repère contradictoire",marked.join()==="lHDmT6Y1BLo,30,2",marked);
+  await p.reload();await p.waitForTimeout(600);await start();
+  const replay=await p.evaluate(()=>{
+    const c=window.__vfDbg().S;
+    const key="yt:"+window.video;
+    return [c.song.lyPoints[key].length,Math.round(window.__vfSongTime(c,key,c.segs[3].t,true)),document.querySelector("#npTx .npl.cur")?.dataset.i];
+  });
+  ok("calage après rechargement et bonne ligne surlignée",replay.join()==="2,21,0",replay);
+  ok("lecture de la version originale sans erreur",!errs.length,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}

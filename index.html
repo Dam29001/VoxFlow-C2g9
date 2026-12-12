@@ -2237,7 +2237,7 @@ function renderDrawer(){
     inp.addEventListener("blur",done);
   }
 }
-function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);try{if(c.song&&window.__vfLyRecheck){window.__vfLyRecheck(c);if(!c.segs?.length)window.__vfSongLyrics(c);else if(c.song.synced===false&&!c.song.gmTried&&liveKey())window.__vfSongAutoSync(c)}}catch(e){}setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
+function openChat(c,p){halt();S=c;CP=p;showFullOut=false;showFullTr=false;save(false);try{if(c.song&&window.__vfLyRecheck){window.__vfLyRecheck(c);if(!c.segs?.length)window.__vfSongLyrics(c);else if(c.song.synced===false&&liveKey())window.__vfSongAutoSync(c)}}catch(e){}setView(view==="talk"?"talk":view==="text"?"text":"chat");closeDrawer();if(c.vid&&typeof vOpen==="function")vOpen(c)}
 function newChat(p=CP){if(p===CP&&!S.text&&!S.trans&&!S.sum&&view==="chat"){closeDrawer();return}const c=mk(S.src,S.dst);p.chats.push(c);p.open=true;openChat(c,p);save()}
 function moveChat(c,from,to){
   from.chats=from.chats.filter(x=>x!==c);to.chats.push(c);to.open=true;to.at=Date.now();
@@ -3771,7 +3771,7 @@ function openSong(r,o){o=o||{};
   if(!S.segs.length)songLyrics(S);else{draw();phRender&&phRender(true);const g=S.song||{},T=songDst(),hasT=g.same&&g.lang===T||Array.isArray((g.trs||{})[T])&&g.trs[T].length===S.segs.length;
     songStat("Paroles déjà enregistrées"+(g.lyPoints?" · calage manuel":g.lyEstimated?" · minutage estimé":g.synced?" · synchronisées":"")+(hasT?" · traduction enregistrée":""));
     // reprise de ce qui manque (app fermée en cours de route) : seulement la partie manquante
-    if(liveKey()){if(g.synced===false&&(!g.gmTried||g.src==="voxflow"))songAutoSync(S);if(!hasT&&!(g.same&&g.lang===T))songTranslate(S)}}
+    if(liveKey()){if(g.synced===false)songAutoSync(S);if(!hasT&&!(g.same&&g.lang===T))songTranslate(S)}}
   if(window.__vfSpAuto&&!o.noAuto)window.__vfSpAuto(S);
 }
 window.__vfOpenSong=openSong;
@@ -3811,9 +3811,16 @@ function lyricMatch(s,d){
 window.__vfLyMatch=lyricMatch;
 window.__vfSpMatch=(s,it)=>!!it&&recording(s,it.name,(it.artists||[]).map(x=>x.name).join(", "),it.duration_ms/1000);
 
+// Versions d’origine de Detlev Jöcker, distribuées sur YouTube par EUROPA / Sony Music.
+// Aucun temps n’est déduit de ces identifiants.
+function knownVideos(s){
+  if(!lyKnown(s))return [];
+  return ["lHDmT6Y1BLo","MuvJHAeytJg"].filter(id=>!s.ytBad?.includes(id));
+}
+window.__vfKnownVideos=knownVideos;
 // Une vidéo choisie par l'utilisateur prime sur une recherche automatique.
 async function audioSource(c){
-  const s=c.song,chosen=s.lyVideo||window.__vfPlayingVideo?.(c)||c.vid?.id||s.ytLy;
+  const s=c.song,chosen=s.lyVideo||window.__vfPlayingVideo?.(c)||knownVideos(s)[0]||c.vid?.id||s.ytLy;
   if(chosen)return {id:chosen,dur:chosen===s.ytLy?s.ytLyDur:0};
   if(!s.artist||!s.title)return null;
   const q=s.artist+" "+s.title;
@@ -3896,6 +3903,11 @@ Return ONLY JSON: {"match":true,"times":[t0,t1,...]} with exactly ${segs.length}
     const r=await window.__ltGeminiSample(prompt,{modelTier:"default",json:true,relaxed:true,parts:[{fileData:{fileUri:"https://www.youtube.com/watch?v="+v.id}}],gen:{mediaResolution:"MEDIA_RESOLUTION_LOW",maxOutputTokens:4096}});
     let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
     if(s.lyRevision!==revision||c.segs!==segs)return false;
+    if(o.match===false){
+      s.ytBad=[...(s.ytBad||[]),v.id].slice(-8);
+      if(s.ytLy===v.id)s.ytLy="";
+      save(false);throw new Error("la vidéo ne correspond pas aux paroles")
+    }
     if(o.match!==true||!Array.isArray(o.times)||o.times.length!==segs.length||r.finish&&r.finish!=="STOP")throw new Error("réponse illisible");
     let ts=segs.map((_,i)=>{const x=o.times[i];const n=x==null?NaN:tSec(x);return isFinite(n)&&n>=0?n:NaN});
     // ordre croissant : une valeur qui recule est considérée comme fausse
@@ -4059,6 +4071,8 @@ $("sgStat").addEventListener("click",async e=>{
 
 });
 async function ytFind(c){
+  const exact=c.song.lyVideo||knownVideos(c.song)[0];
+  if(exact)return exact;
   let k="";try{k=localStorage.getItem("lt-yt-key")||""}catch(e){}
   if(!k)return null;
   const d=await getJson(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=${enc(c.song.artist+" "+c.song.title)}&key=${enc(k)}`);
@@ -4748,7 +4762,10 @@ function timingLabel(c){
 }
 function pausePod(){try{if(aplayer&&!aplayer.paused)aplayer.pause()}catch(e){}}
 async function findIds(c){
-  const s=c.song;if(s.lyVideo)return [s.lyVideo];if(s.yts&&s.yts.length){if(s.ytLy&&s.yts[0]!==s.ytLy){s.yts=[s.ytLy,...s.yts.filter(x=>x!==s.ytLy)];save(false)}return s.yts}
+  const s=c.song;if(s.lyVideo)return [s.lyVideo];
+  const known=window.__vfKnownVideos(s);
+  if(known.length){s.yts=known;return known}
+  if(s.yts&&s.yts.length){if(s.ytLy&&s.yts[0]!==s.ytLy){s.yts=[s.ytLy,...s.yts.filter(x=>x!==s.ytLy)];save(false)}return s.yts}
   const q=(s.artist+" "+s.title).trim(),ids=[];
   const add=a=>a.forEach(x=>{if(x&&!ids.includes(x))ids.push(x)});
   if(s.ytLy)add([s.ytLy]); // la vidéo écoutée par Gemini pour poser les temps : paroles calées dessus
@@ -4791,11 +4808,18 @@ function fallback(why){
 // ---- Spotify : lecteur « VoxFlow » dans la page (Web Playback SDK), sinon l'app Spotify en arrière-plan (sans l'ouvrir)
 const core=()=>window.__vfSpCore&&window.__vfSpCore.connected()?window.__vfSpCore:null;
 function spSet(st){if(!st)return;const tr=st.track_window&&st.track_window.current_track;const ids=tr?[tr.id,tr.linked_from&&tr.linked_from.id]:[];
+  // Ne jamais utiliser la position d’un autre titre (passage manuel dans Spotify).
+  if(E.kind==="sp"&&SP.id&&tr&&!ids.includes(SP.id)){
+    SP.paused=true;
+    if(SP.near){SP.near=false;ended()}
+    else npStat("Spotify lit un autre titre · lecture des paroles suspendue.");
+    return
+  }
   {const nt=(st.position||0)/1000,cur=SP.paused?SP.t:SP.t+(performance.now()-SP.at)/1000;if(st.paused!==SP.paused||Math.abs(nt-cur)>0.3){SP.t=nt;SP.at=performance.now()}}SP.paused=!!st.paused;SP.dur=(st.duration||0)/1000||SP.dur;
   if(E.kind!=="sp")return;
   if(!SP.paused){E.started=true;pausePod()}
   if(SP.dur&&SP.t>SP.dur-4)SP.near=true;
-  if(SP.near&&((SP.paused&&SP.t<1)||(tr&&!ids.includes(SP.id)))){SP.near=false;ended()}
+  if(SP.near&&SP.paused&&SP.t<1){SP.near=false;ended()}
   ui(true);
 }
 function sdk(){
@@ -4924,7 +4948,7 @@ let shownId="";
 function fixSegs(c){const g=c&&c.segs;if(!g||!g.length||g._ok)return;
   const bad=x=>x.t==null||!isFinite(+x.t);let n=0;g.forEach(x=>{if(bad(x))n++;else x.t=+x.t});
   const same=g.length>2&&g.every(x=>!bad(x)&&x.t===g[0].t);
-  if(n||same){const d=(c.song&&c.song.dur)||g.length*4;
+  if(n||same){c.song.lyEstimated=true;const d=(c.song&&c.song.dur)||g.length*4;
     if(n>g.length/3||same)g.forEach((x,k)=>{x.t=Math.round(d*0.05+k*(d*0.9/g.length))});
     else{for(let k=0;k<g.length;k++)if(bad(g[k])){const a=k?g[k-1].t:0;let j=k+1;while(j<g.length&&bad(g[j]))j++;const b=j<g.length?g[j].t:a+4*(j-k+1);g[k].t=Math.round((a+(b-a)/(j-k+1))*10)/10}}
     save(false)}
@@ -5042,7 +5066,7 @@ $("npTx").addEventListener("click",e=>{
 function syncAt(idx,el){const c=view_();if(!c||E.c!==c||!E.kind){toast("Lance la lecture, puis double-tape la ligne quand elle est chantée",false);return}
   const g=c.segs?.[idx];if(!g)return;
   const s=c.song,key=sourceKey(),audio=Math.round(time()*1000)/1000;
-  if(!Number.isFinite(audio)||audio<0)return;
+  if(!Number.isFinite(audio)||audio<0||(!audio&&paused())){toast("Lance la lecture avant de caler la ligne",false);return}
   const points=(s.lyPoints?.[key]||[]).filter(p=>p.index!==idx);
   points.push({index:idx,audio,line:g.t});points.sort((a,b)=>a.index-b.index);
   if(points.some((p,i)=>i>0&&(p.audio<=points[i-1].audio||p.line<=points[i-1].line))){
@@ -5095,7 +5119,7 @@ function langSwitch(c){if(!c||!c.segs||!c.segs.length){ui(true);return}const T=t
 $("npTrm").addEventListener("click",()=>trMode(trm==="both"?"orig":trm==="orig"?"tr":"both"));
 setInterval(()=>{const c=view_();if(c&&!np.hidden)trEnsure(c);
   // chanson déjà enregistrée sans minutage : synchronisation automatique une fois
-  const s2=c&&c.song;if(s2&&S===c&&!np.hidden&&!s2.lyPoints&&!s2.lyOff&&s2.synced===false&&!s2.lyAi&&!s2.gmTried&&c.segs&&c.segs.length&&window.__vfSongGemini&&!/Gemini|écoute/i.test($("sgStat").textContent)){
+  const s2=c&&c.song;if(s2&&S===c&&!np.hidden&&liveKey()&&!s2.lyPoints&&!s2.lyOff&&s2.synced===false&&!s2.lyAi&&!s2.gmTried&&c.segs&&c.segs.length&&window.__vfSongGemini&&!/Gemini|écoute/i.test($("sgStat").textContent)){
     npStat("Synchronisation automatique des paroles…");window.__vfSongAutoSync(c).then(ok=>{npStat("");lastSig="";lastCur=-2;ui(true);if(ok)toast("Paroles synchronisées automatiquement ✓",false)}).catch(()=>npStat(""))}},3000);
 // ---- Onglet « Playlists » (à la place d'Enfants) : mes playlists importées de Spotify
 const nk=$("nKids");if(nk){const sp=nk.querySelector("span");if(sp)sp.textContent="Playlists";nk.setAttribute("aria-label","Playlists")}
