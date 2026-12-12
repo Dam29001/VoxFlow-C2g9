@@ -46,7 +46,15 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok('menu latéral et bibliothèque',await p.locator('#vfRail[open] [data-page=nLib]').isVisible());
   await p.click('#vfResume');
   await p.click('#lsFull');
-  ok('podcast : deux phrases horodatées',await p.locator('#lsRows button').count()===2);
+  ok('podcast : deux phrases horodatées',await p.locator('#lsRows button[data-line]').count()===2);
+  await p.click('#lsRows .pfAction[data-pass="1"]');
+  await p.click('#pfSheet [data-do=edit]');
+  await p.locator('#pfSheet textarea').last.fill('Deux !');
+  await p.click('#pfSheet button[type=submit]');
+  ok('carnet : modification locale de la traduction', (await p.textContent('#lsRows [data-line="1"] span'))==='Deux !');
+  await p.click('#lsRows .pfAction[data-pass="1"]');
+  await p.click('#pfSheet [data-do=save]');
+  ok('carnet : sauvegarde dans les cours',await p.evaluate(()=>JSON.parse(localStorage.getItem('vf.cours.phrases'))?.[0].tr==='Deux !'));
   await p.click('#lsDisplay');
   ok('podcast : traduction masquée',await p.locator('#lsRows button span').count()===0);
   await p.click('#lsSentence');await p.click('#lsDisplay');
@@ -316,5 +324,23 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   });
   ok("calage de secours, texte intact, repères protégés et autre version",result.every(Boolean),result);
   ok("aucune erreur de récupération",!errs.length,errs)}
+
+ // Parcours utilisateur sans clé et sans autorisation micro.
+ {const {p,errs}=await page(b);
+  await p.click('#nPlay');
+  ok('forêt : cinq sources et saisie libre',await p.locator('#forestHub [data-input]:visible').count()===6);
+  await p.selectOption('#forestFrom','de');await p.selectOption('#forestTo','fr');
+  await p.click('#forestSwap');
+  ok('forêt : inversion des langues',await p.inputValue('#forestFrom')==='fr'&&await p.inputValue('#forestTo')==='de');
+  await p.click('#forestHub [data-input=link]');
+  ok('forêt : lien MP3',await p.locator('#aurl').isVisible());
+  await p.click('#forestNew');await p.click('#forestHub [data-input=mic]');
+  ok('direct : pas de démarrage automatique',await p.locator('#dMic').isVisible()&&await p.isDisabled('#forestStop')&&await p.inputValue('#forestSpoken')==='fr');
+  await p.click('.forestModes button:last-child');
+  ok('direct : mode compact',await p.locator('#pane10.forestCompact').isVisible());
+  await p.click('#nHome');await p.click('#nPlay');
+  await p.click('#forestHub [data-input=search]');
+  ok('forêt : recherche et navigation',await p.locator('#pquery').isVisible()&&errs.length===0,errs)
+ }
 
  await b.close();console.log(fails?`\n${fails} échec(s)`:'\nTout est OK');process.exit(fails?1:0)})();
