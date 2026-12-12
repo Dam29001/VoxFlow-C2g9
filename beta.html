@@ -1865,15 +1865,15 @@ function podProject(name){
   if(!p){p=mkP(name);p.pod=name;p.chats=[];P.push(p)}
   return p;
 }
-function loadPodcastSrc(url,title,isLocal,podName){
+function loadPodcastSrc(url,title,isLocal,podName,existing){
   window.__forestClose?.();
   if(S.song||S.vid){const p=podProject("Podcasts");S=mk(S.src,S.dst,"podcast");p.chats.push(S);CP=p}
 
   stopPodCapture();
-  if(PREF.autoPod){
-    const p=podProject(podName||(isLocal?"Fichiers audio":"Liens audio"));
+  if(PREF.autoPod||existing){
+    const p=existing?.p||podProject(podName||(isLocal?"Fichiers audio":"Liens audio"));
     const key=isLocal?"file:"+(title||""):url;
-    let c=p.chats.find(x=>x.epUrl===key);
+    let c=existing?.c||p.chats.find(x=>x.epUrl===key);
     if(!c){c=mk(S.src,S.dst,"podcast");c.title=(title||"Épisode").slice(0,65);c.epUrl=key;p.chats.push(c)}
     try{const ep=(curEps||[]).find(e=>e.url===url);if(!c.art&&ep&&ep.art)c.art=ep.art;if(curPodMeta&&curPodMeta.art&&podName&&(curPodMeta.name===podName||!p.art)){p.art=p.art||curPodMeta.art;if(!c.art)c.art=curPodMeta.art}}catch(e){}
     if(S!==c){
@@ -1887,7 +1887,7 @@ function loadPodcastSrc(url,title,isLocal,podName){
   save();draw();renderDrawer();
   podOrigUrl=url;podIsLocal=isLocal;podProxyStep=0;
   aplayer.crossOrigin="anonymous";
-  aplayer.src=url;
+  aplayer.src=url;forestOwner=S;forestSavedSec=-1;
   $("podplayer").hidden=false;
   adl.hidden=false;
   if(isLocal){adl.removeAttribute("href");adl.textContent="📝 Tout transcrire"}else{adl.href=url;adl.textContent="⬇ MP3 → 📝"}
@@ -2774,7 +2774,11 @@ async function agAutoCheck(){
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvre le fichier dans Chrome");
   }
   window.__ltAuto={issues};
-  if(issues.length)agBanner(issues[0]+(issues.length>1?` (+${issues.length-1} autre${issues.length>2?"s":""})`:""));
+  if(issues[0]?.startsWith("Pas de clé Gemini")&&window.__forestNotice){
+    window.__forestNotice();
+    const other=issues.find(x=>!x.startsWith("Pas de clé Gemini"));
+    if(other)agBanner(other)
+  }else if(issues.length)agBanner(issues[0]+(issues.length>1?` (+${issues.length-1} autre${issues.length>2?"s":""})`:""));
 }
 // surveillance en direct : erreur ou bouton sans effet
 document.addEventListener("click",e=>{
@@ -5638,6 +5642,9 @@ window.__vfSpConnected=()=>false;window.__vfSpOpen=()=>{};
 const prevExt=window.__vfExtTime;
 window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:lyT(time()),paused:paused()};return prevExt?prevExt():null};
 
+// Carnet. La fenêtre garde la phrase sélectionnée même si la lecture avance.
+function passButton(i){return '<button class="pfAction" data-pass="'+i+'" aria-label="Options de la phrase '+(i+1)+'">•••</button>'}
+
 // ===================== Lecteur « En lecture » pour les podcasts : même logique que l'écran des chansons
 {
 const lsh=document.createElement("section");lsh.className="lsh";lsh.id="lsh";lsh.hidden=true;
@@ -5756,6 +5763,10 @@ tools.addEventListener("click",async e=>{
           if(!Array.isArray(tr)||tr.length!==group.length||tr.some(t=>typeof t!=="string"||!t.trim()))throw Error();
           group.forEach((x,k)=>x.tr=tr[k]);
         }
+        rows.forEach((x,i)=>{
+          const edit=c.forestEdits?.[i];
+          if(edit?.time===x.t&&edit?.o===x.o&&edit?.translations?.[lang])x.tr=edit.translations[lang]
+        });
         podLang.set(c,{base:units,rows,lang});translated=true;
       }catch{if(!stale())toast("Traduction indisponible · vérifie la clé Gemini. Texte conservé.",false);return}
     }
@@ -5832,6 +5843,103 @@ function renderListening(){
     }
   }
   lastUnits=units;lsIndex=i;
+}
+{
+const sheet=document.createElement("dialog");
+sheet.id="pfSheet";sheet.setAttribute("aria-labelledby","pfHeading");document.body.append(sheet);
+sheet.innerHTML='<header><strong id="pfHeading"></strong><button data-do="close" aria-label="Fermer">×</button></header><p></p><nav>'+
+ [["play","Réécouter la phrase"],["save","Enregistrer dans mes cours"],["copy","Copier les deux langues"],["edit","Corriger le texte"],["translate","Retraduire"]].map(([k,n])=>'<button data-do="'+k+'">'+n+'</button>').join("")+
+ '</nav><form hidden><label>Original<textarea required rows="2"></textarea></label><label>Traduction<textarea rows="2"></textarea></label><button type="submit">Enregistrer</button></form><output role="status"></output>';
+const action=k=>sheet.querySelector('[data-do="'+k+'"]'),form=sheet.querySelector("form"),fields=form.querySelectorAll("textarea"),report=sheet.querySelector("output");
+let selection;
+function showPass(song,index){
+ const c=song?view_():S;
+ if(!c)return;
+ const base=song?c.segs:phUnits(c);
+ const unit=(song?base:podView(base))?.[index];
+ if(!unit?.o)return;
+ const lang=song?tgt():(podLang.get(c)?.lang||c.dst);
+ selection={c,index,song,base,lang,unit:{...unit},original:base[index].o};
+ form.hidden=true;sheet.querySelector("nav").hidden=false;report.textContent="";
+ $("pfHeading").textContent=unit.t==null?"Phrase "+(index+1):"Phrase à "+fmtT(unit.t);
+ sheet.querySelector("p").textContent=unit.o;
+ action("play").disabled=unit.t==null||(song&&(!E.kind||E.c!==c||toAudio(c,unit.t)<0));
+ action("translate").textContent="Retraduire · "+lang.toUpperCase();
+ action("translate").disabled=false;
+ sheet.showModal()
+}
+for(const [box,song] of [[$("npTx"),true],[$("lsRows"),false]]){
+ box.addEventListener("click",e=>{
+   const a=e.target.closest("[data-pass]");if(!a)return;
+   e.preventDefault();e.stopImmediatePropagation();showPass(song,+a.dataset.pass)
+ },true)
+}
+function editPass(tr){
+ sheet.querySelector("nav").hidden=true;form.hidden=false;
+ fields[0].value=selection.unit.o;fields[1].value=tr;
+ fields[0].focus()
+}
+sheet.addEventListener("close",()=>{selection=null});
+sheet.addEventListener("click",async e=>{
+ const cmd=e.target.closest("[data-do]")?.dataset.do;
+ const snap=selection;if(!cmd||!snap)return;
+ const {c,index,song,lang,unit}=snap;
+ if(cmd==="close"){sheet.close();return}
+ if(cmd==="play"){
+   sheet.close();
+   if(song){if(E.c!==c)return;seek(Math.max(0,toAudio(c,unit.t)));if(paused())resume()}
+   else if(c===S)jumpLine(index,true);
+ }
+ if(cmd==="save"){sheet.close();window.__forestKeep(c,unit)}
+ if(cmd==="edit")editPass(unit.tr||"");
+ if(cmd==="copy"){
+   try{await navigator.clipboard.writeText([unit.o,unit.tr].filter(Boolean).join("\n"));if(selection===snap)report.textContent="Phrase copiée."}
+   catch{if(selection===snap)report.textContent="Copie bloquée. Sélectionne le texte dans Corriger."}
+ }
+ if(cmd==="translate"){
+   action(cmd).disabled=true;report.textContent="Traduction…";
+   try{
+    const tr=await translate(unit.o,undefined,{...c,dst:lang},null,"","default");
+    if(selection!==snap)return;
+    if(!tr)throw Error();
+    report.textContent="Vérifie la traduction avant d’enregistrer.";editPass(tr)
+   }catch{if(selection===snap)report.textContent="Traduction indisponible. Texte conservé."}
+   finally{if(selection===snap)action(cmd).disabled=false}
+ }
+});
+form.onsubmit=e=>{
+ e.preventDefault();if(!selection)return;
+ const {c,index:i,base,unit,song,lang,original}=selection;
+ const o=fields[0].value.trim(),tr=fields[1].value.trim();if(!o)return;
+ if(song?(c!==view_()||base!==c.segs||tgt()!==lang||base[i]?.o!==original):(c!==S||phUnits(c)!==base)){
+    report.textContent="Le texte a changé. Rouvre la phrase.";return
+ }
+ if(song){
+   const s=c.song;
+   s.lyRevision=(s.lyRevision||0)+1;
+   if(o!==original){s.userLy=true;s.trs={}}
+   c.segs=base.map((g,k)=>k===i?{...g,o,tr}:g);
+   c.text=c.segs.map(g=>g.o).join("\n");c.trans=c.segs.map(g=>g.tr||"").join("\n");
+   s.trs=s.trs||{};
+   if(c.segs.every(g=>g.tr?.trim()))s.trs[lang]=c.segs.map(g=>g.tr);else delete s.trs[lang];
+   s.savedAt=Date.now();
+   lastSig="";lastCur=-2;ui(true);window.__vfSgRefresh?.();
+ }else{
+   // Conserver les temps d’origine, même pour les phrases issues d’un segment long.
+   const alt=podLang.get(c);
+   c.forestEdits=c.forestEdits||{};
+   const prior=c.forestEdits[i];
+   const key=prior&&prior.time===unit.t&&prior.o===original?prior.original:original;
+   const translations=prior?.o===o&&prior.time===unit.t?{...prior.translations}:{};
+   translations[lang]=tr;
+   c.forestEdits[i]={original:key,time:unit.t,o,tr:lang===c.dst?tr:base[i].tr||"",dst:c.dst,translations};
+   phCache=null;
+   if(alt){alt.rows[i]={...alt.rows[i],o,tr};alt.base=phUnits(c)}
+   lastUnits=null;lsIndex=-2;renderListening()
+ }
+ saveNow();sheet.close();toast("Phrase enregistrée",false)
+};
+
 }
 function jumpLine(k,play=false){
   const t=phUnits(S)[k]?.t;if(t==null)return;
@@ -5926,99 +6034,6 @@ sgLy.addEventListener("click",e=>{const lb=e.target.closest(".sglang button[data
   const go2=()=>{if(!g)return;const x=toAudio(S,g.t);if(x<0&&E.kind==="au"){toast("Double-tape la ligne entendue pour caler cet extrait",false);return}seek(Math.max(0,x))};
   if(E.c===S&&E.kind){go2();if(paused())resume()}else{start(S);setTimeout(go2,2500)}});
 $("songbox").querySelector(".sgtop").addEventListener("click",e=>{if(e.target.closest("#sgPlay"))return;if(S&&S.song){activate();open()}});
-// Carnet. La fenêtre garde la phrase sélectionnée même si la lecture avance.
-function passButton(i){return '<button class="pfAction" data-pass="'+i+'" aria-label="Options de la phrase '+(i+1)+'">•••</button>'}
-const sheet=document.createElement("dialog");
-sheet.id="pfSheet";sheet.setAttribute("aria-labelledby","pfHeading");document.body.append(sheet);
-sheet.innerHTML='<header><strong id="pfHeading"></strong><button data-do="close" aria-label="Fermer">×</button></header><p></p><nav>'+
- [["play","Réécouter la phrase"],["save","Enregistrer dans mes cours"],["copy","Copier les deux langues"],["edit","Corriger le texte"],["translate","Retraduire"]].map(([k,n])=>'<button data-do="'+k+'">'+n+'</button>').join("")+
- '</nav><form hidden><label>Original<textarea required rows="2"></textarea></label><label>Traduction<textarea rows="2"></textarea></label><button type="submit">Enregistrer</button></form><output role="status"></output>';
-const action=k=>sheet.querySelector('[data-do="'+k+'"]'),form=sheet.querySelector("form"),fields=form.querySelectorAll("textarea"),report=sheet.querySelector("output");
-let selection;
-function showPass(song,index){
- const c=song?view_():S;
- if(!c)return;
- const base=song?c.segs:phUnits(c);
- const unit=(song?base:podView(base))?.[index];
- if(!unit?.o)return;
- const lang=song?tgt():(podLang.get(c)?.lang||c.dst);
- selection={c,index,song,base,lang,unit:{...unit},original:base[index].o};
- form.hidden=true;sheet.querySelector("nav").hidden=false;report.textContent="";
- $("pfHeading").textContent=unit.t==null?"Phrase "+(index+1):"Phrase à "+fmtT(unit.t);
- sheet.querySelector("p").textContent=unit.o;
- action("play").disabled=unit.t==null||(song&&(!E.kind||E.c!==c||toAudio(c,unit.t)<0));
- action("translate").textContent="Retraduire · "+lang.toUpperCase();
- action("translate").disabled=false;
- sheet.showModal()
-}
-for(const [box,song] of [[$("npTx"),true],[$("lsRows"),false]]){
- box.addEventListener("click",e=>{
-   const a=e.target.closest("[data-pass]");if(!a)return;
-   e.preventDefault();e.stopImmediatePropagation();showPass(song,+a.dataset.pass)
- },true)
-}
-function editPass(tr){
- sheet.querySelector("nav").hidden=true;form.hidden=false;
- fields[0].value=selection.unit.o;fields[1].value=tr;
- fields[0].focus()
-}
-sheet.addEventListener("close",()=>{selection=null});
-sheet.addEventListener("click",async e=>{
- const cmd=e.target.closest("[data-do]")?.dataset.do;
- const snap=selection;if(!cmd||!snap)return;
- const {c,index,song,lang,unit}=snap;
- if(cmd==="close"){sheet.close();return}
- if(cmd==="play"){
-   sheet.close();
-   if(song){if(E.c!==c)return;seek(Math.max(0,toAudio(c,unit.t)));if(paused())resume()}
-   else if(c===S)jumpLine(index,true);
- }
- if(cmd==="save"){sheet.close();window.__forestKeep(c,unit)}
- if(cmd==="edit")editPass(unit.tr||"");
- if(cmd==="copy"){
-   try{await navigator.clipboard.writeText([unit.o,unit.tr].filter(Boolean).join("\n"));if(selection===snap)report.textContent="Phrase copiée."}
-   catch{if(selection===snap)report.textContent="Copie bloquée. Sélectionne le texte dans Corriger."}
- }
- if(cmd==="translate"){
-   action(cmd).disabled=true;report.textContent="Traduction…";
-   try{
-    const tr=await translate(unit.o,undefined,{...c,dst:lang},null,"","default");
-    if(selection!==snap)return;
-    if(!tr)throw Error();
-    report.textContent="Vérifie la traduction avant d’enregistrer.";editPass(tr)
-   }catch{if(selection===snap)report.textContent="Traduction indisponible. Texte conservé."}
-   finally{if(selection===snap)action(cmd).disabled=false}
- }
-});
-form.onsubmit=e=>{
- e.preventDefault();if(!selection)return;
- const {c,index:i,base,unit,song,lang,original}=selection;
- const o=fields[0].value.trim(),tr=fields[1].value.trim();if(!o)return;
- if(song?(c!==view_()||base!==c.segs||tgt()!==lang||base[i]?.o!==original):(c!==S||phUnits(c)!==base)){
-    report.textContent="Le texte a changé. Rouvre la phrase.";return
- }
- if(song){
-   const s=c.song;
-   s.lyRevision=(s.lyRevision||0)+1;
-   if(o!==original){s.userLy=true;s.trs={}}
-   c.segs=base.map((g,k)=>k===i?{...g,o,tr}:g);
-   c.text=c.segs.map(g=>g.o).join("\n");c.trans=c.segs.map(g=>g.tr||"").join("\n");
-   s.trs=s.trs||{};s.trs[lang]=c.segs.map(g=>g.tr||"");s.savedAt=Date.now();
-   lastSig="";lastCur=-2;ui(true);window.__vfSgRefresh?.();
- }else{
-   // Conserver les temps d’origine, même pour les phrases issues d’un segment long.
-   const alt=podLang.get(c);
-   c.forestEdits=c.forestEdits||{};
-   const prior=c.forestEdits[i];
-   const key=prior&&prior.time===unit.t&&prior.o===original?prior.original:original;
-   c.forestEdits[i]={original:key,time:unit.t,o,tr:lang===c.dst?tr:base[i].tr||"",dst:c.dst};
-   phCache=null;
-   if(alt){alt.rows[i]={...alt.rows[i],o,tr};alt.base=phUnits(c)}
-   lastUnits=null;lsIndex=-2;renderListening()
- }
- saveNow();sheet.close();toast("Phrase enregistrée",false)
-};
-
 window.__vfNP={open,close,start,toggle,state:()=>({kind:E.kind,t:time(),d:dur(),paused:paused(),ids:E.c&&E.c.song&&E.c.song.yts})};
 // MediaSession : commandes sur l'écran verrouillé / casque
 function media(){if(!("mediaSession" in navigator)||!E.c)return;const s=E.c.song;
@@ -6035,11 +6050,11 @@ window.__forestPort={
  resume(id){
    const f=find(id);if(!f)return;
    const c=f.c;
-   if(c===S&&c.kind==="podcast"&&!$("podplayer").hidden&&aplayer.getAttribute("src")){
+   if(c===S&&c===forestOwner&&c.kind==="podcast"&&!$("podplayer").hidden&&aplayer.getAttribute("src")){
      window.__vfListen();aplayer.play().catch(()=>{});return
    }
    if(c.kind==="podcast"&&!c.song&&!c.vid&&/^https?:/.test(c.epUrl||"")){
-     setView("chat");loadPodcastSrc(c.epUrl,c.title,false,f.p.name);
+     setView("chat");loadPodcastSrc(c.epUrl,c.title,false,f.p.name,f);
      if(c===S&&c.forestAt)aplayer.currentTime=c.forestAt;
      aplayer.play().catch(()=>{});return
    }
@@ -6067,9 +6082,9 @@ window.__forestPort={
  },
  toast
 };
-let forestSavedSec=-1;
+let forestSavedSec=-1,forestOwner=null;
 aplayer.addEventListener("timeupdate",()=>{
- if(S.kind!=="podcast"||S.song||S.vid||!S.epUrl||$("podplayer").hidden)return;
+ if(S!==forestOwner||S.kind!=="podcast"||S.song||S.vid||!S.epUrl||$("podplayer").hidden)return;
  const sec=Math.floor(aplayer.currentTime||0);if(sec===forestSavedSec)return;
  forestSavedSec=sec;S.forestAt=sec;if(sec%10===0)save(false)
 });
@@ -6100,7 +6115,7 @@ defer(()=>{
     const x=c.getContext("2d");x.fillStyle="#c96442";x.fillRect(0,0,512,512);
     x.fillStyle="#faf9f5";x.font="bold 220px Georgia,serif";x.textAlign="center";x.textBaseline="middle";x.fillText("VF",256,270);
     const icon=c.toDataURL("image/png");
-    const man={name:"VoxFlow",short_name:"VoxFlow",start_url:".",display:"standalone",background_color:"#faf9f5",theme_color:"#c96442",icons:[{src:icon,sizes:"512x512",type:"image/png"}]};
+    const man={name:"VoxFlow",short_name:"VoxFlow",start_url:".",display:"standalone",background_color:"#000604",theme_color:"#000604",icons:[{src:icon,sizes:"512x512",type:"image/png"}]};
     const l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/json"}));
     document.head.append(l);
   }catch(e){}

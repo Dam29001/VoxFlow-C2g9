@@ -39,6 +39,14 @@ const from=$("forestFrom"),to=$("forestTo"),hero=$("forestHero"),spoken=el("sele
 spoken.id="forestSpoken";spoken.setAttribute("aria-label","Langue parlée");
 for(const s of [from,to,spoken])for(const [code,n] of api.languages)s.add(new Option(n,code));
 const cur=window.__vfCurChat;
+for(const o of $("dDst").options)o.textContent=api.languages.find(([code])=>code===o.value)?.[1]||o.textContent;
+window.__forestNotice=()=>{
+ if($("forestNotice"))return;
+ const note=el("button","Configurer Gemini pour traduire");note.id="forestNotice";
+ note.onclick=()=>window.__vfOpenKey?.(false);hub.append(note);
+ const home=note.cloneNode(true);home.id="forestHomeNotice";home.onclick=note.onclick;
+ $("vfStage")?.after(home)
+};
 let langs;
 try{langs=JSON.parse(localStorage.getItem("vf.reader.langs"))}catch{}
 from.value=langs?.[0]||cur().src||"de";to.value=langs?.[1]||cur().dst||"fr";
@@ -70,7 +78,7 @@ $("forestPrefs").onclick=()=>$("nSet").click();
 function choose(kind){
  close();
  if(kind==="mic"){
-   if(!spoken.disabled){spoken.value=from.value;$("dDst").value=to.value}
+   if(!spoken.disabled){spoken.value=from.value;if([...$("dDst").options].some(o=>o.value===to.value))$("dDst").value=to.value}
  }else api.prepare(from.value,to.value);
  if(["search","link","file"].includes(kind))body.classList.add("forestPick");
  api.choose(kind)
@@ -114,6 +122,7 @@ const refresh=()=>{cancelAnimationFrame(frame);drawWave()};
 motion.addEventListener("change",refresh);document.addEventListener("visibilitychange",refresh);drawWave();
 window.__forestRecordState=D=>{
  const busy=D.on||D.pending||D.paused;
+ if(D.paused&&D.chat){spoken.value=D.chat.src;$("dDst").value=D.chat.dst}
  spoken.disabled=$("dDst").disabled=!!busy;
  mic.disabled=!!D.pending;$("forestStop").disabled=!D.on&&!D.paused;$("forestMark").disabled=!D.chat?.text;
  $("dNew").disabled=$("dDel").disabled=!!D.pending;

@@ -98,3 +98,13 @@ body.forestHome .wrap,body.forestPick .wrap{padding-bottom:calc(92px + env(safe-
 }
 @media(max-width:350px){.forestSources i{width:44px;height:44px}.forestLang{padding:10px}.forestLang select{font-size:14px}}
 
+#forestHub #forestNotice,#forestHomeNotice{display:flex;align-items:center;justify-content:center;margin:0 auto 10px;border:1px solid var(--line2);background:var(--g2);color:var(--ink);font-size:14px;border-radius:22px;padding:10px 16px}
+#forestHub #forestNotice{margin:0 auto}
+#pane10 #dMic:not(.on){background:#7af2ab!important;color:#02170a!important}
+#pane10 .dcur{min-height:92px;justify-content:center}
+#np #npTx .npl[data-i] .o,#lsh.immersive #lsRows button[data-line] b{font:700 19px/1.24 Figtree,system-ui,sans-serif;letter-spacing:-.02em}
+#np #npTx .npl[data-i] .r,#lsh.immersive #lsRows button[data-line] span{font:500 16px/1.25 Figtree,system-ui,sans-serif}
+#lsh.immersive #lsRows button[data-line] time{margin-left:6px}
+#pane10 .dhead h2{opacity:0}
+body.forestHome #langbar{margin-top:2px}
+#pfSheet nav[hidden],#pfSheet form[hidden]{display:none!important}
