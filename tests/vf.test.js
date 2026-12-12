@@ -5,6 +5,8 @@ const ROOT=path.resolve(__dirname,'..');
 // servi en http (origine normale, comme GitHub Pages) : en file:// le navigateur de test perd parfois localStorage au rechargement
 const FILE='http://vf.test/'+(process.argv[2]||'index')+'.html';
 async function newCtx(b){const fs=require('fs');const ctx=await b.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+  // Les services externes sont simulés dans la page. Aucune recherche réelle en CI.
+  await ctx.route('**/*',r=>r.abort());
   await ctx.route('http://vf.test/**',r=>{const f=path.join(ROOT,decodeURIComponent(new URL(r.request().url()).pathname));if(f.startsWith(ROOT)&&fs.existsSync(f)&&fs.statSync(f).isFile())r.fulfill({path:f});else r.fulfill({status:404,body:''})});return ctx}
 let fails=0;
 const ok=(name,cond,info)=>{console.log((cond?'OK   ':'FAIL ')+name+(cond||!info?'':'  → '+JSON.stringify(info)));if(!cond)fails++};
@@ -57,7 +59,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const r=await p.evaluate(()=>{const S=window.__vfDbg().S;return [S.segs.map(x=>x.t),S.song.synced]});
   ok('LRC : temps repris tels quels',JSON.stringify(r)==='[[7.5,11.2,15],true]',r);ok('LRC : sans erreur',errs.length===0,errs)}
  // 10. Synchronisation seule : Gemini renvoie les temps, le texte et les traductions restent
- {const {p,errs}=await page(b,()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("generativelanguage"))return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"times":["0:07.5",null,15.2,3]}'}]}}]}),{status:200});return of(u,o)}});
+ {const {p,errs}=await page(b,()=>{localStorage.setItem("lt-gemini-key","AIzaTEST");const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("generativelanguage"))return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"match":true,"times":["0:07.5",null,15.2,3]}'}]}}]}),{status:200});return of(u,o)}});
   const r=await p.evaluate(async()=>{window.__vfOpenSong({trackId:1,trackName:"Kling",artistName:"L",artworkUrl100:"",previewUrl:"",trackTimeMillis:150000},{noAuto:true});const S=window.__vfDbg().S;S.song.gmTried=true;S.song.ytLy="abc";S.song.synced=false;
     S.segs=[{t:1,o:"a",tr:"A"},{t:2,o:"b",tr:"B"},{t:3,o:"c",tr:"C"},{t:4,o:"d",tr:"D"}];const ok=await window.__vfSongAutoSync(S);return [ok,S.segs.map(x=>x.t),S.segs.map(x=>x.o+x.tr).join(""),S.song.synced]});
   ok('sync : temps appliqués, « m:ss » lu, trou interpolé, recul corrigé',r[0]&&r[1][0]===7.5&&r[1][1]>7.5&&r[1][1]<15.2&&r[1][2]===15.2&&r[1][3]>15.2,r);
@@ -68,7 +70,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
     const k=u.includes("lrclib")?"lrclib":u.includes("lyrics.ovh")?"ovh":u.includes("generativelanguage")?(/times/.test(t)?"sync":"tr"):u.includes("jina")||u.includes("youtube")?"yt":"autre";window.__net.push(k);
     if(k==="lrclib")return new Response(JSON.stringify(window.__plain?{trackName:"K",artistName:"L",duration:150,plainLyrics:"eins\nzwei\ndrei"}:{trackName:"K",artistName:"L",duration:150,syncedLyrics:"[00:05.00] eins\n[00:09.00] zwei"}),{status:200});
     if(k==="yt")return new Response('"videoRenderer":{"videoId":"abcdefghijk","lengthText":{"simpleText":"2:30"},"ownerText":{"runs":[{"text":"L - Topic"}]}',{status:200});
-    if(k==="sync"){if(localStorage.getItem("hang"))return new Promise(()=>{});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"times":[4,8.5,13]}'}]}}]}),{status:200})}
+    if(k==="sync"){if(localStorage.getItem("hang"))return new Promise(()=>{});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"match":true,"times":[4,8.5,13]}'}]}}]}),{status:200})}
     if(k==="tr"){const L=/into English/.test(t)?"EN":"FR";const n=(t.match(/zwei|drei/g)||[]).length>=2?3:2;return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({lang:"de",langName:"Allemand",tr:[L+"1",L+"2",L+"3"].slice(0,n)})}]}}]}),{status:200})}
     return new Response("{}",{status:404})}});
   await p.goto(FILE);await p.waitForTimeout(1000);
@@ -176,7 +178,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok('bulle mot : ouverte au-dessus du texte',await p.locator('.vfwp:not([hidden])').count()===1);ok('nav v4 : sans erreur',errs.length===0,errs)}
  // 6f. Paroles : la bonne chanson seulement, état affiché à l'avance
  {const {p,errs}=await page(b,()=>{const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("lrclib.net/api/search")){const n=decodeURIComponent((u.match(/track_name=([^&]*)/)||[])[1]||"");
-    const body=/Entchen/.test(n)?[{trackName:"Alle meine Entchen",artistName:"Rolf Zuckowski",syncedLyrics:"[00:01.00] Alle meine Entchen",plainLyrics:"x"}]:/Hänschen/.test(n)?[{trackName:"Hänschen klein",plainLyrics:"Hänschen klein"}]:[{trackName:"Eine ganz andere Chanson",syncedLyrics:"[00:01.00] x"}];
+    const body=/Entchen/.test(n)?[{trackName:"Alle meine Entchen",artistName:"Rolf Zuckowski",duration:128,syncedLyrics:"[00:01.00] Alle meine Entchen\n[00:08.00] suite",plainLyrics:"x"}]:/Hänschen/.test(n)?[{trackName:"Hänschen klein",artistName:"Kinderlieder",duration:95,plainLyrics:"Hänschen klein\nsuite"}]:[{trackName:"Eine ganz andere Chanson",syncedLyrics:"[00:01.00] x"}];
     return new Response(JSON.stringify(body),{status:200,headers:{"content-type":"application/json"}})}return of(u,o)}});
   const vm=await p.evaluate(()=>[window.__vfVidMatch("Rolf Zuckowski - In der Weihnachtsbäckerei (Official)","Alle meine Entchen"),window.__vfVidMatch("Rolf Zuckowski – Alle meine Entchen | Kinderlieder","Alle meine Entchen")]);
   ok('paroles : une autre chanson du même artiste est refusée pour l\'écoute Gemini',vm[0]===false&&vm[1]===true,vm);
@@ -184,7 +186,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
    await p.evaluate(pl=>localStorage.setItem("lt-playlists",pl),JSON.stringify(PL));await p.reload();await p.waitForTimeout(1200);
    await p.click('#nKids');await p.waitForTimeout(300);await p.click('.prow');await p.waitForTimeout(1500);
    const bs=await p.evaluate(()=>[...document.querySelectorAll('.vpl .plrow .vfly')].map(x=>x.textContent));
-   ok('paroles : état affiché avant d\'ouvrir (synchro / à caler / écoute Gemini)',bs[0]==="Paroles synchro"&&bs[1]==="Paroles · à caler"&&bs[2]==="Paroles : écoute Gemini",bs)}
+   ok('paroles : état affiché avant d\'ouvrir (synchro / à caler / écoute Gemini)',bs[0]==="Paroles synchro"&&bs[1]==="Paroles · à caler"&&bs[2]==="Paroles à vérifier",bs)}
   ok('paroles (état) : sans erreur',errs.length===0,errs)}
  // 6g. Paroles corrigées pendant une recherche lente : la recherche n'écrase pas la correction
  {const {p,errs}=await page(b,()=>{const of=window.fetch;window.fetch=async(u,o)=>{u=String(u);if(u.includes("lrclib.net")){await new Promise(r=>setTimeout(r,1500));
@@ -202,6 +204,71 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   if(await pc.count()){await pc.click();await p.waitForTimeout(900);ok('podcast touché : le lecteur de la chanson reste fermé',!(await p.locator('#np').isVisible()))}
   else{await p.click('#nCours');await p.click('#paneCours .vfrow[data-k="pod"]');await p.waitForTimeout(900);ok('podcast touché : le lecteur de la chanson reste fermé',!(await p.locator('#np').isVisible()))}
   ok('podcast touché : sans erreur',errs.length===0,errs)}
+ // Identification et calage multi-repères sur le même enregistrement
+ {const {p,errs}=await page(b,()=>{window.fetch=async()=>new Response("[]")});
+  const result=await p.evaluate(()=>{
+    const s={title:"Orbite",artist:"Été",dur:90};
+    const row={trackName:"Orbite",artistName:"Ete",duration:90,syncedLyrics:"[offset:100]\n[00:05.10][00:21.10] Orbite\n[00:12.60] Deux"};
+    const match=change=>window.__vfLyMatch(s,{...row,...change});
+    const c={song:{lyPoints:{track:[{audio:7,line:5},{audio:27,line:21}]}}};
+    const map=window.__vfSongTime;
+    return [match({}).lines.map(x=>x.t),!!match({artistName:"Autre"}),!!match({duration:120}),!!match({trackName:"Orbite (Live)"}),
+      map(c,"track",17),map(c,"track",13,true),map(c,"preview",17),map(c,"yt:other",17)];
+  });
+  ok('titre, artiste, durée, version, LRC multiple et décalage',JSON.stringify(result.slice(0,4))==="[[5,12.5,21],false,false,false]",result);
+  ok('interpolation, saut inverse, séparation extrait / vidéo',result.slice(4).join()==="13,17,-1,17",result);
+  const auto=await p.evaluate(async()=>{
+    localStorage.setItem("lt-gemini-key","test");
+    const c=window.__vfSongPrep({trackId:912,trackName:"Orbite",artistName:"Été",trackTimeMillis:90000});
+    c.song.lyVideo="abcdefghijk";
+    const respond=x=>window.__ltGeminiSample=async()=>({text:JSON.stringify(x)});
+    const lines=[{s:"0:06.5",o:"Un",tr:"A"},{s:11,o:"Deux",tr:"B"}];
+    respond({match:false,lines});await window.__vfSongLyrics(c);const refused=!c.segs.length;
+    respond({match:true,lines});await window.__vfSongLyrics(c);
+    const found=c.segs.map(x=>x.t).join();
+    respond({match:true,times:[1,120]});const invalid=await window.__vfSongAutoSync(c,true);
+    return [refused,found,invalid,c.segs.map(x=>x.t).join()];
+  });
+  ok("transcription audio confirmée uniquement, minutage invalide refusé",JSON.stringify(auto)==='[true,"6.5,11",false,"6.5,11"]',auto);
+  ok("contrôles de synchronisation sans erreur",!errs.length,errs)}
+ // Double appui, persistance et relecture avec une horloge YouTube contrôlée
+ {const {p,errs}=await page(b,()=>{
+    window.fetch=async()=>new Response("[]");
+    window.YT={Player:class{
+      constructor(_,opts){window.video=opts.videoId}
+      getCurrentTime(){return window.clock}
+      getDuration(){return 143}
+      seekTo(t){window.clock=t}
+      playVideo(){}
+    }};
+  });
+  const start=()=>p.evaluate(async()=>{
+    window.clock=7;
+    window.__vfOpenSong({trackId:925,trackName:"1, 2, 3 im Sauseschritt (Originalversion)",artistName:"Detlev Jöcker",trackTimeMillis:143000},{noAuto:true});
+    window.__vfNP.open();
+    await window.__vfNP.start(window.__vfDbg().S); // Sans Spotify, la version originale doit démarrer sur YouTube.
+    document.querySelector('.nptabs [data-t="tx"]').click();
+  });
+  await start();
+  const marked=await p.evaluate(()=>{
+    function mark(i,t){
+      window.clock=t;
+      const el=document.querySelector('#npTx .npl[data-i="'+i+'"]');
+      el.click();el.click()
+    }
+    mark(0,7);mark(6,35);mark(3,40);
+    const c=window.__vfDbg().S;
+    return [window.video,c.segs.length,c.song.lyPoints["yt:"+window.video].length];
+  });
+  ok("calage de la version originale et refus d’un repère contradictoire",marked.join()==="lHDmT6Y1BLo,30,2",marked);
+  await p.reload();await p.waitForTimeout(600);await start();
+  const replay=await p.evaluate(()=>{
+    const c=window.__vfDbg().S;
+    const key="yt:"+window.video;
+    return [c.song.lyPoints[key].length,Math.round(window.__vfSongTime(c,key,c.segs[3].t,true)),document.querySelector("#npTx .npl.cur")?.dataset.i];
+  });
+  ok("calage après rechargement et bonne ligne surlignée",replay.join()==="2,21,0",replay);
+  ok("lecture de la version originale sans erreur",!errs.length,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
