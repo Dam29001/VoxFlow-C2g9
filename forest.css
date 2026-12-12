@@ -1,0 +1,110 @@
+/* Noir et vert forêt. Conserver le choix du thème clair dans les réglages. */
+:root:not([data-theme=light]),body:not(.light){
+ --gb:#7af2ab;--g:#7af2ab;--gf:#155939;--gf2:#164e34;--gd:#258554;
+ --gdim:#11412c88;--gglow:#1faa6444;--hi:#2ec56e32;--mark:#328859a8
+}
+:root:not([data-theme=light]) body:not(.light){
+ --bg:#000604;--side:#05100b;--card:#091610;--g2:#0f241a;--g3:#163225;
+ --ink:#f5fff9;--soft:#c3d7cb;--mut:#95ac9f;--line:#a3ffd418;--line2:#a3ffd42d
+}
+.btabs:not([hidden]){background:color-mix(in srgb,var(--card) 94%,transparent)!important;border-color:var(--line2)!important}
+.btabs .btab.on{border-color:var(--line2)!important}
+body.forestHome #pane1>:not(#forestHub),body.forestHome #bar,body.forestHome .topbar,body.forestHome>.vfRailBtn,
+body.forestHome #npMini,body.forestPick #bar,body.forestPick #pane1>:not(#forestNew,#podbox,#srcsel,#ytbox){display:none!important}
+body.forestHome .wrap,body.forestPick .wrap{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+#forestHub,#pane10,#pfSheet{--leaf:#7af2ab;--glass:#0c2118;--paper:#f4fff7;--sub:#aecaba}
+#forestHub:not([hidden]){
+ display:grid;gap:clamp(12px,2.2dvh,24px);color:var(--paper);
+ background:#000604;padding:4px 0 14px;max-width:540px;margin:auto
+}
+#forestHub button,#forestNew,.forestMic button:not(#dMic),.forestModes button,#pfSheet button{
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+ padding:0;border:none;background:transparent;font:inherit;font-weight:650;color:inherit;cursor:pointer
+}
+#forestHub header,#pfSheet header{display:flex;align-items:center;justify-content:space-between}
+#forestHub header button,#pfSheet header button{width:44px;border:1px solid #ffffff1c;border-radius:50%;background:#ffffff07}
+#forestHub h1,#forestHub h2{margin:0;letter-spacing:-.035em;color:inherit;font:800 22px/1.2 Figtree,system-ui,sans-serif}
+#forestHub h2{font-size:19px;padding-top:4px}
+#forestHub #forestHero{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;
+ width:100%;height:clamp(190px,32dvh,310px);align-items:start;text-align:left;gap:4px;
+ background:#061b12;border-radius:28px;border:1px solid #98ffc02e;padding:20px;
+ justify-content:flex-end;text-shadow:0 1px 9px #001209
+}
+#forestHero canvas,#forestSky canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;mask-image:linear-gradient(#000 46%,#0002)}
+#forestHero small{margin-bottom:auto;font-size:11px;letter-spacing:.17em;font-weight:750}
+#forestHero strong{font:800 clamp(21px,6vw,29px)/1.08 Figtree,system-ui,sans-serif;letter-spacing:-.04em;max-width:calc(100% - 53px);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#forestHero span{font-size:14px;font-weight:550;color:#ceebda}
+#forestHero i,.forestSources i{display:grid;place-items:center;width:50px;height:50px;background:var(--glass);border:1px solid #85efb633;border-radius:18px;color:var(--leaf)}
+#forestHero i{position:absolute;bottom:18px;right:16px;border-radius:50%;color:#061a0e;background:var(--leaf)}
+.forestSources{display:grid;grid-template-columns:repeat(5,1fr);margin-inline:-6px}
+#forestHub .forestSources button{font-size:clamp(11px,3.2vw,14px);flex-direction:column;min-width:0;white-space:nowrap}
+.forestSources button:last-child i{color:#061a0e;background:var(--leaf)}
+.forestLang,#pane10 .dhead{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;border:1px solid #85efb625;border-radius:22px;padding:14px 16px;background:#091810}
+.forestLang label,#pane10 .dlang{display:grid;gap:3px;font-size:13px;color:var(--sub);min-width:0}
+.forestLang label:last-child{padding-left:10px}
+.forestLang select,#pane10 .dlang select{font:700 16px/1.3 Figtree,system-ui,sans-serif;width:100%;text-overflow:ellipsis;color:var(--paper);background:#091810;min-width:0;border:none;border-radius:0;padding:3px 0;appearance:auto}
+#forestHub #forestSwap{background:var(--glass);border-radius:50%;color:var(--leaf)}
+#forestHub [data-input=write],#forestNew{color:var(--gb);border-radius:16px;border:1px solid var(--line2);font-size:15px;min-height:48px}
+#forestNew{width:100%;margin:8px auto 12px}
+#forestNew svg{width:19px}
+#pane10{isolation:isolate;position:relative;max-width:560px;margin:auto;color:var(--paper);background:#000604;border-radius:22px}
+#forestSky{position:absolute;inset:0 0 auto;height:clamp(146px,26dvh,260px);overflow:hidden;border-radius:22px;z-index:-1}
+#forestSky canvas{mask-image:linear-gradient(#000 44%,transparent)}
+#pane10 .dhead{grid-template-columns:1fr 1fr;background:none;border:0;padding:14px 8px;gap:10px}
+#pane10 .dhead h2{grid-column:span 2;text-align:center;font-size:22px;margin-bottom:clamp(58px,10dvh,96px);text-shadow:0 1px 8px #000}
+#pane10 .dlang{background:#091810f2;padding:7px 13px;border-radius:15px;border:1px solid #ffffff1c}
+#pane10 .dstage{border:0;background:transparent;padding:10px 5px}
+#pane10 .dco{color:var(--paper);font-size:24px;line-height:1.22}
+#pane10 .dco.hint{color:var(--sub);font:550 17px/1.4 Figtree,system-ui,sans-serif}
+#pane10 .dct{color:var(--leaf)}
+#forestWave{display:block;width:min(92%,360px);height:52px}
+.forestModes,.forestMic{display:flex;align-items:center;justify-content:center;gap:20px}
+.forestModes{margin:auto;border:1px solid #ffffff1c;border-radius:30px;width:min(94%,290px);padding:4px;gap:2px;background:#091810}
+.forestModes button{flex:1;min-height:38px;font-size:15px;border-radius:24px}
+.forestModes [aria-pressed=true],#pane10 #dMic{background:var(--leaf);color:#04180d}
+#pane10 #dMic{width:78px;height:78px;animation:none;box-shadow:0 0 0 8px #7af2ab12,0 0 50px #00b97735}
+#pane10 #dMic svg{width:32px;height:32px}
+.forestMic button:not(#dMic){background:var(--glass);width:48px;height:48px;border-radius:50%}
+.forestMic button:disabled,#pfSheet button:disabled{opacity:.4}
+#pane10:not(.forestCompact) #dList{display:none}
+#pane10.forestCompact .dco{font-size:19px}
+#pane10.forestCompact .dcur{min-height:56px}
+#np #npTx .npl[data-i],#lsh #lsRows .pfUnit{position:relative}
+#np #npTx .npl[data-i],#lsh #lsRows .pfUnit button[data-line]{padding-right:47px!important;min-height:46px;overflow-wrap:anywhere}
+#lsh #lsRows .pfUnit button[data-line]{width:100%;text-align:left}
+#np #npTx .pfAction,#lsh.immersive #lsRows .pfAction{position:absolute;z-index:1;top:50%;right:0;transform:translateY(-50%);width:44px;min-height:44px;height:44px;display:grid;place-items:center;text-align:center;font:700 14px/1 system-ui;letter-spacing:1px;padding:0;margin:0;background:transparent;border:0;color:#a1c9b4;cursor:pointer}
+#pfSheet{box-sizing:border-box;width:min(96vw,480px);max-height:90dvh;overflow:auto;background:#071710;color:var(--paper);border:1px solid #ffffff21;border-radius:25px;padding:18px 20px 24px;margin:auto auto max(12px,env(safe-area-inset-bottom));box-shadow:0 16px 54px #0008}
+#pfSheet::backdrop{background:#000a;backdrop-filter:blur(5px)}
+#pfSheet header button{font-size:25px}
+#pfSheet p{font-size:19px;color:var(--leaf);overflow-wrap:anywhere}
+#pfSheet nav button,#pfSheet form button{width:100%;justify-content:start;padding:12px 4px;border-top:1px solid #ffffff18;min-height:50px}
+#pfSheet form button{background:var(--leaf);color:#032813;justify-content:center;border-radius:16px}
+#pfSheet textarea{display:block;width:100%;border:1px solid #ffffff18;background:#10291e;color:inherit;font:inherit;padding:12px;border-radius:14px;margin:6px 0 12px}
+#pfSheet output{color:var(--sub)}
+.forestSaved{margin:8px 0 16px;padding:14px;background:var(--card);border-radius:18px;color:var(--ink);overflow-wrap:anywhere}
+.forestSaved summary{cursor:pointer;font-weight:700;color:var(--gb)}
+.forestSaved article{padding:14px 0;border-top:1px solid var(--line);margin-top:10px}
+.forestSaved p{margin:5px 0;font-weight:bold}
+.forestSaved span{color:var(--soft)}
+.forestSaved button{display:block;color:var(--gb);background:none;border:0;padding:10px 0}
+@keyframes forestEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ #forestHub>* ,#pfSheet[open],#pane10 .dstage{animation:forestEnter .42s cubic-bezier(.2,.75,.2,1) backwards}
+ #forestHub .forestSources{animation-delay:90ms}
+ #forestHub .forestLang{animation-delay:140ms}
+ #forestHub button,#forestNew,.forestModes button,.forestMic button{transition:scale .2s,background .23s}
+ #forestHub button:active,#forestNew:active,.forestMic button:active{scale:.94}
+}
+@media(max-width:350px){.forestSources i{width:44px;height:44px}.forestLang{padding:10px}.forestLang select{font-size:14px}}
+
+#forestHub #forestNotice,#forestHomeNotice{display:flex;align-items:center;justify-content:center;margin:0 auto 10px;border:1px solid var(--line2);background:var(--g2);color:var(--ink);font-size:14px;border-radius:22px;padding:10px 16px}
+#forestHub #forestNotice{margin:0 auto}
+#pane10 #dMic:not(.on){background:#7af2ab!important;color:#02170a!important}
+#pane10 .dcur{min-height:92px;justify-content:center}
+#np #npTx .npl[data-i] .o,#lsh.immersive #lsRows button[data-line] b{font:700 19px/1.24 Figtree,system-ui,sans-serif;letter-spacing:-.02em}
+#np #npTx .npl[data-i] .r,#lsh.immersive #lsRows button[data-line] span{font:500 16px/1.25 Figtree,system-ui,sans-serif}
+#lsh.immersive #lsRows button[data-line] time{margin-left:6px}
+#pane10 .dhead h2{opacity:0}
+body.forestHome #langbar{margin-top:2px}
+#pfSheet nav[hidden],#pfSheet form[hidden]{display:none!important}

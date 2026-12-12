@@ -1865,12 +1865,15 @@ function podProject(name){
   if(!p){p=mkP(name);p.pod=name;p.chats=[];P.push(p)}
   return p;
 }
-function loadPodcastSrc(url,title,isLocal,podName){
+function loadPodcastSrc(url,title,isLocal,podName,existing){
+  window.__forestClose?.();
+  if(S.song||S.vid){const p=podProject("Podcasts");S=mk(S.src,S.dst,"podcast");p.chats.push(S);CP=p}
+
   stopPodCapture();
-  if(PREF.autoPod){
-    const p=podProject(podName||(isLocal?"Fichiers audio":"Liens audio"));
+  if(PREF.autoPod||existing){
+    const p=existing?.p||podProject(podName||(isLocal?"Fichiers audio":"Liens audio"));
     const key=isLocal?"file:"+(title||""):url;
-    let c=p.chats.find(x=>x.epUrl===key);
+    let c=existing?.c||p.chats.find(x=>x.epUrl===key);
     if(!c){c=mk(S.src,S.dst,"podcast");c.title=(title||"Épisode").slice(0,65);c.epUrl=key;p.chats.push(c)}
     try{const ep=(curEps||[]).find(e=>e.url===url);if(!c.art&&ep&&ep.art)c.art=ep.art;if(curPodMeta&&curPodMeta.art&&podName&&(curPodMeta.name===podName||!p.art)){p.art=p.art||curPodMeta.art;if(!c.art)c.art=curPodMeta.art}}catch(e){}
     if(S!==c){
@@ -1884,7 +1887,7 @@ function loadPodcastSrc(url,title,isLocal,podName){
   save();draw();renderDrawer();
   podOrigUrl=url;podIsLocal=isLocal;podProxyStep=0;
   aplayer.crossOrigin="anonymous";
-  aplayer.src=url;
+  aplayer.src=url;forestOwner=S;forestSavedSec=-1;
   $("podplayer").hidden=false;
   adl.hidden=false;
   if(isLocal){adl.removeAttribute("href");adl.textContent="📝 Tout transcrire"}else{adl.href=url;adl.textContent="⬇ MP3 → 📝"}
@@ -2351,6 +2354,7 @@ ct.addEventListener("keydown",e=>{if(e.key==="Enter")ct.blur()});
 
 // ---- Views & Drawer
 function setView(v){
+  window.__forestLeave?.(v);
   view=v;
   $("pane1").hidden=v!=="chat";$("pane4").hidden=v!=="talk";$("pane3").hidden=v!=="history";$("pane2").hidden=v!=="lessons";$("pane5").hidden=v!=="transcribe";$("pane6").hidden=v!=="text";
   if(v==="transcribe")renderXList();
@@ -2770,7 +2774,11 @@ async function agAutoCheck(){
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvre le fichier dans Chrome");
   }
   window.__ltAuto={issues};
-  if(issues.length)agBanner(issues[0]+(issues.length>1?` (+${issues.length-1} autre${issues.length>2?"s":""})`:""));
+  if(issues[0]?.startsWith("Pas de clé Gemini")&&window.__forestNotice){
+    window.__forestNotice();
+    const other=issues.find(x=>!x.startsWith("Pas de clé Gemini"));
+    if(other)agBanner(other)
+  }else if(issues.length)agBanner(issues[0]+(issues.length>1?` (+${issues.length-1} autre${issues.length>2?"s":""})`:""));
 }
 // surveillance en direct : erreur ou bouton sans effet
 document.addEventListener("click",e=>{
@@ -3055,6 +3063,13 @@ function phUnits(c){
     });
   });
   u.forEach((g,i)=>{const n=u[i+1];g.t1=n&&n.t!=null?n.t:(g.t!=null?g.t+Math.max(2,g.o.length/14):null)});
+  if(c.forestEdits)u.forEach((x,i)=>{
+    const edit=c.forestEdits[i];
+    if(edit&&edit.original===x.o&&edit.time===x.t){
+      x.o=edit.o;
+      if(edit.dst===c.dst)x.tr=edit.tr;
+    }
+  });
   phCache={key,u,text:c.text,trans:c.trans,segs:c.segs};return u;
 }
 const phHasTimes=u=>u.some(g=>g.t!=null);
@@ -4430,10 +4445,10 @@ $("dDst").innerHTML=dst.innerHTML;$("dDst").value=PREF.ddst||S.dst||"fr";
 $("dDst").addEventListener("change",()=>{PREF.ddst=$("dDst").value;savePref()});
 const D={on:false,chat:null,ws:null,ctx:null,src:null,stream:null,proc:null,mute:null,t0:0,timer:null,retry:0,proj:"🎙️ Dictaphone",rec:null,chunk:false};
 window.__vfDicta=D;
-function dElapsed(){return D.on?(Date.now()-D.t0)/1000:0}
+function dElapsed(){return (D.elapsed||0)+(D.on?(Date.now()-D.t0)/1000:0)}
 function dAppend(c,field,frag){
   if(!frag)return;
-  if(field==="text"){if(!c.tm)c.tm=[];const t=Math.round(dElapsed());const l=c.tm[c.tm.length-1];if(!l||t-l.t>=8)c.tm.push({t,o:(c.text||"").length,r:(c.trans||"").length})}
+  if(field==="text"){if(!c.tm)c.tm=[];const t=Math.round(c===D.chat?dElapsed():(c.tm.at(-1)?.t||0));const l=c.tm[c.tm.length-1];if(!l||t-l.t>=8)c.tm.push({t,o:(c.text||"").length,r:(c.trans||"").length})}
   let cur=c[field]||"";if(cur&&!/\s$/.test(cur)&&!/^[\s.,;:!?…»)]/.test(frag))cur+=" ";
   c[field]=cur+frag.replace(/\s+/g," ");c.at=Date.now();
   clearTimeout(D.saveT);D.saveT=setTimeout(()=>{save(false);saveToHistory(c,true)},2500);
@@ -4458,7 +4473,7 @@ function dConnect(){
   let ws;try{ws=new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+enc(key))}catch(e){dChunk();return}
   D.ws=ws;dState("Connexion…");
   ws.onopen=()=>ws.send(JSON.stringify({setup:{model:"models/"+LIVE_MODEL,
-    systemInstruction:{parts:[{text:"Translate faithfully everything that is said into correct, natural "+(L[c.dst]?L[c.dst].p:"French")+". Keep names unchanged."}]},
+    systemInstruction:{parts:[{text:"Expect speech in "+(L[c.src]?.p||"the original language")+". Translate faithfully everything that is said into correct, natural "+(L[c.dst]?L[c.dst].p:"French")+". Keep names unchanged."}]},
     inputAudioTranscription:{},outputAudioTranscription:{},
     generationConfig:{responseModalities:["AUDIO"],translationConfig:{targetLanguageCode:LIVE_CODES[c.dst]||c.dst||"fr",echoTargetLanguage:false}}}}));
   ws.onmessage=async ev=>{
@@ -4482,8 +4497,9 @@ function dChunk(){
   if(!D.on||D.chunk)return;D.chunk=true;dState("● Enregistrement (par morceaux)");
   const mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":"";
   let q=Promise.resolve();
+  const session=D.stream,owner=D.chat;
   const slice=()=>{
-    if(!D.on)return;
+    if(!D.on||D.stream!==session)return;
     let rec;try{rec=new MediaRecorder(D.stream,mime?{mimeType:mime}:undefined)}catch(e){dState("Micro indisponible");return}
     const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
     rec.onstop=()=>{
@@ -4491,10 +4507,10 @@ function dChunk(){
       if(blob.size<1500)return;
       q=q.then(async()=>{
         try{
-          const b64=u8b64(new Uint8Array(await blob.arrayBuffer()));const c=D.chat;
+          const b64=u8b64(new Uint8Array(await blob.arrayBuffer()));const c=owner;if(!find(c.id))return;
           const r=await window.__ltGeminiSample(`Transcribe exactly what is said in this short audio (any language; if nothing is said, return empty strings), then translate it into ${L[c.dst].p}. Return ONLY JSON {"o":"transcription","tr":"translation"}.`,{modelTier:"quick",audioBase64:b64,audioMime:(blob.type||"audio/webm").split(";")[0],json:true,relaxed:true});
           let o={};try{const t=r.text||"";o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
-          if(o.o&&String(o.o).trim()){dAppend(c,"text",String(o.o).trim());dAppend(c,"trans",String(o.tr||"").trim())}
+          if(find(c.id)&&o.o&&String(o.o).trim()){dAppend(c,"text",String(o.o).trim());dAppend(c,"trans",String(o.tr||"").trim())}
         }catch(e){dState("⚠️ "+(e.message||"Erreur Gemini"))}
       });
     };
@@ -4502,22 +4518,40 @@ function dChunk(){
   };
   slice();
 }
-async function dStart(){
+async function dStart(resuming=false){
+  if(D.on||D.pending)return;
   if(!liveKey()){toast("Ajoute ta clé Gemini dans Réglages",false);setView("settings");return}
-  const p=podProject(D.proj);const c=mk(S.src||"de",$("dDst").value||"fr","dicta");
-  c.title=(D.proj==="🎙️ Mes Tonies"?"Tonie":"Dictée")+" · "+fmt(Date.now());c.dicta=true;c.tm=[];c.text="";c.trans="";
-  p.chats.push(c);S=c;CP=p;save(false);D.chat=c;
-  try{D.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
-  catch(e){toast("Micro refusé : autorise le micro pour ce site",false);dState("Micro refusé");return}
-  const AC=window.AudioContext||window.webkitAudioContext;D.ctx=new AC();try{await D.ctx.resume()}catch(e){}
-  D.src=D.ctx.createMediaStreamSource(D.stream);
+  D.pending=true;D.rev=(D.rev||0)+1;
+  const rev=D.rev;
+  dState("Ouverture du micro…");dRender();
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(view!=="dicta"||D.rev!==rev){stream.getTracks().forEach(t=>t.stop());return}
+    const AC=window.AudioContext||window.webkitAudioContext;
+    D.ctx=new AC();await D.ctx.resume();
+    if(view!=="dicta"||D.rev!==rev){stream.getTracks().forEach(t=>t.stop());D.ctx.close();return}
+    D.stream=stream;D.src=D.ctx.createMediaStreamSource(stream);
+  }catch(e){
+    stream?.getTracks().forEach(t=>t.stop());D.ctx?.close().catch(()=>{});D.stream=D.ctx=D.src=null;
+    dState("Micro indisponible");toast("Vérifie l’autorisation du micro dans le navigateur.",false);return
+  }finally{D.pending=false;dRender()}
+  if(!resuming||!D.chat){
+    const p=podProject(D.proj),c=mk($("forestSpoken")?.value||S.src||"de",$("dDst").value||"fr","dicta");
+    c.title=(D.proj==="🎙️ Mes Tonies"?"Tonie":"Dictée")+" · "+fmt(Date.now());
+    c.dicta=true;c.tm=[];p.chats.push(c);S=c;CP=p;save(false);D.chat=c;D.elapsed=0;
+  }
+  else{const f=find(D.chat.id);if(f){S=f.c;CP=f.p}}
+  D.paused=false;
+
   D.on=true;D.t0=Date.now();D.retry=0;D.chunk=false;
   $("dMic").classList.add("on");$("dMic").setAttribute("aria-label","Arrêter l'enregistrement");$("dActs").hidden=false;
   try{keepAwake(true)}catch(e){}
   clearInterval(D.timer);D.timer=setInterval(()=>{const t=dElapsed();$("dTime").textContent=fmtT(t);dRender()},300);
-  dConnect();
+  dRender();dConnect();
 }
 function dStop(){
+  D.elapsed=dElapsed();D.paused=false;
   D.on=false;const ws=D.ws;D.ws=null;try{ws&&ws.close()}catch(e){}
   try{D.rec&&D.rec.state==="recording"&&D.rec.stop()}catch(e){}
   if(D.proc){try{D.src.disconnect(D.proc)}catch(e){}try{D.proc.disconnect();D.mute.disconnect()}catch(e){}}
@@ -4529,17 +4563,28 @@ function dStop(){
   if(D.chat){clearTimeout(D.saveT);save(false);if((D.chat.text||"").trim())saveToHistory(D.chat,true)}
   dRender();
 }
-$("dMic").addEventListener("click",()=>D.on?dStop():dStart());
-$("dNew").addEventListener("click",()=>{if(D.on)dStop();D.chat=null;dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt")});
+const dPause=()=>{if(D.on){dStop();D.paused=true;dState("En pause");dRender()}};
+$("dMic").addEventListener("click",()=>D.on?dPause():dStart(D.paused));
+window.__forestMic={
+ leave(){D.rev=(D.rev||0)+1;if(D.on)dPause()},
+ finish(){if(D.on)dStop();D.paused=false;dState("Dictée terminée");dRender()},
+ mark(){const c=D.chat;if(!c)return;
+   const g=phUnits(c).at(-1);if(!g?.o)return toast("Attends la première phrase.",false);
+   window.__forestKeep?.(c,g)
+ }
+};
+
+$("dNew").addEventListener("click",()=>{if(D.on)dStop();D.chat=null;D.paused=false;D.elapsed=0;dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt")});
 $("dDel").addEventListener("click",()=>{const c=D.chat;if(!c)return;
   ask("Effacer cette dictée (texte et traduction) ?",()=>{if(D.on)dStop();const id=c.id;
     P.forEach(p=>{if(p.chats.includes(c)){p.chats=p.chats.filter(x=>x!==c);if(S===c){if(!p.chats.length)p.chats.push(mk());S=p.chats[0];CP=p}}});
     histList=histList.filter(x=>x.id!==id);try{localStorage.setItem("pt-trans-history",JSON.stringify(histList))}catch(e){}
-    D.chat=null;save(false);$("dList").dataset.sig="";dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt");try{renderDrawer()}catch(e){}toast("Dictée effacée",false)},"Effacer")});
+    D.chat=null;D.paused=false;D.elapsed=0;save(false);$("dList").dataset.sig="";dRender();$("dActs").hidden=true;$("dTime").textContent="0:00";dState("Prêt");try{renderDrawer()}catch(e){}toast("Dictée effacée",false)},"Effacer")});
 $("dCopy").addEventListener("click",e=>{if(D.chat)copy(chatExport(D.chat),e.currentTarget)});
 $("dOpen").addEventListener("click",()=>{if(!D.chat)return;if(D.on)dStop();const f=find(D.chat.id);if(f)openChat(f.c,f.p)});
 function dRender(){
   if(view!=="dicta")return;
+  window.__forestRecordState?.(D);
   const c=D.chat;
   if(!c||!(c.text||"").trim()){
     $("dO").className="dco hint";$("dO").textContent=D.on?"Je t'écoute…":"Appuie sur le micro et parle. Tu peux aussi poser le téléphone près d'une Toniebox ou d'une radio.";$("dT").textContent="";$("dList").innerHTML="";return;
@@ -5330,7 +5375,7 @@ function ui(force){
 }
 function renderTx(c){
   const segs=c.segs||[];
-  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier VO</button><button id="npCpT">Copier trad.</button><button id="npCpB">Copier tout</button><button id="npDl">Télécharger</button></div><p class="tip" style="margin:0 6px 8px;color:rgba(255,255,255,.55)"><strong id="npTiming">${timingLabel(c)}</strong> · Double-tape une ligne au début du chant. Si ça dérive, cale une deuxième ligne plus loin. Les repères restent sur cet appareil.</p>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}"><p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">'+(c.song.noLy?"Aucune parole confirmée · menu ⋮ pour ajouter le texte ou un lien YouTube.":"Recherche en cours…")+'</span></p>';
+  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier VO</button><button id="npCpT">Copier trad.</button><button id="npCpB">Copier tout</button><button id="npDl">Télécharger</button></div><p class="tip" style="margin:0 6px 8px;color:rgba(255,255,255,.55)"><strong id="npTiming">${timingLabel(c)}</strong> · Double-tape une ligne au début du chant. Si ça dérive, cale une deuxième ligne plus loin. Les repères restent sur cet appareil.</p>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}">${passButton(k)}<p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">'+(c.song.noLy?"Aucune parole confirmée · menu ⋮ pour ajouter le texte ou un lien YouTube.":"Recherche en cours…")+'</span></p>';
 }
 function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
@@ -5422,6 +5467,7 @@ $("npTx").addEventListener("click",e=>{
   if(e.target.closest("#npDl")){const s2=c.song,T=tgt();const txt=`${s2.title} · ${s2.artist}\n${s2.langN||""}${segs.some(x=>x.tr)?" → "+(window.__vfSongLangs[T]||[T])[0]:""}\n\n`+segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain;charset=utf-8"}));a.download=(s2.title+" - "+s2.artist).replace(/[\\/:*?"<>|]+/g,"")+".txt";document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast("Paroles téléchargées ✓",false);return}
   if(e.target.closest("#npCpO,#npCpT,#npCpB")){const id=e.target.closest("button").id;const txt=id==="npCpO"?segs.map(x=>x.o).join("\n"):id==="npCpT"?segs.map(x=>x.tr).join("\n"):segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Copié ✓",false),()=>toast("Copie impossible",false));return}
+  if(e.target.closest(".pfAction"))return;
   const l=e.target.closest(".npl[data-i]");if(!l||!E.kind||E.c!==c)return;const g=segs[+l.dataset.i];if(g){const x=toAudio(c,g.t);if(x<0&&E.kind==="au"){toast("Double-tape la ligne entendue pour caler cet extrait",false);return}seek(Math.max(0,x));if(paused())resume()}
 });
 
@@ -5442,7 +5488,7 @@ function syncAt(idx,el){const c=view_();if(!c||E.c!==c||!E.kind){toast("Lance la
   lastCur=-2;toast("Ligne "+(idx+1)+" calée à "+fmtT(audio)+" · "+timingLabel(c),false);ui(true)
 }
 let tapT=null,tapAt=0,tapEl=null;
-$("npTx").addEventListener("click",e=>{const l=e.target.closest(".npl[data-i]");if(!l)return;e.stopImmediatePropagation();
+$("npTx").addEventListener("click",e=>{if(e.target.closest(".pfAction"))return;const l=e.target.closest(".npl[data-i]");if(!l)return;e.stopImmediatePropagation();
   const now=Date.now();if(tapEl===l&&now-tapAt<320){clearTimeout(tapT);tapAt=0;tapEl=null;syncAt(+l.dataset.i,l);return}
   tapAt=now;tapEl=l;clearTimeout(tapT);tapT=setTimeout(()=>{tapEl=null;const c=view_();if(!c||!E.kind||E.c!==c)return;const g=(c.segs||[])[+l.dataset.i];if(g){const x=toAudio(c,g.t);if(x<0&&E.kind==="au"){toast("Double-tape la ligne entendue pour caler cet extrait",false);return}seek(Math.max(0,x));if(paused())resume()}},320)},true);
 $("npTx").addEventListener("dblclick",e=>e.preventDefault());
@@ -5597,6 +5643,9 @@ window.__vfSpConnected=()=>false;window.__vfSpOpen=()=>{};
 const prevExt=window.__vfExtTime;
 window.__vfExtTime=()=>{if(E.kind&&S&&E.c===S)return {t:lyT(time()),paused:paused()};return prevExt?prevExt():null};
 
+// Carnet. La fenêtre garde la phrase sélectionnée même si la lecture avance.
+function passButton(i){return '<button class="pfAction" data-pass="'+i+'" aria-label="Options de la phrase '+(i+1)+'">•••</button>'}
+
 // ===================== Lecteur « En lecture » pour les podcasts : même logique que l'écran des chansons
 {
 const lsh=document.createElement("section");lsh.className="lsh";lsh.id="lsh";lsh.hidden=true;
@@ -5715,6 +5764,10 @@ tools.addEventListener("click",async e=>{
           if(!Array.isArray(tr)||tr.length!==group.length||tr.some(t=>typeof t!=="string"||!t.trim()))throw Error();
           group.forEach((x,k)=>x.tr=tr[k]);
         }
+        rows.forEach((x,i)=>{
+          const edit=c.forestEdits?.[i];
+          if(edit?.time===x.t&&edit?.o===x.o&&edit?.translations?.[lang])x.tr=edit.translations[lang]
+        });
         podLang.set(c,{base:units,rows,lang});translated=true;
       }catch{if(!stale())toast("Traduction indisponible · vérifie la clé Gemini. Texte conservé.",false);return}
     }
@@ -5781,16 +5834,113 @@ function renderListening(){
   }else if(changed||advance){
     const box=$("lsRows");
     if(changed){
-      box.innerHTML=units.map((x,k)=>'<button data-line="'+k+'"'+(x.t==null?' disabled':'')+'>'+(x.t==null?'':'<time>'+fmtT(x.t)+'</time>')+'<b>'+esc(x.o)+'</b>'+(both&&x.tr?'<span>'+esc(x.tr)+'</span>':'')+'</button>').join("");
+      box.innerHTML=units.map((x,k)=>'<div class="pfUnit"><button data-line="'+k+'"'+(x.t==null?' disabled':'')+'>'+(x.t==null?'':'<time>'+fmtT(x.t)+'</time>')+'<b>'+esc(x.o)+'</b>'+(both&&x.tr?'<span>'+esc(x.tr)+'</span>':'')+'</button>'+passButton(k)+'</div>').join("");
     }
     box.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
-    const row=box.children[i];row.setAttribute("aria-current","true");
+    const row=box.children[i].firstElementChild;row.setAttribute("aria-current","true");
     if(Date.now()>scrollUntil){
-      glide(read,row,.4);
+      glide(read,row.parentElement,.4);
       if(advance&&both)motion(row.querySelector("span"),{opacity:[.45,1]},290,55);
     }
   }
   lastUnits=units;lsIndex=i;
+}
+{
+const sheet=document.createElement("dialog");
+sheet.id="pfSheet";sheet.setAttribute("aria-labelledby","pfHeading");document.body.append(sheet);
+sheet.innerHTML='<header><strong id="pfHeading"></strong><button data-do="close" aria-label="Fermer">×</button></header><p></p><nav>'+
+ [["play","Réécouter la phrase"],["save","Enregistrer dans mes cours"],["copy","Copier les deux langues"],["edit","Corriger le texte"],["translate","Retraduire"]].map(([k,n])=>'<button data-do="'+k+'">'+n+'</button>').join("")+
+ '</nav><form hidden><label>Original<textarea required rows="2"></textarea></label><label>Traduction<textarea rows="2"></textarea></label><button type="submit">Enregistrer</button></form><output role="status"></output>';
+const action=k=>sheet.querySelector('[data-do="'+k+'"]'),form=sheet.querySelector("form"),fields=form.querySelectorAll("textarea"),report=sheet.querySelector("output");
+let selection;
+function showPass(song,index){
+ const c=song?view_():S;
+ if(!c)return;
+ const base=song?c.segs:phUnits(c);
+ const unit=(song?base:podView(base))?.[index];
+ if(!unit?.o)return;
+ const lang=song?tgt():(podLang.get(c)?.lang||c.dst);
+ selection={c,index,song,base,lang,unit:{...unit},original:base[index].o};
+ form.hidden=true;sheet.querySelector("nav").hidden=false;report.textContent="";
+ $("pfHeading").textContent=unit.t==null?"Phrase "+(index+1):"Phrase à "+fmtT(unit.t);
+ sheet.querySelector("p").textContent=unit.o;
+ action("play").disabled=unit.t==null||(song&&(!E.kind||E.c!==c||toAudio(c,unit.t)<0));
+ action("translate").textContent="Retraduire · "+lang.toUpperCase();
+ action("translate").disabled=false;
+ sheet.showModal()
+}
+for(const [box,song] of [[$("npTx"),true],[$("lsRows"),false]]){
+ box.addEventListener("click",e=>{
+   const a=e.target.closest("[data-pass]");if(!a)return;
+   e.preventDefault();e.stopImmediatePropagation();showPass(song,+a.dataset.pass)
+ },true)
+}
+function editPass(tr){
+ sheet.querySelector("nav").hidden=true;form.hidden=false;
+ fields[0].value=selection.unit.o;fields[1].value=tr;
+ fields[0].focus()
+}
+sheet.addEventListener("close",()=>{selection=null});
+sheet.addEventListener("click",async e=>{
+ const cmd=e.target.closest("[data-do]")?.dataset.do;
+ const snap=selection;if(!cmd||!snap)return;
+ const {c,index,song,lang,unit}=snap;
+ if(cmd==="close"){sheet.close();return}
+ if(cmd==="play"){
+   sheet.close();
+   if(song){if(E.c!==c)return;seek(Math.max(0,toAudio(c,unit.t)));if(paused())resume()}
+   else if(c===S)jumpLine(index,true);
+ }
+ if(cmd==="save"){sheet.close();window.__forestKeep(c,unit)}
+ if(cmd==="edit")editPass(unit.tr||"");
+ if(cmd==="copy"){
+   try{await navigator.clipboard.writeText([unit.o,unit.tr].filter(Boolean).join("\n"));if(selection===snap)report.textContent="Phrase copiée."}
+   catch{if(selection===snap)report.textContent="Copie bloquée. Sélectionne le texte dans Corriger."}
+ }
+ if(cmd==="translate"){
+   action(cmd).disabled=true;report.textContent="Traduction…";
+   try{
+    const tr=await translate(unit.o,undefined,{...c,dst:lang},null,"","default");
+    if(selection!==snap)return;
+    if(!tr)throw Error();
+    report.textContent="Vérifie la traduction avant d’enregistrer.";editPass(tr)
+   }catch{if(selection===snap)report.textContent="Traduction indisponible. Texte conservé."}
+   finally{if(selection===snap)action(cmd).disabled=false}
+ }
+});
+form.onsubmit=e=>{
+ e.preventDefault();if(!selection)return;
+ const {c,index:i,base,unit,song,lang,original}=selection;
+ const o=fields[0].value.trim(),tr=fields[1].value.trim();if(!o)return;
+ if(song?(c!==view_()||base!==c.segs||tgt()!==lang||base[i]?.o!==original):(c!==S||phUnits(c)!==base)){
+    report.textContent="Le texte a changé. Rouvre la phrase.";return
+ }
+ if(song){
+   const s=c.song;
+   s.lyRevision=(s.lyRevision||0)+1;
+   if(o!==original){s.userLy=true;s.trs={}}
+   c.segs=base.map((g,k)=>k===i?{...g,o,tr}:g);
+   c.text=c.segs.map(g=>g.o).join("\n");c.trans=c.segs.map(g=>g.tr||"").join("\n");
+   s.trs=s.trs||{};
+   if(c.segs.every(g=>g.tr?.trim()))s.trs[lang]=c.segs.map(g=>g.tr);else delete s.trs[lang];
+   s.savedAt=Date.now();
+   lastSig="";lastCur=-2;ui(true);window.__vfSgRefresh?.();
+ }else{
+   // Conserver les temps d’origine, même pour les phrases issues d’un segment long.
+   const alt=podLang.get(c);
+   c.forestEdits=c.forestEdits||{};
+   const prior=c.forestEdits[i];
+   const key=prior&&prior.time===unit.t&&prior.o===original?prior.original:original;
+   const translations=prior?.o===o&&prior.time===unit.t?{...prior.translations}:{};
+   translations[lang]=tr;
+   c.forestEdits[i]={original:key,time:unit.t,o,tr:lang===c.dst?tr:base[i].tr||"",dst:c.dst,translations};
+   phCache=null;
+   if(alt){alt.rows[i]={...alt.rows[i],o,tr};alt.base=phUnits(c)}
+   lastUnits=null;lsIndex=-2;renderListening()
+ }
+ saveNow();sheet.close();toast("Phrase enregistrée",false)
+};
+
 }
 function jumpLine(k,play=false){
   const t=phUnits(S)[k]?.t;if(t==null)return;
@@ -5894,6 +6044,53 @@ function media(){if(!("mediaSession" in navigator)||!E.c)return;const s=E.c.song
 setInterval(()=>{if(document.hidden)return;if(!np.hidden||E.kind)ui(false)},250);
 })();
 
+// L'accueil du lecteur utilise les sources et l'historique existants.
+window.__forestPort={
+ languages:Object.entries(L).map(([code,l])=>[code,l.n]),
+ latest(){return P.flatMap(p=>p.chats).filter(c=>c.song||c.kind==="podcast"&&c.epUrl||c.vid||c.text?.trim()).sort((a,b)=>b.at-a.at)[0]},
+ resume(id){
+   const f=find(id);if(!f)return;
+   const c=f.c;
+   if(c===S&&c===forestOwner&&c.kind==="podcast"&&!$("podplayer").hidden&&aplayer.getAttribute("src")){
+     window.__vfListen();aplayer.play().catch(()=>{});return
+   }
+   if(c.kind==="podcast"&&!c.song&&!c.vid&&/^https?:/.test(c.epUrl||"")){
+     setView("chat");loadPodcastSrc(c.epUrl,c.title,false,f.p.name,f);
+     if(c===S&&c.forestAt)aplayer.currentTime=c.forestAt;
+     aplayer.play().catch(()=>{});return
+   }
+   openChat(c,f.p);
+   if(c.song){window.__vfNP.start(c);window.__vfNP.open()}
+   else if(c.epUrl?.startsWith("file:"))toast("Sélectionne à nouveau le fichier audio local pour l’écouter.",false)
+ },
+ prepare(from,to){
+   if(S.kind==="podcast"||S.song||S.vid||S.text||S.trans||S.epUrl||S.dicta||S.full||S.msgs?.length){
+     const p=podProject("Lecteur"),c=mk(from,to);p.chats.push(c);openChat(c,p)
+   }else{S.src=from;S.dst=to;draw();save(false)}
+   document.body.classList.remove("lspick","lsn");
+ },
+ choose(kind){
+   setSrcMode(kind==="video"?"yt":"pod");
+   $("podsearch").hidden=kind!=="search";$("podurl").hidden=kind!=="link";
+   if(kind==="file")$("afile").click();
+   if(kind==="mic"){
+     if(!aplayer.paused)aplayer.pause();
+     if(window.__vfNP.state().kind&&!window.__vfNP.state().paused)window.__vfNP.toggle();
+     window.__vfDictaOpen();return
+   }
+   const input={search:"pquery",link:"aurl",video:"yturl",write:"tin"}[kind];
+   if(input)$(input).focus()
+ },
+ toast
+};
+let forestSavedSec=-1,forestOwner=null;
+aplayer.addEventListener("timeupdate",()=>{
+ if(S!==forestOwner||S.kind!=="podcast"||S.song||S.vid||!S.epUrl||$("podplayer").hidden)return;
+ const sec=Math.floor(aplayer.currentTime||0);if(sec===forestSavedSec)return;
+ forestSavedSec=sec;S.forestAt=sec;if(sec%10===0)save(false)
+});
+aplayer.addEventListener("pause",()=>{if(S.kind==="podcast")save(false)});
+
 window.__vfDbg=()=>({S,PREF,rep:podReplaying(),podHeard,podSkipUntil,t:aplayer.currentTime});
 $("vstat").addEventListener("click",e=>{if(e.target.closest("#vstop")&&vJob){const c=vJob.c;c.vrun=false;save(false);vJob.ctl.abort();vJob=null;setTimeout(vRenderStat,50)}});
 
@@ -5919,7 +6116,7 @@ defer(()=>{
     const x=c.getContext("2d");x.fillStyle="#c96442";x.fillRect(0,0,512,512);
     x.fillStyle="#faf9f5";x.font="bold 220px Georgia,serif";x.textAlign="center";x.textBaseline="middle";x.fillText("VF",256,270);
     const icon=c.toDataURL("image/png");
-    const man={name:"VoxFlow",short_name:"VoxFlow",start_url:".",display:"standalone",background_color:"#faf9f5",theme_color:"#c96442",icons:[{src:icon,sizes:"512x512",type:"image/png"}]};
+    const man={name:"VoxFlow",short_name:"VoxFlow",start_url:".",display:"standalone",background_color:"#000604",theme_color:"#000604",icons:[{src:icon,sizes:"512x512",type:"image/png"}]};
     const l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/json"}));
     document.head.append(l);
   }catch(e){}
@@ -7067,7 +7264,7 @@ function renderCours(){
       h+=`<div id="rSumBox"></div><div class="vfread${showTr?"":" notr"}" id="vfRead">${lines.map(x=>`<p>${esc(x.o)}${x.tr?`<span class="tr">${esc(x.tr)}</span>`:""}</p>`).join("")}</div>`;
     }
   }
-  PC.innerHTML=h;
+  PC.innerHTML=h;window.__forestCourses?.(PC);
   if(window.__vfPill){window.__vfPill($$("cSeg"),"button");if($$("lSeg"))window.__vfPill($$("lSeg"),"button")}
   const sb=$$("rSumBox"),c=curChat();if(sb&&c&&sumCache[c.id])sb.innerHTML=sumHtml(sumCache[c.id]);
   if(!RM)PC.querySelectorAll(".vfrow,.vfread p").forEach((r,i)=>{if(i<14){r.style.setProperty("--i",i);r.classList.add("vfst");setTimeout(()=>r.classList.remove("vfst"),1200)}});
@@ -7274,6 +7471,8 @@ if(new URLSearchParams(location.search).get("essai")==="sauseschritt"){
 }
 </style>
 <link rel="stylesheet" href="./scene.css">
+<link rel="stylesheet" href="./forest.css">
+<script src="./forest.js"></script>
 <script src="./scene.js"></script>
 </body>
 </html>
