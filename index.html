@@ -4541,6 +4541,7 @@ async function dStart(resuming=false){
     c.title=(D.proj==="🎙️ Mes Tonies"?"Tonie":"Dictée")+" · "+fmt(Date.now());
     c.dicta=true;c.tm=[];p.chats.push(c);S=c;CP=p;save(false);D.chat=c;D.elapsed=0;
   }
+  else{const f=find(D.chat.id);if(f){S=f.c;CP=f.p}}
   D.paused=false;
 
   D.on=true;D.t0=Date.now();D.retry=0;D.chunk=false;
@@ -6063,10 +6064,10 @@ window.__forestPort={
    else if(c.epUrl?.startsWith("file:"))toast("Sélectionne à nouveau le fichier audio local pour l’écouter.",false)
  },
  prepare(from,to){
-   if(S.song||S.vid||S.text||S.trans||S.epUrl||S.dicta||S.full||S.msgs?.length){
+   if(S.kind==="podcast"||S.song||S.vid||S.text||S.trans||S.epUrl||S.dicta||S.full||S.msgs?.length){
      const p=podProject("Lecteur"),c=mk(from,to);p.chats.push(c);openChat(c,p)
    }else{S.src=from;S.dst=to;draw();save(false)}
-   document.body.classList.remove("lspick");
+   document.body.classList.remove("lspick","lsn");
  },
  choose(kind){
    setSrcMode(kind==="video"?"yt":"pod");
