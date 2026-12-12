@@ -4485,11 +4485,12 @@ window.__vfSpCore={access,api,connected:()=>!!tok};
   <p class="knote" style="margin:0 2px 8px">Relie ton compte Spotify (Premium) : la chanson exacte de Spotify se joue en entier <b>dans VoxFlow</b>, sans quitter l'app, avec les paroles traduites. Déjà connecté avant ? Touche <b>Reconnecter</b> une fois pour autoriser la lecture dans VoxFlow.</p>
   <div class="kfield"><input id="spCid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID Spotify" aria-label="Client ID Spotify"><button class="keye" id="spCidSave" type="button" aria-label="Enregistrer">✓</button></div>
   <div class="kst" id="spSt"></div>
+  <p class="knote">Si Spotify refuse la connexion, vérifie cette adresse de retour dans <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Dashboard</a> → Settings → Redirect URIs. Garde le / final.<br><code style="overflow-wrap:anywhere;user-select:all" id="spRedir"></code> <button class="mini" id="spCopyRedir">Copier</button></p>
   <div class="kacts"><button class="pbtn spot" id="spLogin">Se connecter à Spotify</button><button class="pbtn" id="spLogout" hidden>Se déconnecter</button><button class="pbtn" id="spHelp">Comment obtenir le Client ID ?</button></div>
   <div class="spguide" id="spGuide" hidden><ol>
     <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> et connecte-toi avec ton compte Spotify (accepte les conditions si demandé).</li>
     <li>Touche <b>Create app</b>. Nom : <b>VoxFlow</b>. Description : <b>Paroles traduites</b>.</li>
-    <li>Redirect URI : colle exactement <code id="spRedir"></code> <button class="mini" id="spCopyRedir">Copier</button> puis touche <b>Add</b>.</li>
+    <li>Dans <b>Redirect URIs</b>, ajoute l’adresse de retour affichée ci-dessus, puis touche <b>Add</b> et <b>Save</b>.</li>
     <li>Coche <b>Web API</b> et <b>Web Playback SDK</b>, accepte les conditions, touche <b>Save</b>.</li>
     <li>Ouvre l'app créée → <b>Settings</b> → copie le <b>Client ID</b> (pas le « Client secret ») et colle-le ici, puis touche ✓.</li>
     <li>Touche <b>Se connecter à Spotify</b> et accepte.</li></ol></div>`;
@@ -4610,6 +4611,9 @@ st.textContent=`
 .npart{position:relative;width:min(100%,40svh,520px);aspect-ratio:1;margin:6px auto 0;border-radius:8px;overflow:hidden;background:#282828;box-shadow:0 18px 40px rgba(0,0,0,.5);flex:none}
 .npart img{width:100%;height:100%;object-fit:cover;display:block}
 .npyt{position:absolute;inset:0;opacity:0;pointer-events:none}
+#np.vid[data-video-lyrics] #npLy[hidden]{display:flex!important}
+#np.vid[data-video-lyrics] #npLy[hidden] .npsub{display:none!important}
+#np.vid[data-video-lyrics] .npart{width:min(100%,440px)!important;min-height:200px;aspect-ratio:16/9;margin:4px auto 10px}
 .npyt iframe{width:100%;height:100%;border:0}
 .np.vid .npyt{opacity:1;pointer-events:auto}.np.vid .npart{aspect-ratio:16/9;width:100%}
 .npsub{margin:14px 2px 4px;text-align:center;min-height:92px}
@@ -4906,6 +4910,12 @@ async function start(c,o){o=o||{};
   stopEngine(!!o.yt||E.c===c);E.c=c;E.want=true;E.k=0;E.err="";
   window.__vfSpClose&&window.__vfSpClose();pausePod();
   ui(true);
+  // Une source validée permet de lire la chanson même sans connexion Spotify.
+  if(!core()&&window.__vfKnownVideos(c.song).length)o={...o,yt:true};
+  if(o.yt){
+    np.classList.add("vid");
+    np.dataset.videoLyrics="1";
+  }else delete np.dataset.videoLyrics;
   if(o.yt){npStat("Recherche sur YouTube…");const ids=await findIds(c);if(E.c!==c)return;if(!ids.length){fallback("Rien trouvé sur YouTube.");return}E.kind="yt";ytLoad(ids[0]);return}
   const r=await startSp(c);if(E.c!==c||r==="stale")return;
   if(r==="ok"){ui(true);return}
@@ -6625,6 +6635,17 @@ function paint(){
 window.__vfLyState=t=>state(t,saved());
 let pq=0;new MutationObserver(()=>{if(pq)return;pq=setTimeout(()=>{pq=0;try{paint()}catch(e){}},200)}).observe(document.body,{childList:true,subtree:true});
 })();
+</script>
+<script>
+// Lien direct vers la chanson, sans démarrage automatique.
+if(new URLSearchParams(location.search).get("essai")==="sauseschritt"){
+  window.addEventListener("load",()=>{
+    window.__vfOpenSong({trackId:"essai-sauseschritt",trackName:"1, 2, 3 im Sauseschritt (Originalversion)",artistName:"Detlev Jöcker",trackTimeMillis:143000},{noAuto:true});
+    window.__vfNP.open();
+    document.getElementById("npStat").textContent=window.__vfSpCore?.connected()?"Appuie sur ▶ pour écouter le morceau.":"▶ Écouter avec YouTube · Spotify facultatif";
+    document.querySelector('.nptabs [data-t="tx"]').click();
+  },{once:true});
+}
 </script>
 </body>
 </html>

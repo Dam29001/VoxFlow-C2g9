@@ -246,7 +246,7 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
     window.clock=7;
     window.__vfOpenSong({trackId:925,trackName:"1, 2, 3 im Sauseschritt (Originalversion)",artistName:"Detlev Jöcker",trackTimeMillis:143000},{noAuto:true});
     window.__vfNP.open();
-    await window.__vfNP.start(window.__vfDbg().S,{yt:true});
+    await window.__vfNP.start(window.__vfDbg().S); // Sans Spotify, la version originale doit démarrer sur YouTube.
     document.querySelector('.nptabs [data-t="tx"]').click();
   });
   await start();
