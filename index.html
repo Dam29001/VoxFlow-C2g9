@@ -5242,8 +5242,7 @@ function fixSegs(c){const g=c&&c.segs;if(!g||!g.length||g._ok)return;
   Object.defineProperty(g,"_ok",{value:1,enumerable:false})}
 // Style choisi sur cet appareil. Aucun changement des segments enregistrés.
 const calm=matchMedia("(prefers-reduced-motion: reduce)");
-let beat=localStorage.getItem("vf-reading-style")==="beat";
-const styleButtons=[];
+
 function motion(el,frames,duration=240,delay=0){
   if(!el||calm.matches||!window.vfAnimate||!el.animate||document.hidden)return;
   window.vfAnimate(el,{...frames,duration,delay,ease:"out(3)"});
@@ -5255,27 +5254,33 @@ function glide(container,row,ratio){
   container.scrollTo({top,behavior:calm.matches||Math.abs(distance)>container.clientHeight?"instant":"smooth"});
   if(calm.matches||Math.abs(distance)>container.clientHeight||Math.abs(distance)<2)return;
   // Seules les trois lignes qui suivent accompagnent le défilement.
-  const k=Math.sign(distance);
+  const k=Math.sign(distance),beat=!!container.closest(".vfBeat");
   for(let j=1;j<=3;j++){
     row=k>0?row.nextElementSibling:row.previousElementSibling;
-    if(!row?.matches("[data-line],[data-i]"))break;
+    if(!row?.matches(".pfUnit,[data-i]"))break;
     motion(row,{y:[k*(beat?6:3),0]},beat?400:310,j*(beat?24:12));
   }
 }
 function mountStyle(parent,host,refresh){
   const b=document.createElement("button");b.className="vfStyle";b.type="button";
   parent.append(b);
-  styleButtons.push(()=>{
+  const song=host===np;
+  const key=song?"vf-reading-style-song":"vf-reading-style-podcast";
+  // Respecter le choix de l'ancien lecteur tant que ce lecteur n'a pas son propre réglage.
+  const saved=localStorage.getItem(key)??localStorage.getItem("vf-reading-style");
+  let beat=saved==null?song:saved==="beat";
+  function paintStyle(){
     host.classList.toggle("vfBeat",beat);
     b.innerHTML=(beat?waveIcon:typeIcon)+(beat?"Rythmé":"Élégant");
     b.setAttribute("aria-label","Style "+b.textContent+" · Passer au style "+(beat?"élégant":"rythmé"));
     b.title=b.getAttribute("aria-label");
-  });
+  }
   b.onclick=()=>{
-    beat=!beat;localStorage.setItem("vf-reading-style",beat?"beat":"classic");
-    styleButtons.forEach(fn=>fn());refresh();
+    beat=!beat;
+    localStorage.setItem(key,beat?"beat":"classic");
+    paintStyle();refresh();
   };
-  styleButtons[styleButtons.length-1]();
+  paintStyle();
 }
 // Estimation visuelle par mot entre deux repères LRC. Le temps de lecture
 // déjà corrigé par songTime reste l'unique horloge, même après une recherche.
@@ -5386,10 +5391,10 @@ function miniUpd(c,t,d,i){
   $("npmBtn").textContent=paused()?"▶":"⏸";const dd=dur();$("npmFill").style.width=dd?Math.min(100,time()/dd*100)+"%":"0%";
 }
 // ---- Ouverture / fermeture de l'écran
-function open(){if(!S||!S.song)return;const was=!np.hidden;np.hidden=false;document.body.classList.add("npopen");mini.hidden=true;shownId="";if(!was)setTab(localStorage.getItem("vf-reader-layout")==="compact"?"tx":"ly");else ui(true);if(!was)try{history.pushState({np:1},"")}catch(e){}}
+function open(){if(!S||!S.song)return;const was=!np.hidden;np.hidden=false;document.body.classList.add("npopen");mini.hidden=true;shownId="";if(!was)setTab(localStorage.getItem("vf-reader-layout")==="focus"?"ly":"tx",false);else ui(true);if(!was)try{history.pushState({np:1},"")}catch(e){}}
 function close(fromPop){if(np.hidden)return;np.hidden=true;document.body.classList.remove("npopen");closeMenu();if(!fromPop&&history.state&&history.state.np){try{history.back()}catch(e){}}ui(true)}
 window.addEventListener("popstate",()=>{if(!np.hidden)close(true)});
-function setTab(t){localStorage.setItem("vf-reader-layout",t==="tx"?"compact":"focus");const switched=tab!==t;tab=t;txUser=0;np.querySelectorAll(".nptabs button").forEach(b=>{b.classList.toggle("on",b.dataset.t===t);b.setAttribute("aria-pressed",String(b.dataset.t===t))});$("npLy").hidden=t!=="ly";$("npTx").hidden=t!=="tx";if(t==="tx")lastSig="";lastCur=-2;$("npMain").scrollTop=0;ui(true);if(switched)reveal($("npMain"))}
+function setTab(t,remember=true){if(remember)localStorage.setItem("vf-reader-layout",t==="tx"?"compact":"focus");const switched=tab!==t;tab=t;txUser=0;np.querySelectorAll(".nptabs button").forEach(b=>{b.classList.toggle("on",b.dataset.t===t);b.setAttribute("aria-pressed",String(b.dataset.t===t))});$("npLy").hidden=t!=="ly";$("npTx").hidden=t!=="tx";if(t==="tx")lastSig="";lastCur=-2;$("npMain").scrollTop=0;ui(true);if(switched)reveal($("npMain"))}
 // ---- Menu ⋮
 function closeMenu(){menuOpen=false;$("npMenu").hidden=true}
 function openMenu(){
@@ -7472,6 +7477,24 @@ if(new URLSearchParams(location.search).get("essai")==="sauseschritt"){
 </style>
 <link rel="stylesheet" href="./scene.css">
 <link rel="stylesheet" href="./forest.css">
+<style id="vfReaderStyles">
+/* Garder la typographie de chaque style dans les vues Focus et Compact du thème forêt. */
+#np:not(.vfBeat) #npTx .npl[data-i] .o,
+#lsh.immersive:not(.vfBeat) #lsRows button[data-line] b{
+  font:500 20px/1.25 "Source Serif 4",Georgia,serif;letter-spacing:-.018em
+}
+#np:not(.vfBeat) #npSub .o,#np:not(.vfBeat) #npSub .vfpre b,
+#lsh.immersive:not(.vfBeat) #lsOriginal{
+  font-family:"Source Serif 4",Georgia,serif!important;font-weight:500!important;line-height:1.24!important
+}
+#np.vfBeat #npTx .npl.cur[data-i],
+#lsh.immersive.vfBeat #lsRows button[data-line][aria-current=true]{
+  box-shadow:none!important;background:radial-gradient(ellipse at 12% 45%,#68ffb311,transparent 68%)!important
+}
+#np.vfBeat #npTx .npl[data-i],#lsh.immersive.vfBeat #lsRows button[data-line]{padding-left:6px}
+#np:not(.vfBeat) #npTx .npl[data-i],#lsh.immersive:not(.vfBeat) #lsRows button[data-line]{padding-left:11px}
+#np.vfBeat .vfWord.now{color:#deffec}
+</style>
 <script src="./forest.js"></script>
 <script src="./scene.js"></script>
 </body>

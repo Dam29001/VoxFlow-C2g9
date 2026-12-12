@@ -14,6 +14,16 @@ const PL=[{id:"37i9dQZF1EIgSjgoYBB2M6",type:"playlist",name:"Kinderlieder",img:"
 async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(init||(()=>{}));await p.goto(FILE);await p.waitForTimeout(1200);return {p,ctx,errs}}
 (async()=>{const b=await chromium.launch();
+ // Chaque lecteur mémorise son style, indépendamment de l'autre.
+ {const {p,ctx,errs}=await page(b);
+  const styles=()=>p.evaluate(()=>['#np','#lsh'].map(id=>document.querySelector(id+' .vfStyle').textContent).join('/'));
+  ok('styles par défaut des chansons et podcasts',await styles()==='Rythmé/Élégant');
+  await p.evaluate(()=>document.querySelector('#np .vfStyle').click());
+  ok('style des podcasts indépendant',await styles()==='Élégant/Élégant');
+  await p.evaluate(()=>document.querySelector('#lsh .vfStyle').click());
+  await p.reload();
+  ok('deux styles restaurés après rechargement',await styles()==='Élégant/Rythmé'&&!errs.length,errs);
+  await ctx.close()}
  // 1. Démarrage sans erreur + navigation
  {const {p,errs}=await page(b);for(const n of ['#nKids','#nPlay','#nSet','#nHome'])await p.click(n).catch(()=>{});ok('démarrage et navigation sans erreur',errs.length===0,errs)}
  // 2. Playlists : affichage
