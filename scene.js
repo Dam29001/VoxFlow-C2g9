@@ -134,10 +134,12 @@ function showMenu(){
   for(const b of nav.children)b.setAttribute("aria-current",String(reading?b.dataset.page==="nPlay":$(b.dataset.page).classList.contains("on")));
   rail.showModal()
 }
-for(const h of [np.querySelector(".nph"),pod.querySelector(".listenHead"),document.body]){
+for(const h of [np.querySelector(".nph"),pod.querySelector(".listenHead"),document.querySelector(".topbar")||document.body]){
   const b=document.createElement("button");b.className="vfRailBtn";b.innerHTML=menuIcon;
   b.setAttribute("aria-label","Ouvrir la navigation");b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls",rail.id);
-  b.onclick=showMenu;h.prepend(b)
+  b.onclick=showMenu;
+  // Dans la barre du haut, juste après ☰ : ne flotte plus par-dessus le contenu
+  const m=h.classList&&h.classList.contains("topbar")&&document.getElementById("menu");if(m)m.after(b);else h.prepend(b)
 }
 const stage=document.createElement("button");stage.id="vfStage";
 stage.innerHTML='<span>VOXFLOW</span><strong>Musique et podcasts</strong><span>Ouvrir le lecteur &nbsp; →</span>';

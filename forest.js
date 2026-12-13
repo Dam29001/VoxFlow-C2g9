@@ -73,7 +73,7 @@ $("nPlay").addEventListener("click",()=>{
  const c=cur();
  if(!c.song&&!c.vid&&(c.kind!=="podcast"||$("podplayer").hidden))launch()
 });
-$("forestNav").onclick=()=>document.querySelector("body>.vfRailBtn").click();
+$("forestNav").onclick=()=>document.querySelector(".topbar>.vfRailBtn,body>.vfRailBtn").click();
 $("forestPrefs").onclick=()=>$("nSet").click();
 function choose(kind){
  close();

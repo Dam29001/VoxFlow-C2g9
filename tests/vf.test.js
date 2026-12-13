@@ -183,6 +183,18 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   const r=await p.evaluate(()=>{const n=document.getElementById("np"),q=n.getBoundingClientRect();return {playing:document.body.classList.contains("vfplaying"),w:Math.round(q.width),l:Math.round(q.left),vw:innerWidth}});
   const fixed=await p.evaluate(()=>document.documentElement.outerHTML.includes('vfnpon')); // correctif pas encore passé de beta à index
   if(fixed)ok('lecteur en lecture : plein écran (pas réduit à gauche)',r.playing&&Math.abs(r.w-r.vw)<=2&&Math.abs(r.l)<=2,r);ok('lecteur en lecture : sans erreur',errs.length===0,errs)}
+ // 13. Interface : alerte sous la barre (Réglages reste accessible), navigation rangée dans la barre, copies dans ⋮, bouton clé
+ {const {p,errs}=await page(b);
+  await p.evaluate(()=>{document.getElementById('agBanTxt').textContent='Test';document.getElementById('agBan').hidden=false});
+  ok('interface : Réglages pas caché par l\'alerte',await p.evaluate(()=>{const r=document.getElementById('nSet').getBoundingClientRect();return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#nSet')}));
+  ok('interface : bouton de navigation dans la barre du haut',await p.locator('.topbar>.vfRailBtn').count()===1&&await p.locator('body>.vfRailBtn').count()===0);
+  await p.evaluate(()=>{document.getElementById('agBan').hidden=true;localStorage.removeItem('lt-gemini-key');window.__vfOpenSong({trackId:9113,trackName:'Kuckuck',artistName:'K',artworkUrl100:'',previewUrl:'',trackTimeMillis:60000},{noAuto:true});const S=window.__vfDbg().S;S.segs=[{t:1,o:'Kuckuck ruft',tr:''},{t:4,o:'aus dem Wald',tr:''}];S.song.gmTried=true;window.__vfNP.open()});
+  await p.waitForTimeout(900);ok('lecteur : plus de rangée Copier au-dessus des paroles',await p.locator('#npTx .acts').count()===0);
+  await p.click('#npMore');await p.waitForTimeout(200);ok('lecteur : Copier / Télécharger dans le menu ⋮',await p.locator('#npMenu .vfcp button').count()===4);
+  await p.keyboard.press('Escape');await p.evaluate(()=>{document.getElementById('npMenu').hidden=true});
+  if(await p.locator('.vfkeybtn').count()){await p.click('.vfkeybtn');await p.waitForTimeout(400);ok('clé : le bouton ouvre le réglage de la clé',await p.evaluate(()=>window.__vfView()==='settings'))}
+  else ok('clé : bouton « Ajouter ma clé » affiché',false);
+  ok('interface 13 : sans erreur',errs.length===0,errs)}
  // 6b. Mouvement (beta) : la barre d'onglets reste en bas, la pilule suit l'onglet actif
  {const {p,errs}=await page(b);await p.click('#nKids');await p.waitForTimeout(700);
   const r=await p.evaluate(()=>{const n=document.querySelector('.btabs'),pl=n.querySelector('.vfpill'),t=document.getElementById('nKids');

@@ -1653,7 +1653,7 @@ async function translate(text,signal,c=S,onText=null,ctx="",tier="quick"){
     return (r.text||"").trim();
   }catch(e){
     if(signal&&signal.aborted)return null;
-    if(e.code==="not_granted")status.textContent=window.__ltHasClaude?"Autorise Claude à traduire (accepter la demande).":"Clé Gemini requise (menu ☰).";
+    if(e.code==="not_granted")status.textContent=window.__ltHasClaude?"Autorise Claude à traduire (accepter la demande).":"Clé Gemini requise (Réglages → Clé API Gemini).";
     else if(e.code==="rate_limited")status.textContent="Quota API atteint, pause…";
     else status.textContent="Erreur traduction.";
     return null;
@@ -2176,7 +2176,7 @@ Return ONLY valid JSON: {"o":"transcript","t":"translation"}. If silence/music o
     if(s>=0&&e>s){const j=JSON.parse(raw.slice(s,e+1));o=(j.o||"").trim();t=(j.t||"").trim()}
     commitPodResult(seqId,o,t,chat);
   }catch(err){
-    if(err.code==="not_granted"||err.code==="bad_key")ainfo.textContent="🔑 Clé Gemini requise (menu ☰)";
+    if(err.code==="not_granted"||err.code==="bad_key")ainfo.textContent="🔑 Clé Gemini requise (Réglages → Clé API Gemini)";
     else if(err.code==="rate_limited"&&tries<3){ainfo.textContent="⏳ Limite Gemini atteinte, nouvel essai dans 20 s…";setTimeout(()=>sendPodBlob(blob,seqId,chat,tries+1),20000);return}
     else if(err.code==="rate_limited")ainfo.textContent="⛔ Limite Gemini du jour ou de la minute atteinte";
     else{ainfo.textContent="⚠️ "+(err.message||"Erreur Gemini");if(typeof agBanner==="function")agBanner("Transcription impossible : "+(err.message||"erreur Gemini"))}
@@ -2616,7 +2616,7 @@ async function runDiag(){
   try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");itOk=r.ok}catch(e){}
   add("Recherche Podcasts",itOk,itOk?"iTunes API OK":"Secours JSONP/Proxy actif");}
   await ensureEngines();
-  add("Traduction IA",Boolean(sample),sample?"Connectée":"Clé requise (menu ☰)");
+  add("Traduction IA",Boolean(sample),sample?"Connectée":"Clé requise (Réglages → Clé API Gemini)");
   const allOk=rows.every(r=>r.ok);
 
   $("diagSub").textContent=allOk?"Tout fonctionne parfaitement ✓":"Certains éléments nécessitent votre attention.";
@@ -2761,15 +2761,17 @@ async function agAutoCheck(){
   const startErr=window.__ltErr.filter(x=>x.kind!=="ressource");
   if(startErr.length)issues.push("Erreur au démarrage : "+startErr[0].msg);
   await ensureEngines();
-  if(!window.__ltHasClaude){let k=null;try{k=localStorage.getItem("lt-gemini-key")}catch(e){}if(!k)issues.push("Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (menu ☰ → 🔑 Clé API Gemini)")}
-  if(!sample)issues.push(window.__ltHasClaude?"IA de Claude non disponible ici":"Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (menu ☰ → 🔑)");
+  if(!window.__ltHasClaude){let k=null;try{k=localStorage.getItem("lt-gemini-key")}catch(e){}if(!k)issues.push("Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (Réglages → Clé API Gemini)")}
+  if(!sample)issues.push(window.__ltHasClaude?"IA de Claude non disponible ici":"Pas de clé Gemini : traduction, résumé et leçons ne marcheront pas (Réglages → Clé API Gemini)");
   if(!dict)issues.push(window.__ltHasClaude?"Micro indisponible dans cette app : ouvre l'artefact sur claude.ai dans Chrome":"Micro (reconnaissance vocale) non supporté par ce navigateur");
   if(!window.__ltHasClaude){
-    let net=false;
-    try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
+    let net=false,netAt=0;try{netAt=+localStorage.getItem("lt-netok")||0}catch(e){}
+    if(Date.now()-netAt<12*3600e3&&navigator.onLine!==false)net=true; // déjà vérifié récemment : pas de requête à chaque démarrage
+    else{try{const r=await fetch("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=r.ok}catch(e){}
     if(!net){try{await jsonp("https://itunes.apple.com/search?media=podcast&limit=1&term=German");net=true}catch(e){}}
+    if(net)try{localStorage.setItem("lt-netok",String(Date.now()))}catch(e){}}
     let gk=null;try{gk=localStorage.getItem("lt-gemini-key")}catch(e){}
-    if(gk&&/^sk-/.test(gk))issues.push("La clé enregistrée (sk-…) n'est pas une clé Gemini mais une clé OpenAI ou Anthropic. Créez-en une sur aistudio.google.com/apikey puis menu ☰ → 🔑");
+    if(gk&&/^sk-/.test(gk))issues.push("La clé enregistrée (sk-…) n'est pas une clé Gemini mais une clé OpenAI ou Anthropic. Créez-en une sur aistudio.google.com/apikey puis Réglages → Clé API Gemini");
     if(gk){try{await window.__ltGeminiSample("Réponds juste OK.",{modelTier:"quick"})}catch(e){issues.push("Gemini ne répond pas : "+(e.message||e.code))}}
     if(!net)issues.push("Recherche de podcasts bloquée : cette page n'a pas accès à Internet (aperçu Drive ou fenêtre protégée). Ouvre le fichier dans Chrome");
   }
@@ -2875,7 +2877,7 @@ function u8b64(u8){let bin="";for(let i=0;i<u8.length;i+=0x8000)bin+=String.from
 async function transcribeWhole(blob,title){
   if(xJob){toast("Une transcription est déjà en cours",false);return}
   if(window.__ltHasClaude){xInfo("Dans Claude, cette fonction n'est pas disponible : ouvre VoxFlow dans le navigateur.");return}
-  if(!liveKey()){xInfo("Ajoute d'abord ta clé Gemini (menu ☰ → 🔑).");return}
+  if(!liveKey()){xInfo("Ajoute d'abord ta clé Gemini (Réglages → Clé API Gemini).");return}
   xBar(0);xInfo("Préparation du fichier…");$("xopen").hidden=true;$("xresume").hidden=true;$("xstop").hidden=false;
   const buf=new Uint8Array(await blob.arrayBuffer());
   const type=(blob.type||"").toLowerCase();
@@ -3444,7 +3446,7 @@ function wav16(f32){
 }
 async function vStartJob(c){
   if(window.__ltHasClaude){vStat("Dans Claude, cette fonction n'est pas disponible : ouvre VoxFlow dans le navigateur.");return}
-  if(!liveKey()){vStat("Ajoute d'abord ta clé Gemini (menu ☰ → 🔑) pour créer les sous-titres.");return}
+  if(!liveKey()){vStat("Ajoute d'abord ta clé Gemini (Réglages → Clé API Gemini) pour créer les sous-titres.");return}
   if(vJob&&vJob.c!==c){vJob.ctl.abort();vJob=null}
   const job={c,ctl:new AbortController()};vJob=job;
   const here=()=>V&&V.c===c;
@@ -3680,6 +3682,7 @@ window.__vfFillArt=async function(names,after){
       const u="https://itunes.apple.com/search?media=podcast&entity=podcast&limit=6&term="+encodeURIComponent(n);
       let d=null;try{const r=await fetch(u);if(r.ok)d=await r.json()}catch(e){}
       if(!d)try{d=await jsonp(u)}catch(e){}
+      if(!d)continue; // hors ligne : on réessaiera plus tard
       const nn=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");const N=nn(n);const x=(d&&d.results||[]).find(x=>{const c=nn(x.collectionName);return c&&(c===N||c.includes(N)||N.includes(c))});cache[n]=x?(x.artworkUrl600||x.artworkUrl100||""):"";changed=true;
     }catch(e){cache[n]=""}
   }
@@ -5380,7 +5383,7 @@ function ui(force){
 }
 function renderTx(c){
   const segs=c.segs||[];
-  $("npTx").innerHTML=segs.length?`<div class="acts"><button id="npCpO">Copier VO</button><button id="npCpT">Copier trad.</button><button id="npCpB">Copier tout</button><button id="npDl">Télécharger</button></div><p class="tip" style="margin:0 6px 8px;color:rgba(255,255,255,.55)"><strong id="npTiming">${timingLabel(c)}</strong> · Double-tape une ligne au début du chant. Si ça dérive, cale une deuxième ligne plus loin. Les repères restent sur cet appareil.</p>`+(trm!=="orig"&&!hasTr(c)&&trHint(c)?`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`:"")+segs.map((g,k)=>`<div class="npl" data-i="${k}">${passButton(k)}<p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">'+(c.song.noLy?"Aucune parole confirmée · menu ⋮ pour ajouter le texte ou un lien YouTube.":"Recherche en cours…")+'</span></p>';
+  $("npTx").innerHTML=segs.length?(trm!=="orig"&&!hasTr(c)&&trHint(c)?(/clé Gemini/i.test(trHint(c))?`<p class="npl vfkeyrow"><button type="button" class="vfkeybtn" data-key="1">Ajouter ma clé Gemini pour traduire</button></p>`:`<p class="npl"><span class="t" style="display:block">${esc(trHint(c))}</span></p>`):"")+segs.map((g,k)=>`<div class="npl" data-i="${k}">${passButton(k)}<p class="o">${esc(g.o)}</p>${g.tr||trm==="tr"?`<p class="t">${esc(g.tr||g.o)}</p>`:""}</div>`).join(""):'<p class="npl"><span class="t">'+(c.song.noLy?"Aucune parole confirmée · menu ⋮ pour ajouter le texte ou un lien YouTube.":"Recherche en cours…")+'</span></p>';
 }
 function miniUpd(c,t,d,i){
   const show=!!(E.c&&E.kind&&np.hidden&&!V&&$("mp").hidden&&(E.started||!paused()));
@@ -5404,6 +5407,7 @@ function openMenu(){
   ${c.song.lyPoints||c.song.lyOff?'<button data-a="resetSync">Effacer mes repères de calage</button>':'<button data-a="ai">Synchroniser automatiquement</button>'}
   <button data-a="rl">Paroles incorrectes · rechercher à nouveau</button>
   <button data-a="ed">Corriger le texte ou importer un LRC</button>
+  <div class="row vfcp"><button data-a="cpO">Copier VO</button><button data-a="cpT">Copier trad.</button><button data-a="cpB">Copier tout</button><button data-a="dl">Télécharger</button></div>
   <small>Double-tape une ligne en mode Compact pour la caler. Un deuxième repère corrige la dérive.</small>
   <small>Traduction</small><div class="row"><select id="npLang">${Object.entries(window.__vfSongLangs||{}).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select><button data-a="tr" style="flex:none;padding:0 12px">Retraduire</button></div>
   <details class="npmore"><summary>Plus d'options</summary>
@@ -5423,6 +5427,7 @@ $("npMenu").addEventListener("click",e=>{
     return
   }
   if(a==="ed"){closeMenu();lyEdit(c);return}
+  if(/^(cpO|cpT|cpB|dl)$/.test(a)){closeMenu();const f=document.createElement("button");f.id={cpO:"npCpO",cpT:"npCpT",cpB:"npCpB",dl:"npDl"}[a];f.hidden=true;$("npTx").append(f);f.click();f.remove();return}
   if(a==="vid"){closeMenu();if(E.kind!=="yt"&&!np.classList.contains("vid"))start(c,{reload:true,yt:true});else np.classList.toggle("vid");return}
   if(a==="alt"){alt();closeMenu();return}
   if(a==="ai"||a==="rl"){
@@ -5469,6 +5474,7 @@ sk.addEventListener("input",()=>{seeking=true;const d=dur();sk.style.setProperty
 sk.addEventListener("change",()=>{const d=dur();seeking=false;if(d)seek(d*sk.value/1000)});
 $("npTx").addEventListener("click",e=>{
   const c=view_();if(!c)return;const segs=c.segs||[];
+  if(e.target.closest(".vfkeybtn")){window.__vfOpenKey&&window.__vfOpenKey(false);return}
   if(e.target.closest("#npDl")){const s2=c.song,T=tgt();const txt=`${s2.title} · ${s2.artist}\n${s2.langN||""}${segs.some(x=>x.tr)?" → "+(window.__vfSongLangs[T]||[T])[0]:""}\n\n`+segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain;charset=utf-8"}));a.download=(s2.title+" - "+s2.artist).replace(/[\\/:*?"<>|]+/g,"")+".txt";document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast("Paroles téléchargées ✓",false);return}
   if(e.target.closest("#npCpO,#npCpT,#npCpB")){const id=e.target.closest("button").id;const txt=id==="npCpO"?segs.map(x=>x.o).join("\n"):id==="npCpT"?segs.map(x=>x.tr).join("\n"):segs.map(x=>x.o+(x.tr?"\n"+x.tr:"")).join("\n\n");navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Copié ✓",false),()=>toast("Copie impossible",false));return}
@@ -5516,7 +5522,7 @@ function langLabel(c){const SLx=window.__vfSongLangs||{},T=tgt(),tn=(SLx[T]||[T]
   if(!c.song.langN)return "→ "+tn;return c.song.same&&c.trLang===T?c.song.langN+" · déjà en "+tn.toLowerCase():c.song.langN+" → "+tn}
 const trTried=new Set();
 function trHint(c){if(!c||trm==="orig"||!needTr(c))return "";const t=S===c?$("sgStat").textContent:"";
-  if(/clé Gemini/i.test(t))return "Traduction : ajoute ta clé Gemini (menu ☰ → Clé API Gemini).";
+  if(/clé Gemini/i.test(t)||!liveKey())return "Traduction : ajoute ta clé Gemini dans Réglages.";
   if(/Traduction impossible/i.test(t))return "Traduction impossible pour l'instant (menu ⋮ → Retraduire).";
   return "Traduction en cours…"}
 function trMode(m){trm=m;localStorage.setItem("lt-np-trm",m);np.classList.toggle("m-orig",m==="orig");np.classList.toggle("m-tr",m==="tr");$("npTrm").innerHTML=captions+TRM[m];$("npTrm").setAttribute("aria-label",TRM[m]+" · Changer l’affichage de la traduction");lastSig="";lastCur=-2;if(tab==="tx"){const c=view_();if(c)renderTx(c)}ui(true);trEnsure(view_())}
@@ -5577,10 +5583,10 @@ function trState(t){const c=window.__vfSongFind&&window.__vfSongFind(tKey(t));if
 function trMark(pl,t){const s=trState(t);const c=s&&window.__vfSongFind(tKey(t));return s==="ok"?` · <span class="trk">✓ ${esc(c.song.same?"déjà en "+((window.__vfSongLangs[tgt()]||[""])[0]).toLowerCase():(c.song.langN||"")+" → "+(window.__vfSongLangs[tgt()]||[""])[0])}</span>`:s==="none"?" · sans paroles":""}
 const plTodo=pl=>pl.tracks.filter(t=>{const s=trState(t);return s!=="ok"&&s!=="none"});
 function trStat(pl){if(B.run&&B.id===pl.id)return `Traduction ${B.done}/${B.n}…`;const n=pl.tracks.length,ok=pl.tracks.filter(t=>trState(t)==="ok").length,no=pl.tracks.filter(t=>trState(t)==="none").length;
-  if(!liveKey())return "Ajoute ta clé Gemini (menu ☰) pour traduire les chansons.";return `${ok}/${n} traduites${no?" · "+no+" sans paroles":""}`}
+  if(!liveKey())return "Ajoute ta clé Gemini (Réglages → Clé API Gemini) pour traduire les chansons.";return `${ok}/${n} traduites${no?" · "+no+" sans paroles":""}`}
 async function plTrAll(pl){
   if(B.run){B.stop=true;return}
-  if(!liveKey()){toast("Ajoute ta clé Gemini (menu ☰ → Clé API Gemini)",false);return}
+  if(!liveKey()){window.__vfOpenKey?window.__vfOpenKey(true):toast("Ajoute ta clé Gemini (Réglages → Clé API Gemini)",false);return}
   const todo=plTodo(pl);if(!todo.length){toast("Toute la playlist est déjà traduite ✓",false);return}
   Object.assign(B,{run:true,id:pl.id,stop:false,done:0,n:todo.length});plRender();
   for(const t of todo){
@@ -6312,7 +6318,7 @@ const cache={};
 async function gem(prompt,tier){
   if(!window.__ltGeminiSample)throw new Error("Gemini indisponible");
   let k="";try{k=localStorage.getItem("lt-gemini-key")||""}catch(e){}
-  if(!k)throw new Error("Ajoute ta clé Gemini (menu ☰ → Clé API Gemini)");
+  if(!k)throw new Error("Ajoute ta clé Gemini (Réglages → Clé API Gemini)");
   const r=await window.__ltGeminiSample(prompt,{modelTier:tier||"quick",json:true,relaxed:true});
   const t=r&&r.text||"";return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
 }
@@ -7494,6 +7500,18 @@ if(new URLSearchParams(location.search).get("essai")==="sauseschritt"){
 #np.vfBeat #npTx .npl[data-i],#lsh.immersive.vfBeat #lsRows button[data-line]{padding-left:6px}
 #np:not(.vfBeat) #npTx .npl[data-i],#lsh.immersive:not(.vfBeat) #lsRows button[data-line]{padding-left:11px}
 #np.vfBeat .vfWord.now{color:#deffec}
+</style>
+<style id="vfFix1213">
+/* Bandeau d'alerte compact, sous la barre du haut (ne cache plus Réglages) */
+.agban{top:calc(env(safe-area-inset-top,0px) + 54px)!important;padding:7px 10px!important;font-size:12.5px!important;gap:5px!important;flex-direction:row!important;flex-wrap:wrap;align-items:center}
+#agBanTxt{flex:1 1 100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.agbb{display:flex;gap:6px}.agbb button{min-height:32px;padding:3px 10px;font-size:12.5px}
+/* Bouton de navigation rangé dans la barre du haut */
+.topbar>.vfRailBtn{position:static;width:36px;height:36px;display:grid;place-items:center;background:transparent;border:0;box-shadow:none;border-radius:10px;color:inherit;padding:0;flex:none}
+.topbar>.vfRailBtn svg{width:22px;height:22px}
+/* Lecteur : bouton clé et copies dans le menu */
+.vfkeyrow{text-align:center}.vfkeybtn{min-height:44px;padding:8px 16px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:600}
+#npMenu .vfcp{flex-wrap:wrap;gap:6px}#npMenu .vfcp button{flex:1 1 40%}
 </style>
 <script src="./forest.js"></script>
 <script src="./scene.js"></script>
