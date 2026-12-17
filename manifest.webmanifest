@@ -5,9 +5,9 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#0D110F",
- "theme_color": "#0D110F",
- "description": "Podcasts, vidéos, chansons et dictaphone avec transcription et traduction",
+ "background_color": "#f5f6ef",
+ "theme_color": "#f5f6ef",
+ "description": "Enregistrement, transcription allemand-français et repérage vocal",
  "icons": [
   {
    "src": "icon-192.png",
