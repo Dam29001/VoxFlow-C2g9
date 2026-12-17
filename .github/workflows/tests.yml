@@ -24,9 +24,10 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
+      # La refonte (transcription DE → FR, base IndexedDB VoxFlowSessions) a ses propres tests.
       - name: Tests index.html
-        run: node tests/vf.test.js index
+        run: if grep -q VoxFlowSessions index.html; then node tests/refonte.test.js index; else node tests/vf.test.js index; fi
       - name: Tests beta.html
-        run: node tests/vf.test.js beta
+        run: if grep -q VoxFlowSessions beta.html; then node tests/refonte.test.js beta; else node tests/vf.test.js beta; fi
       - name: Écart index.html / beta.html
         run: cmp -s index.html beta.html || echo "::warning::index.html et beta.html diffèrent ($(diff index.html beta.html | grep -c '^[<>]') lignes)"
