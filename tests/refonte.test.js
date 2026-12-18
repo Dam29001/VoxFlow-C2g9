@@ -23,6 +23,7 @@ async function page(b,books=[]){
  {const {p,ctx,errs}=await page(b);
   ok('démarrage sans erreur, accueil visible',await p.locator('#home').isVisible()&&!errs.length,errs);
   ok('bibliothèque vide : message',(await p.textContent('#list')).includes('apparaîtront ici'));
+  if(NAME==='beta')ok('YouTube retiré',!(await p.content()).includes('YouTube'));
   await p.click('[data-act=settings]');ok('réglages : champ de clé Gemini',await p.locator('#key').isVisible());
   await ctx.close()}
  // 2. Bibliothèque et lecteur
