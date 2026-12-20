@@ -28,13 +28,13 @@ body,header{background:#fff}
 #list{border:0;border-radius:0;padding:0}
 .item{transition:background-color .2s}.item:active{background:var(--soft)}
 button{transition:background-color .18s,color .18s,transform .45s var(--spring)}button:active{transform:scale(.95)}
-#reader{padding-bottom:200px}
+#reader{padding-bottom:240px}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:12px;padding:3px;margin:6px 0 10px;--i:1}
 .seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:10px;background:#fff;box-shadow:0 1px 4px #1819171f;transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--spring)}
-.seg button{position:relative;background:none;min-height:36px;padding:6px;font-size:14px;color:var(--label2);border-radius:10px}
+.seg button{position:relative;background:none;min-height:44px;padding:6px;font-size:14px;color:var(--label2);border-radius:10px}
 .seg button[aria-pressed=true]{color:var(--ink)}
 .passage{transition:color .3s,background-color .3s,opacity .3s}
-.passage.read span,.passage.read em,.passage.read small{color:#a3a49f}
+.passage.read span,.passage.read em,.passage.read small{color:#70716d}
 footer{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;max-width:616px;margin:auto;border:1px solid var(--line);border-radius:26px;padding:12px;background:rgba(255,255,255,.94);box-shadow:0 10px 32px #18191724;animation:rise .6s var(--spring)}
 @supports(backdrop-filter:blur(16px)){footer{background:rgba(255,255,255,.86)}}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}
