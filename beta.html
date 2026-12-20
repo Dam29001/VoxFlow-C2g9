@@ -102,7 +102,7 @@ function library(){
 $('filter').oninput=library;
 function show(d){
  doc=d;failed=false;focus=-1;$('home').hidden=true;$('reader').hidden=false;$('title').textContent=d.title;
- window.scrollTo(0,0);render();if(d.pos&&current()>1)center()
+ window.scrollTo(0,0);render();if(d.pos)requestAnimationFrame(center)
 }
 function current(){return doc.lines.findLastIndex(l=>l.t<=doc.pos)}
 function center(){let e=$('line'+focus);if(e)e.scrollIntoView({block:'center'})}
