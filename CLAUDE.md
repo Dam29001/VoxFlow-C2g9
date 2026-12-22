@@ -30,3 +30,11 @@ PWA en un seul fichier (`index.html`, JavaScript pur, aucune dépendance) pour a
 
 ## Tests
 `node tests/vf.test.js [index|beta]` : Playwright, fichiers servis en `http://vf.test` (en `file://` le navigateur de test perd parfois localStorage au rechargement), environ 1 min. Ajoute un test pour toute fonction corrigée ici.
+
+## beta.html (refonte : histoires DE → FR)
+Moteur différent de `index.html`. Ne pas recopier l'un sur l'autre sans l'accord de Damien. Tests : `node tests/refonte.test.js beta`.
+- **Audio** : blocs PCM de 5 s dans IndexedDB `VoxFlowSessions` (`append`). Rien ne dépend du réseau.
+- **Texte définitif** : `pump(d)` envoie des fenêtres de 20 à 60 s ; la dernière phrase, peut-être coupée, est reprise au bloc suivant (`d.skip`, `d.processed`). 429 et 5xx : nouvel essai. Bloc refusé 3 fois : `rescue`, puis on continue.
+- **Direct** : `liveStart`, WebSocket `LIVE_MODEL`, affichage provisoire dans `#live`. S'il tombe, l'enregistrement et `pump` continuent.
+- **Micro** : `identify` (`find` = toute la bibliothèque, `sync` = l'histoire ouverte, puis le texte suit).
+- **Pochettes** : catalogue communautaire `CATALOGUE` (GitHub toniebox-reverse-engineering), gardé 30 jours dans IndexedDB `VoxFlowCatalogue`. Photo → Gemini → `searchCatalogue`.
