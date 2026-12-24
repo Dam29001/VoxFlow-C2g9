@@ -323,6 +323,8 @@ async function page(b,init){const ctx=await newCtx(b);const p=await ctx.newPage(
   ok("calage après rechargement et bonne ligne surlignée",replay.join()==="2,21,0",replay);
   ok("lecture de la version originale sans erreur",!errs.length,errs)}
  // 7. Tableau des clés : aucune clé API dans le code
+ {const fs=require('fs');const bt=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');const sh=['forest.js','scene.js','reader-motion.js','forest.css','scene.css'].filter(f=>new RegExp('(src|href)="\\./'+f.replace('.','\\.')+'"').test(bt));
+  ok('beta.html : n\'utilise pas les fichiers de l\'app officielle (copies dans beta/)',sh.length===0,sh)}
  const fs=require('fs');for(const f of ['index.html','beta.html']){const t=fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');ok(f+' : aucune clé API en clair',!/AIza[0-9A-Za-z_\-]{30,}/.test(t))}
  {const a=fs.readFileSync(path.resolve(__dirname,'..','index.html'),'utf8'),c=fs.readFileSync(path.resolve(__dirname,'..','beta.html'),'utf8');console.log(a===c?'OK   index.html et beta.html identiques':'WARN index.html et beta.html diffèrent (voir CLAUDE.md : beta peut avoir de l\'avance)')}
  // Le texte et les traductions résistent à une panne et à un remplacement concurrent.

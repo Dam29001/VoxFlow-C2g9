@@ -1,13 +1,14 @@
 # VoxFlow
 
-PWA en un seul fichier (`index.html`, JavaScript pur, aucune dépendance) pour apprendre l'allemand : chansons pour enfants (playlists Spotify importées) et podcasts. Transcription, traduction et paroles synchronisées. Déployée sur GitHub Pages.
+PWA en JavaScript pur, sans dépendance (`index.html` + `forest.js`, `scene.js`, `reader-motion.js`, `forest.css`, `scene.css`) pour apprendre l'allemand : chansons pour enfants (playlists Spotify importées) et podcasts. Transcription, traduction et paroles synchronisées. Déployée sur GitHub Pages.
 
 ## Règles de travail
 - Réponds en **français**, court. Le mode TDAH est activé : première ligne = la prochaine action, étapes numérotées, listes de 5 maximum, pas de préambule ni de récap.
-- `index.html` est l'app. `beta.html` sert de terrain d'essai : une autre session peut y avoir de l'avance, ne l'écrase jamais sans comparer (`diff index.html beta.html`). Quand on te demande une modification, applique-la aux deux fichiers sauf avis contraire.
+- `index.html` (et ses 5 fichiers `.js`/`.css`) est l'app officielle. `beta.html` sert d'aperçu avant officialisation : on modifie d'abord la beta, puis l'officielle quand Damien dit « officialise ». Une autre session peut y avoir de l'avance : ne l'écrase jamais sans comparer.
+- La beta ne charge jamais les fichiers de l'app officielle (sinon une modification d'essai changerait aussi l'officielle). Si elle en a besoin, elle utilise ses propres copies dans `beta/` (ex. `./beta/scene.js`). Un test le vérifie.
 - Avant de pousser : `node tests/vf.test.js index` (ou `/vf-test`). GitHub relance les mêmes tests à chaque envoi sur `main` (`.github/workflows/tests.yml`) et bloque si une clé API est dans le code. Branche de travail de la session, puis aussi `main` quand l'utilisateur l'a demandé. Si le push sur `main` est refusé : `git fetch`, `git merge`, ne jamais forcer.
 - Jamais de clé API dans le code. Les clés restent dans `localStorage` du téléphone.
-- Pas de nouvelle dépendance ni de build : tout reste dans le fichier.
+- Pas de nouvelle dépendance ni de build. Les fichiers `.js`/`.css` à côté de `index.html` sont envoyés ensemble : s'il en manque un, une partie du design disparaît sans erreur.
 
 ## Où trouver quoi (numéros de ligne approximatifs, cherche par texte)
 | Sujet | Repère |
